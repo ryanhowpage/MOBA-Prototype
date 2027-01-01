@@ -10,6 +10,11 @@ signal match_ended(winner_team)
 ## 3v3v3 (last team standing): `team` lost its core and is out of the match.
 ## `by_team` destroyed it (-1 if no team gets the credit).
 signal team_eliminated(team, by_team)
+## Game.lanes changed during a match: two lanes became the side lane, or a
+## replay went back to before that (see refresh_lanes).
+signal lanes_changed
+## `team`'s fallen gate stands again (LaneGate.rebuild; not on online clients).
+signal gate_rebuilt(team)
 ## Something happened that players should see or hear (core/audio.gd listens).
 ## `kind` names it ("cast", "attack", "hit", "level_up", "recall_start" ...),
 ## `unit` is who it happened to or who did it (may be null), `pos` is where.
@@ -35,7 +40,7 @@ const TEAM_NAMES := ["Blue", "Red", "Green"]
 ## Map bounds of the single-lane map (the lane runs along X). The map in
 ## play sets `map_half` (see map/lane_map.gd and map/three_lane_map.gd).
 const MAP_HALF_X := 65.6  # The Spire: end walls behind the walled bases and fountain pads (map/lane_map.gd)
-const MAP_HALF_Z := 17.5  # The Spire: 35 m between the clamp lines (was 22), room beside the lane
+const MAP_HALF_Z := 17.5  # The Practice Range's deck, 35 m between the clamp lines (The Spire's own: LaneMap.HALF)
 
 ## Teams in play this match: 2 (5v5 and the small modes) or 3 (3v3v3). Set
 ## by the match setup before anything spawns.
@@ -57,6 +62,8 @@ var units: Array = []
 var voyagers: Array = []
 ## Towers in `units`, in the same order (enemy_towers_of).
 var towers: Array = []
+## Wards and buoys in `units`, in the same order.
+var wards: Array = []
 ## False on the dedicated server (set by DedicatedServer.start_server), which
 ## has no screen: units skip health bars, name plates and model animation,
 ## and idle particles never start. Only presentation reads it; the
@@ -84,6 +91,8 @@ var last_hit_helper := false
 var game_over := false
 ## True once a champion has been killed by an enemy champion this match.
 var first_blood_taken := false
+## The match so far, for broadcasts (core/match_story.gd).
+var story := MatchStory.new()
 ## Fog of war (core/vision.gd). Null means everyone sees everything.
 var vision = null
 ## Per team: the enemy units that team could see at the last Vision.rebuild,
@@ -155,6 +164,10 @@ var _circle_version := -1
 const WALK_CELL_RADIUS := 0.8
 const WALK_CELL_REACH := WALK_CELL_RADIUS + 0.71
 var _clear_cells := {}
+## The C++ walking kernel (NativeWalk), or null to walk in GDScript. `_walk` is
+## the same one while it holds the current obstacles; ask walk_kernel() for it.
+var _walk_native = NativeWalk.make(&"WalkKernel")
+var _walk = null
 
 func invalidate_walk_obstacles() -> void:
 	_clear_cells.clear()
@@ -190,6 +203,25 @@ func _refresh_walk_circles() -> void:
 	# Truss's Blast Wall blocks walking for everyone while it stands.
 	if not Construct.barriers.is_empty():
 		_walk_circles.append_array(Construct.blast_circles())
+	_walk = null
+	if _walk_native != null and (walls == null or walls.get("native") != null):
+		_walk_native.set_world(_walk_circles, obstacles.size(), map_bounds, arena_rect,
+			null if walls == null else walls.native, LaneGate.PYLON_WALK_RADIUS, LaneGate.PYLON_OFFSET)
+		_walk = _walk_native
+
+
+## The C++ walking kernel, holding the obstacles as they are now, or null when
+## GDScript does the walking.
+func walk_kernel():
+	if _circle_version != walk_obstacle_version:
+		_refresh_walk_circles()
+	return _walk
+
+
+## The walls a unit of `team` finds its way round: Game.walls, plus the doors
+## that are closed to it (map/team_doors.gd).
+func walls_for(team: int):
+	return walls if team_walls.is_empty() else team_walls[clampi(team, 0, TEAM_NEUTRAL)]
 
 
 const ROCK_GRID_REACH := 3.0
@@ -200,6 +232,12 @@ var walls = null:
 	set(value):
 		walls = value
 		invalidate_walk_obstacles()
+## Doors only one team walks through (map/team_doors.gd): {"team", "a", "b"}
+## on the ground plane. Empty on maps without them.
+var team_doors: Array[Dictionary] = []
+## With doors: the walls as each team finds them (index by team, neutral
+## included), every other team's doors closed. See walls_for().
+var team_walls: Array = []
 ## Static clouds (the map's brush), as polygons on the ground plane, filled
 ## by map/terrain.gd from MapLayout.clouds. Units inside one are hidden from
 ## enemies outside it (core/vision.gd, core/sight_blockers.gd).
@@ -210,10 +248,19 @@ var clouds: Array[PackedVector2Array] = []
 var map_bounds := PackedVector2Array():
 	set(value):
 		map_bounds = value
+		_bounds_inward.clear()
+		var n := map_bounds.size()
+		if n >= 3:
+			var ccw := _bounds_ccw()
+			for i in n:
+				var e := map_bounds[(i + 1) % n] - map_bounds[i]
+				_bounds_inward.append(Vector2(-e.y, e.x).normalized() if ccw else Vector2(e.y, -e.x).normalized())
 		invalidate_walk_obstacles()
+## The inward normal of each map_bounds edge (empty with fewer than 3 points).
+var _bounds_inward := PackedVector2Array()
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
-## 5v5: the Relay gate arena on the ground plane (x, z), off the map. Zero
+## 5v5: the Relay Gate arena on the ground plane (x, z), off the map. Zero
 ## size when there is none. Units there are clamped to it (clamp_to_map).
 var arena_rect := Rect2():
 	set(value):
@@ -234,6 +281,19 @@ var pings = null
 ## The Practice Range (core/practice_range.gd) while one runs, else null. Its
 ## meter gets every hit, heal and shield (MatchStats) for the per-ability readout.
 var practice = null
+
+
+## Match pauses disable the world without pausing the SceneTree.
+## Keep delays independent of the caster, whose lifetime each callback checks.
+func match_timer(seconds: float, physics := false) -> Timer:
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.process_callback = Timer.TIMER_PROCESS_PHYSICS if physics else Timer.TIMER_PROCESS_IDLE
+	timer.timeout.connect(timer.queue_free)
+	world.add_child(timer)
+	# Wave lists start with a zero delay: fire on the next tick.
+	timer.start(maxf(seconds, 0.000001))
+	return timer
 
 
 func _ready() -> void:
@@ -263,6 +323,7 @@ func _process(delta: float) -> void:
 
 ## Release scene-owned objects before the next scene starts using the autoload.
 func clear_world_references() -> void:
+	SkinKit.clear_match()
 	offline_loading = false
 	CouplerFx.release_world()
 	Minion.release_world()
@@ -271,6 +332,7 @@ func clear_world_references() -> void:
 	units.clear()
 	voyagers.clear()
 	towers.clear()
+	wards.clear()
 	player = null
 	camera = null
 	world = null
@@ -280,6 +342,8 @@ func clear_world_references() -> void:
 	lanes = []
 	map_info = {}
 	walls = null
+	team_doors = []
+	team_walls = []
 	pool = null
 	rules = null
 	team_systems = null
@@ -302,6 +366,7 @@ func reset() -> void:
 	match_time = 0.0
 	game_over = false
 	first_blood_taken = false
+	story = MatchStory.new()
 	reactor_minimap_marks = []
 	team_count = 2
 	eliminated = []
@@ -331,6 +396,8 @@ func register(u) -> void:
 			voyagers.append(u)
 		elif u is Tower:
 			towers.append(u)
+		elif u is Ward:
+			wards.append(u)
 		if is_walk_structure(u):
 			invalidate_walk_obstacles()
 		_visible_key = [-1, -1, -1]
@@ -340,6 +407,7 @@ func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
 	towers.erase(u)
+	wards.erase(u)
 	# Clear Practice Range attackers before their object keys become invalid.
 	if u.is_champion:
 		for other in units:
@@ -369,7 +437,6 @@ func enemies_of(team: int) -> Array:
 	return out
 
 
-## True if `team` can see `u` through the fog of war. A team always sees its own units.
 ## The team whose fog of war the screen shows: the player's, or the team a
 ## spectator chose; -1 when nothing is hidden (spectating everything, or a
 ## bots-only match).
@@ -384,6 +451,7 @@ func viewer_sees_landing(owner_team: int, point: Vector3) -> bool:
 	return team < 0 or team == owner_team or vision == null or vision.point_seen(team, Vector2(point.x, point.z))
 
 
+## True if `team` can see `u` through the fog of war. A team always sees its own units.
 func can_see(team: int, u) -> bool:
 	if team < 0 or vision == null or u.team == team or team == TEAM_NEUTRAL:
 		return true
@@ -402,8 +470,10 @@ func visible_enemies_of(team: int) -> Array:
 	var key: int = vision.serial
 	if _visible_key[team] != key:
 		var seen := []
+		var ids: Dictionary = vision.seen_ids(team)
 		for u in units:
-			if is_instance_valid(u) and u.team != team and vision.is_visible_to(team, u):
+			if is_instance_valid(u) and u.team != team and ids.has(u.get_instance_id()) \
+					and not (u is Champion and u.hidden_in_peak_drop()):
 				seen.append(u)
 		_visible_cache[team] = seen
 		_visible_key[team] = key
@@ -442,14 +512,14 @@ func flat_dist(a: Vector3, b: Vector3) -> float:
 
 
 func clamp_to_map(p: Vector3) -> Vector3:
-	# Points in or near the Relay gate arena stay inside the arena instead.
+	# Points in or near the Relay Gate arena stay inside the arena instead.
 	if in_arena(p):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
 	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
 
 
 ## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
-## Relay gate arena stays in it, a unit on the map stays on the map, however
+## Relay Gate arena stays in it, a unit on the map stays on the map, however
 ## far the point is.
 func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 	if in_arena(from):
@@ -461,19 +531,19 @@ func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 ## when there are no bounds or it is already inside). Pushes in along each
 ## edge's inward normal, which is exact for a convex outline.
 func inside_bounds(p: Vector3, margin := 0.0) -> Vector3:
-	var n := map_bounds.size()
-	if n < 3:
+	if _bounds_inward.is_empty():
 		return p
 	var q := Vector2(p.x, p.z)
-	var ccw := _bounds_ccw()
 	for pass_i in 2:
-		for i in n:
-			var a := map_bounds[i]
-			var e := map_bounds[(i + 1) % n] - a
-			var inward := Vector2(-e.y, e.x).normalized() if ccw else Vector2(e.y, -e.x).normalized()
-			var d := inward.dot(q - a)
+		var moved := false
+		for i in _bounds_inward.size():
+			var inward := _bounds_inward[i]
+			var d := inward.dot(q - map_bounds[i])
 			if d < margin:
 				q += inward * (margin - d)
+				moved = true
+		if not moved:
+			break
 	return Vector3(q.x, p.y, q.y)
 
 
@@ -486,7 +556,7 @@ func _bounds_ccw() -> bool:
 	return area > 0.0
 
 
-## True if `p` is in (or within ARENA_MARGIN of) the Relay gate arena, the
+## True if `p` is in (or within ARENA_MARGIN of) the Relay Gate arena, the
 ## separate fighting area off the edge of the 5v5 map.
 func in_arena(p: Vector3) -> bool:
 	if arena_rect.size == Vector2.ZERO:
@@ -499,6 +569,9 @@ func in_arena(p: Vector3) -> bool:
 ## (where the unit stands), if given, picks the wall face a point on a wall's
 ## center line goes to.
 func push_out_of_rocks(p: Vector3, radius := 0.0, from = null, include_towers := true) -> Vector3:
+	var native = walk_kernel()
+	if native != null:
+		return native.push_out(p, radius, from, include_towers)
 	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(p):
 		return p
 	_refresh_walk_circles()
@@ -549,9 +622,11 @@ func _walk_bounds(p: Vector3, radius: float, arena: bool) -> Vector3:
 
 
 ## True if a disk of `radius` at `p` is clear of walls, blocks, rocks and
-## towers and inside the map (or the Relay gate arena, if `p` is in it).
+## towers and inside the map (or the Relay Gate arena, if `p` is in it).
 func spot_clear(p: Vector3, radius := 0.0) -> bool:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.spot_clear(p, radius)
 	return _walk_point_clear(p, radius, true, in_arena(p))
 
 
@@ -587,7 +662,9 @@ func _resolve_walk_constraints(p: Vector3, radius: float, from, include_towers: 
 ## One step of walking from `from` to `to` for a unit of `radius`, sliding
 ## along any rock or lane wall in the way instead of stopping at it.
 func slide_past_rocks(from: Vector3, to: Vector3, radius := 0.0) -> Vector3:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.slide(from, to, radius)
 	if _walk_circles.is_empty() and walls == null:
 		return _walk_bounds(to, radius, in_arena(from))
 	if radius <= WALK_CELL_RADIUS and _clear_walk_cell(to):
@@ -637,7 +714,9 @@ func steer_radius(c: Vector3, radius: float) -> float:
 
 
 func near_structure(p: Vector3, radius: float) -> bool:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.near_structure(p, radius)
 	var i := _first_rock_inside(p, radius)
 	return i >= obstacles.size() and i < _walk_circles.size()
 
@@ -645,7 +724,9 @@ func near_structure(p: Vector3, radius: float) -> bool:
 ## Local steering considers structures, not terrain rocks. The midpoint
 ## query covers the next few metres within the existing grid padding.
 func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, skip := -1) -> int:
-	_refresh_walk_circles()
+	var native = walk_kernel()
+	if native != null:
+		return native.structure_ahead(a, dir, distance, radius, skip)
 	if _walk_circles.size() == obstacles.size():
 		return -1
 	_ensure_rock_grid()
@@ -679,6 +760,7 @@ func structure_ahead(a: Vector2, dir: Vector2, distance: float, radius: float, s
 
 ## Connected footprints act as one barrier for a walker of this size.
 func structure_group(hit: int, radius: float) -> PackedInt32Array:
+	_ensure_rock_grid()
 	var group := PackedInt32Array([hit])
 	var k := 0
 	while k < group.size():
@@ -718,38 +800,53 @@ func _first_rock_inside(p: Vector3, radius: float, sliding := false) -> int:
 ## the gain); nothing is taken from `champ`. `skim` false (the name is kept
 ## for older call sites) adds no pool bonus (objective rewards, refunds,
 ## passive income). Fractions carry over so small gains aren't rounded away.
+## The gain is recorded in the champion's stats under `source`, or `source_kind`
+## when empty: one of MatchStats.GOLD_SOURCES. `source_kind` also decides which
+## reactor page bonuses apply.
 ## Returns what `champ` kept.
-func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null) -> float:
+func award_gold(champ, amount: float, skim := true, source_kind := "other", victim = null, source := "") -> float:
 	if champ == null or not is_instance_valid(champ) or amount <= 0.0:
 		return 0.0
 	amount = amount * ReactorPage.gold_mult(champ, source_kind) + ReactorPage.bonus_gold(champ, source_kind, victim)
-	var keep := amount
 	if skim and pool != null and is_team(champ.team):
-		pool.add(champ.team, amount * rules.pool_bonus)
-	champ.gold_carry += keep
+		pool.add(champ.team, amount * rules.pool_bonus, "bonus")
+	champ.gold_carry += amount
 	if champ.stats != null:
-		champ.stats.gold_earned += keep
+		champ.stats.note_gold(source if source != "" else source_kind, amount)
 	var whole := int(floor(champ.gold_carry + 0.0001))
 	champ.gold += whole
 	champ.gold_carry -= whole
-	return keep
+	return amount
 
 
 ## Pays `champ` for landing the last hit on `victim` and reports it as a
 ## "last_hit_gold" fx event (the "+N gold" popup and coin sound,
-## visuals/combat_text.gd). Returns what `champ` kept.
-func award_last_hit(champ, victim, amount: float, skim := true) -> float:
-	var kind := "other"
-	if victim is SalvageDrone:
-		kind = "drone"
-	elif victim is Monster and victim.camp != null:
-		kind = "camp"
-	elif victim is Minion:
-		kind = "minion"
-	var kept := award_gold(champ, amount, skim, kind, victim)
+## visuals/combat_text.gd). `source` replaces the source the victim gives (see
+## award_gold). Returns what `champ` kept.
+func award_last_hit(champ, victim, amount: float, source := "") -> float:
+	var kept := award_gold(champ, amount, true, last_hit_kind(victim), victim, source)
 	if kept > 0.0:
 		emit_fx("last_hit_gold", victim, null, {"champ": champ, "amount": kept})
 	return kept
+
+
+## The `source_kind` of a last hit on `victim` (see award_gold).
+func last_hit_kind(victim) -> String:
+	if victim is SalvageDrone:
+		return "drone"
+	if victim is Monster and victim.camp != null:
+		return "camp"
+	if victim is RelayBeast:
+		return "leviathan"
+	if victim is Minion:
+		return "minion"
+	if victim.is_structure:
+		return "structure"
+	if victim.is_ward:
+		return "ward"
+	if victim.is_pet:
+		return "pet"
+	return "other"
 
 
 ## Passive income: every champion (players and bots, alive or dead) gets
@@ -760,7 +857,7 @@ func _tick_passive_gold(delta: float) -> void:
 	if r.passive_gold <= 0.0 or r.passive_gold_interval <= 0.0:
 		return
 	var income := delta * r.passive_gold / r.passive_gold_interval
-	for u in units:
+	for u in voyagers:
 		if is_instance_valid(u) and u.is_champion and not u.puppet:
 			u.accrue_passive_gold(income)
 
@@ -807,7 +904,7 @@ func comeback_share(earner, victim) -> float:
 func team_average_level(team: int) -> float:
 	var total := 0
 	var n := 0
-	for c in units:
+	for c in voyagers:
 		if is_instance_valid(c) and c.is_champion and c.team == team:
 			total += c.level
 			n += 1
@@ -908,26 +1005,29 @@ func eliminate_team(t: int, by_team: int) -> void:
 		return
 	eliminated.append(t)
 	var reward := mode_rules().elimination_gold
+	var keep_waves := mode_rules().final_duel_side_lane and eliminated.size() == 1
 	for u in units.duplicate():
 		if not is_instance_valid(u):
 			continue
 		if u.is_champion:
 			if u.team == by_team and reward > 0:
-				award_gold(u, reward, false)
+				award_gold(u, reward, false, "elimination")
 			elif u.team == t and u.alive:
 				u.die(null)
 			continue
-		# Its buildings, minions and wards go; so do other teams' minions in the
-		# lanes that lead to it, which have nothing left to push.
+		# Its buildings, minions and wards go. Other teams' minions in the lanes
+		# that lead to it walk on down the side lane (refresh_lanes), or go too
+		# when the mode has none.
 		var gone: bool = u.team == t and (u.is_structure or u is Minion or u.is_ward or u is SignalBeacon or u is ScanProbe or u is MooringBuoy \
 			or u is TrussBuild or u is Pet or u is Decoy or u is ShelterDome)
-		if not gone and u is Minion and u.lane != null and u.lane.has_team(t):
+		if not gone and not keep_waves and u is Minion and u.lane != null and u.lane.has_team(t):
 			gone = true
 		if gone and not u.puppet:
 			if u is Tower and is_instance_valid(u.ruin):
 				u.ruin.on_tower_destroyed(-1)
 			unregister(u)
 			u.queue_free()
+	refresh_lanes()
 	# Each core still needs both of its core towers down, even the one that
 	# faces the team that is now out (see CoreStructure).
 	team_eliminated.emit(t, by_team)
@@ -979,6 +1079,7 @@ func set_eliminated_from_server(list: Array) -> void:
 	for t in list:
 		if not eliminated.has(int(t)):
 			eliminated.append(int(t))
+			refresh_lanes()
 			team_eliminated.emit(int(t), -1)
 
 
@@ -992,6 +1093,55 @@ func destroyer_team(u, killer) -> int:
 	if team_count == 2 and is_team(u.team):
 		return 1 - u.team
 	return -1
+
+
+## Last team standing (ModeRules.final_duel_side_lane): once a team is out,
+## the two lanes that led to it become one long side lane between the teams
+## left. It takes both their places in `lanes`, so lane indexes keep their
+## meaning (each team's minion spawns and map_info lanes). The lanes the map
+## was built with stay in map_info["lanes"], so a replay that goes back in
+## time gets them back. Runs on the server and on every client.
+func refresh_lanes() -> void:
+	var built: Array = map_info.get("lanes", [])
+	if team_count != 3 or built.size() != 3:
+		return
+	var now := built.duplicate()
+	if not eliminated.is_empty() and mode_rules().final_duel_side_lane:
+		var out: int = eliminated[0]
+		var ends := []
+		for i in built.size():
+			if built[i].has_team(out):
+				ends.append(i)
+		var side: Lane = side_lane()
+		if side == null or side.parts != [built[ends[0]], built[ends[1]]]:
+			side = Lane.joined(built[ends[0]], built[ends[1]], out)
+		for i in ends:
+			now[i] = side
+	if now == lanes:
+		return
+	lanes = now
+	for u in units:
+		if is_instance_valid(u) and (u is Minion or u is LaneGate) and u.lane != null:
+			u.lane = live_lane(u.lane)
+	for r in get_tree().get_nodes_in_group("tower_ruins"):
+		if r.lane != null:
+			r.lane = live_lane(r.lane)
+	lanes_changed.emit()
+
+
+## The long side lane while two teams are left on The Delta, or null.
+func side_lane() -> Lane:
+	for l in lanes:
+		if not l.parts.is_empty():
+			return l
+	return null
+
+
+## The lane in play that `l` is part of: the side lane for the two lanes it
+## was joined from, `l` itself otherwise.
+func live_lane(l):
+	var side := side_lane()
+	return side if side != null and side.parts.has(l) else l
 
 
 ## The lane closest to `p`, or null on a map without lanes.
@@ -1045,6 +1195,7 @@ func _on_unit_died(u, killer) -> void:
 		u.stats.note_death()
 		var enemy_kill: bool = killer_champ != null and killer_champ.team != u.team
 		if enemy_kill:
+			story.on_kill(match_time, killer_champ.team)
 			killer_champ.stats.note_kill(match_time)
 			killer_champ.bounty = bounty_rules.bounty_for(killer_champ.stats.spree())
 			if not first_blood_taken:
@@ -1075,7 +1226,7 @@ func _on_unit_died(u, killer) -> void:
 					c.gain_xp(bonus)
 			if bounty > 0 and (enemy_kill or not helpers.is_empty()):
 				if enemy_kill:
-					killer_paid += award_gold(killer_champ, bounty)
+					killer_paid += award_gold(killer_champ, bounty, true, "bounty")
 				u.last_shutdown = bounty
 		if killer_paid > 0.0:
 			emit_fx("last_hit_gold", u, null, {"champ": killer_champ, "amount": killer_paid})
@@ -1086,13 +1237,12 @@ func _on_unit_died(u, killer) -> void:
 		if killer_champ != null:
 			award_last_hit(killer_champ, u, u.gold_value)
 			killer_champ.gain_xp(float(u.xp_value))
-			if u is SalvageDrone or (u is Monster and u.camp != null):
-				ReactorPage.on_camp_cleared(killer_champ, u)
 		var finisher = killer_champ
 		if u is RelayBeast or u is SalvageHauler or (u is SalvageDrone and u.is_last):
 			var actor = TeamSystems._gate_actor(killer)
 			if is_instance_valid(actor) and Game.is_team(actor.team):
 				finisher = actor if actor.is_champion else null
+				story.on_objective(match_time, actor.team, u.unit_name)
 				for c in MatchStats.takedown_champions(u, finisher, u.team, actor.team):
 					c.stats.objectives += 1
 					ReactorPage.on_epic_kill(c, u)
@@ -1114,28 +1264,30 @@ func _on_unit_died(u, killer) -> void:
 	var credited := destroyer_team(u, killer)
 	if u.is_structure:
 		if u is Tower or u is LaneGate:
+			story.on_tower(match_time, credited)
 			for c in MatchStats.takedown_champions(u, killer_champ, u.team):
 				c.stats.towers += 1
 		# Everyone on the team is paid; the champion who landed the last hit
 		# also sees it as "+N gold".
-		for c in units:
+		for c in voyagers:
 			if is_instance_valid(c) and c.is_champion and c.team == credited:
 				if c == killer_champ:
 					award_last_hit(c, u, u.gold_value)
 				else:
-					award_gold(c, u.gold_value)
+					award_gold(c, u.gold_value, true, "structure")
 		return
 
 	# Minion: gold only for the last hit.
 	if killer_champ != null and killer_champ.team != u.team:
 		award_last_hit(killer_champ, u, u.gold_value)
-		killer_champ.cs += 1
+		if u is Minion:
+			killer_champ.cs += 1
 
 	# XP is split between nearby champions of the team that killed the minion.
 	# Sharing a lane costs XP, with a small bonus so it is a trade-off rather
 	# than a pure loss.
 	var near := []
-	for c in units:
+	for c in voyagers:
 		if is_instance_valid(c) and c.is_champion and c.alive and c.team == credited:
 			if flat_dist(c.global_position, u.global_position) <= XP_SHARE_RADIUS:
 				near.append(c)
@@ -1242,6 +1394,25 @@ func _setup_input() -> void:
 	_add_key("spectate_director", KEY_O)
 	_add_key("spectate_vision", KEY_V)
 	_add_key("spectate_gold_graph", KEY_I)
+	# The Relay Spectator's stats graphics (ui/broadcast_graphics.gd).
+	_add_key("spectate_stats_team", KEY_T)
+	_add_key("spectate_stats_player", KEY_P)
+	_add_key("spectate_stats_duel", KEY_H)
+	_add_key("spectate_stats_damage", KEY_Y)
+	_add_key("spectate_stats_stands", KEY_N)
+	_add_key("spectate_stats_sources", KEY_M)
+	_add_key("spectate_explain_tower", KEY_F5)
+	_add_key("spectate_explain_ordnance", KEY_F6)
+	_add_key("spectate_explain_pool", KEY_F7)
+	_add_key("spectate_explain_delta", KEY_F8)
+	_add_key("spectate_explain_draft", KEY_F)
+	_add_key("spectate_explain_voyagers", KEY_G)
+	for i in Keybinds.SPECTATE_CAMERAS.size():
+		_add_key(Keybinds.SPECTATE_CAMERAS[i], [KEY_F1, KEY_F2, KEY_F3, KEY_F4][i])
+	_add_key("spectate_replay_recent", KEY_Z)
+	_add_key("spectate_replay_kill", KEY_X)
+	_add_key("spectate_live", KEY_Q)
+	_add_key("spectate_control", KEY_C)
 	_add_key("spectate_scoreboard", KEY_TAB)
 	_add_key("spectate_hide_hud", KEY_U)
 	_add_key("spectate_broadcast", KEY_B)

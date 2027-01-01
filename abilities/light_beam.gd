@@ -39,8 +39,9 @@ var hits := {}
 var used_mirrors: Array = []
 var _time := 0.0
 var _fired := false
-var _tele: MeshInstance3D
-var _tele_mat: StandardMaterial3D
+## The warning on the ground, and the lane whose light spreads as it charges.
+var _tele: Node3D
+var _tele_lane: LaneLook
 var _col := Color(1.0, 0.95, 0.6)
 var _accent := Color.WHITE
 
@@ -50,12 +51,12 @@ func _ready() -> void:
 		fx_style = FxCatalog.key_for(caster, ability)
 	global_position = Vector3(start.x, 0.0, start.z)
 	if AbilityFx.enabled():
-		var rec := FxCatalog.recipe(fx_style, "laser")
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
 		_col = rec.color
 		_accent = rec.accent
 		if delay > 0.0 and not flash_only:
 			_build_telegraph()
-			var kit := FxKit.of(rec.key)
+			var kit := FxKit.for_rec(rec)
 			if kit != null:
 				kit.dress(self, self, rec)
 
@@ -63,10 +64,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	if _tele != null:
-		# The telegraph brightens as it charges.
+		# The light spreads from the middle and reaches the edges as it fires.
 		var k := clampf(_time / maxf(delay, 0.01), 0.0, 1.0)
-		_tele_mat.emission_energy_multiplier = 0.8 + k * 3.0
-		_tele.scale = Vector3(0.4 + k * 0.8, 1.0, 1.0)
+		_tele_lane.set_look("charge", k)
 	if not _fired and _time >= delay:
 		_fire()
 	if _fired and _time >= delay + FADE:
@@ -91,12 +91,12 @@ func _fire() -> void:
 	_fired = true
 	if _tele != null:
 		# The strip that shows what it hits fades out with the light.
-		_tele.create_tween().tween_property(_tele_mat, "albedo_color:a", 0.0, FADE)
+		_tele.create_tween().tween_method(_tele_lane.fade, 1.0, 0.0, FADE)
 		_tele = null
 	# The cast's main beam sounds its own shot, offline and on a client's copy
 	# (its branches come out at once and stay quiet).
 	if delay > 0.0 and not flash_only and Game.viewer_sees_landing(team, start):
-		Audio.play_landing(fx_style, start)
+		Audio.play_landing(fx_style, start, team)
 	if not visual_only and not flash_only:
 		if branches and ability != null and ability.kind == "laser":
 			LoreBondsA.bend_laser(self)
@@ -115,8 +115,9 @@ func _fire() -> void:
 			a = muzzle
 			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5
-		var kit := FxKit.of(fx_style)
-		if kit != null and kit.lit(self, a, b, w, FxCatalog.recipe(fx_style, "laser")):
+		var rec := FxCatalog.recipe(fx_style, "laser", self)
+		var kit := FxKit.for_rec(rec)
+		if kit != null and kit.lit(self, a, b, w, rec):
 			return
 		AbilityFx.beam(a, b, _col, FADE, w)
 		if not flash_only:
@@ -220,21 +221,16 @@ static func flash_between(c, a: Vector3, b: Vector3, style: String) -> void:
 	Game.world.add_child(f)
 
 
+## The line warning: light in the ability's color that charges up from the
+## middle, as wide as the beam hits, between rails in the team's color.
 func _build_telegraph() -> void:
-	# A thin team-colored strip on the ground along the whole beam.
 	var len := length()
 	if len < 0.1:
 		return
-	_tele = MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(width, 0.04, len)
-	_tele.mesh = bm
-	_tele_mat = DarkRelay.glow_mat(Game.team_color(team).lerp(_col, 0.5), 0.8)
-	_tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_tele_mat.albedo_color.a = 0.45
-	_tele.material_override = _tele_mat
-	_tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_tele = Node3D.new()
 	add_child(_tele)
 	var d := direction()
 	_tele.rotation.y = atan2(d.x, d.z)
-	_tele.position = Vector3(d.x, 0.0, d.z) * len * 0.5 + Vector3(0, 0.07, 0)
+	_tele.position = Vector3(d.x, 0.0, d.z) * len * 0.5
+	_tele_lane = LaneLook.lay(_tele, width, len, Vector3(0, 0.05, 0), _col, team,
+			{"charge": 0.0, "cap": 1.0, "flow": 6.0, "curved": LaneLook.curve_of(ability)})

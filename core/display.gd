@@ -10,8 +10,8 @@ extends Node
 ## skips it.
 
 signal shadows_enabled_changed(on: bool)
-signal ambient_occlusion_changed(on: bool)
 signal post_quality_changed(level: int)
+signal ability_light_changed(on: bool)
 signal map_atmosphere_changed(on: bool)
 signal mode_changed(mode: int)
 signal brightness_changed(value: float)
@@ -97,15 +97,20 @@ var vsync := true
 var render_scale := 100
 var shadow_quality := SHADOW_HIGH
 var post_quality := POST_HIGH
-## Soft contact shadows (SSAO) where units, walls and props meet the deck:
-## true at Post-Processing Low and High. Kept in step with post_quality;
-## set it through set_post_quality (or set_ambient_occlusion).
-var ambient_occlusion := true
 ## Settings (F10) > Map Atmosphere: drifting dust, light shafts, water ripples,
 ## ambient creatures and the ambient sound bed on each map
-## (visuals/map_atmosphere.gd). On by
+## (visuals/map_atmosphere.gd), and The Delta's turning roof fans
+## (map/looks/delta.gd). On by
 ## default; turning it off saves a little GPU time on slower cards.
 var map_atmosphere := true
+## Settings (F10) > Ability Light: abilities light up the ground around them
+## (visuals/fx_lights.gd). On by default; off saves a little on slower cards.
+var ability_light := true
+## Settings (F10) > Map Detail: painted wear on every map's floors and walls
+## (map/map_paint.gd) and the props along the walls. Off gives slower graphics
+## cards the plain floors. On by default, except on graphics built into the
+## processor (it adds 6% to 8% to a fight's graphics work).
+var map_detail := true
 var ui_scale := UI_SCALE_AUTO
 ## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
 var perf_counter := true
@@ -141,6 +146,12 @@ var settings_path := SETTINGS_PATH
 ## Settings (F10) > Combat text turns them off.
 var damage_numbers := true
 var gold_popups := true
+## The edge-of-screen effect a Flagship skin plays on your kills (KillFlash).
+var kill_effects := true
+## Mark the recommended talent and relic in their pickers (core/recommended.gd).
+var recommended_picks := true
+## Friends' messages show in the match's chat (core/friend_messages.gd).
+var friend_messages := true
 var brightness := 1.0
 var antialiasing := AA_DEFAULT
 ## Settings > Camera switches, key -> bool (see CAMERA_OPTIONS).
@@ -198,10 +209,27 @@ func set_damage_numbers(on: bool) -> void:
 	save_settings()
 
 
+func set_kill_effects(on: bool) -> void:
+	kill_effects = on
+	save_settings()
+
+
 ## Turns the "+N gold" last-hit popup on or off and saves it (the coin
 ## sound still plays; the Interface volume sets it).
 func set_gold_popups(on: bool) -> void:
 	gold_popups = on
+	save_settings()
+
+
+## Turns the green Recommended tags on or off and saves it.
+func set_recommended_picks(on: bool) -> void:
+	recommended_picks = on
+	save_settings()
+
+
+## Shows friends' messages in the match's chat, or keeps them for later.
+func set_friend_messages(on: bool) -> void:
+	friend_messages = on
 	save_settings()
 
 
@@ -265,8 +293,23 @@ func set_vsync(on: bool) -> void:
 func set_render_scale(percent: int) -> void:
 	render_scale = clampi(percent, 50, 100)
 	if enabled:
-		get_window().scaling_3d_scale = render_scale / 100.0
+		_apply_render_scale()
 	save_settings()
+
+
+## Below 100% the smaller picture is scaled up with FSR 1, which keeps edges
+## sharp, instead of a plain stretch.
+func _apply_render_scale() -> void:
+	var w := get_window()
+	w.scaling_3d_mode = scaling_mode(render_scale)
+	w.scaling_3d_scale = render_scale / 100.0
+
+
+## FSR 1 needs the Forward+ renderer; the others keep the plain stretch.
+static func scaling_mode(percent: int) -> Viewport.Scaling3DMode:
+	if percent < 100 and RenderingServer.get_current_rendering_method() == "forward_plus":
+		return Viewport.SCALING_3D_MODE_FSR
+	return Viewport.SCALING_3D_MODE_BILINEAR
 
 
 func set_shadow_quality(level: int) -> void:
@@ -286,18 +329,9 @@ func set_menu_background(choice: int) -> void:
 ## Picks the Post-Processing level, tells any open match and saves it.
 func set_post_quality(level: int) -> void:
 	level = clampi(level, POST_OFF, POST_HIGH)
-	var was_ao := ambient_occlusion
 	post_quality = level
-	ambient_occlusion = level != POST_OFF
 	save_settings()
 	post_quality_changed.emit(level)
-	if was_ao != ambient_occlusion:
-		ambient_occlusion_changed.emit(ambient_occlusion)
-
-
-## Ambient occlusion on (Post-Processing High) or off (Off).
-func set_ambient_occlusion(on: bool) -> void:
-	set_post_quality(POST_HIGH if on else POST_OFF)
 
 
 ## Ability key `key`'s cast mode (CAST_QUICK when unknown).
@@ -377,6 +411,18 @@ func set_map_atmosphere(on: bool) -> void:
 	save_settings()
 
 
+func set_map_detail(on: bool) -> void:
+	map_detail = on
+	MapPaint.show_detail(on)
+	save_settings()
+
+
+func set_ability_light(on: bool) -> void:
+	ability_light = on
+	ability_light_changed.emit(on)
+	save_settings()
+
+
 func _apply_shadow_quality() -> void:
 	var quality := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if shadow_quality == SHADOW_HIGH else RenderingServer.SHADOW_QUALITY_HARD
 	RenderingServer.directional_soft_shadow_filter_set_quality(quality)
@@ -426,7 +472,7 @@ func _apply() -> void:
 	_apply_shadow_quality()
 	Engine.max_fps = fps_cap
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
-	get_window().scaling_3d_scale = render_scale / 100.0
+	_apply_render_scale()
 	_apply_ui_scale()
 	var want := DisplayServer.WINDOW_MODE_FULLSCREEN if mode == MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_WINDOWED
 	if DisplayServer.window_get_mode() != want:
@@ -485,6 +531,8 @@ func load_settings() -> void:
 	minimap_scale = 100
 	minimap_side = "right"
 	minimap_portraits = true
+	recommended_picks = true
+	friend_messages = true
 	edge_pan_speed = 1.0
 	team_colors = TeamColors.CLASSIC
 	var loaded := cfg.load(settings_path) == OK
@@ -498,9 +546,12 @@ func load_settings() -> void:
 	# off becomes Off, on becomes High.
 	var old_ao := bool(setting(cfg, "display", "ambient_occlusion", true))
 	post_quality = clampi(int(setting(cfg, "display", "post_quality", POST_HIGH if old_ao else POST_OFF)), POST_OFF, POST_HIGH)
-	ambient_occlusion = post_quality != POST_OFF
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
+	ability_light = bool(setting(cfg, "display", "ability_light", true))
+	map_detail = bool(setting(cfg, "display", "map_detail",
+		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
+	MapPaint.show_detail(map_detail)
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
@@ -516,6 +567,9 @@ func load_settings() -> void:
 		mode = clampi(int(setting(cfg, "display", "mode", MODE_WINDOWED)), MODE_WINDOWED, MODE_FULLSCREEN)
 		damage_numbers = bool(setting(cfg, "combat_text", "damage_numbers", true))
 		gold_popups = bool(setting(cfg, "combat_text", "gold_popups", true))
+		kill_effects = bool(setting(cfg, "combat_text", "kill_effects", true))
+		recommended_picks = bool(setting(cfg, "help", "recommended_picks", true))
+		friend_messages = bool(setting(cfg, "social", "friend_messages", true))
 		brightness = clampf(float(setting(cfg, "display", "brightness", 1.0)), BRIGHTNESS_MIN, BRIGHTNESS_MAX)
 		antialiasing = clampi(int(setting(cfg, "display", "antialiasing", AA_DEFAULT)), AA_OFF, AA_HIGH)
 		for k in CAST_KEYS:
@@ -539,10 +593,11 @@ func save_settings() -> void:
 	cfg.set_value("display", "vsync", vsync)
 	cfg.set_value("display", "render_scale", render_scale)
 	cfg.set_value("display", "shadow_quality", shadow_quality)
-	cfg.set_value("display", "ambient_occlusion", ambient_occlusion)
 	cfg.set_value("display", "post_quality", post_quality)
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
+	cfg.set_value("display", "ability_light", ability_light)
+	cfg.set_value("display", "map_detail", map_detail)
 	cfg.set_value("display", "perf_counter", perf_counter)
 	cfg.set_value("display", "ui_scale_pick", ui_scale)
 	cfg.set_value("display", "mode", mode)
@@ -550,6 +605,9 @@ func save_settings() -> void:
 	cfg.set_value("display", "antialiasing", antialiasing)
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
+	cfg.set_value("combat_text", "kill_effects", kill_effects)
+	cfg.set_value("help", "recommended_picks", recommended_picks)
+	cfg.set_value("social", "friend_messages", friend_messages)
 	for key in camera_options:
 		cfg.set_value("camera", key, camera_options[key])
 	cfg.set_value("camera", "portrait_place", portrait_place)

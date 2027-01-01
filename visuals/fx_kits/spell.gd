@@ -246,13 +246,14 @@ func _jam(root: Node3D, rec: Dictionary, sc: float, u, src) -> void:
 ## around them where they land.
 func _jump(ev: Dictionary, u, rec: Dictionary, sc: float) -> void:
 	var to := _landing(ev, u)
-	var from := JumpTrail.left_from(u, to)
+	var from: Vector3 = ev.get("left", JumpTrail.left_from(u, to))
 	var way := to - from
 	var far := way.length()
 	# Each end shows only where the viewer sees the ground, and neither points
 	# at the other when that one is in the fog.
 	var sees_to: bool = Game.viewer_sees_landing(u.team, to)
-	var sees_from: bool = far > 0.6 and Game.viewer_sees_landing(u.team, from)
+	var reach := float(ev.get("rng", preload("res://data/spells/jump_drive.tres").cast_range))
+	var sees_from: bool = far > 0.6 and far <= reach + 0.75 and Game.viewer_sees_landing(u.team, from)
 	if sees_to and sees_from and _unseen(u):
 		return  # both ends in plain sight and still unseen: it is stealthed
 	way = way / far if far > 0.3 and sees_to and sees_from else Vector3.RIGHT
@@ -280,7 +281,13 @@ func _streak(there: Node3D, rec: Dictionary, sc: float, way: Vector3, far: float
 
 ## One end of the jump: a gate of light standing across the way, that opens
 ## (or collapses), with splinters of folded space around it.
-func _fold(root: Node3D, rec: Dictionary, sc: float, way: Vector3, opens: bool) -> void:
+static func departure(at: Vector3) -> void:
+	var root := AbilityFx.spawn_root(at, 1.1)
+	if root != null:
+		_fold(root, FxCatalog.recipe("spell:jump_drive"), 1.0, Vector3.RIGHT, false)
+
+
+static func _fold(root: Node3D, rec: Dictionary, sc: float, way: Vector3, opens: bool) -> void:
 	var tilt := Basis(Quaternion(Vector3.UP, way))
 	var mid := Vector3(0, 1.0 * sc, 0)
 	var glow := StrandFx.tint(rec.color)

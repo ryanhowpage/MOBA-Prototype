@@ -20,7 +20,6 @@ var color := Color.WHITE
 ## Echoes of this attack ([share, delay, AbilityData]; Unit.attack_echoes)
 ## that hit the target again after it lands.
 var echoes: Array = []
-## Online clients draw the shot but the server deals the damage.
 var strafe_gun := ""
 var strafe_true_shot := false
 ## The empowered attack's ability this shot carries (Beepis E and the like).
@@ -28,6 +27,7 @@ var strafe_true_shot := false
 ## so a shot that fizzles or hits a barrier takes its on-hit with it.
 var empower_ability: AbilityData = null
 var charged_bonus := 0.0
+## Online clients draw the shot but the server deals the damage.
 var visual_only := false
 ## Online: the server says an enemy Oort's belt stopped this drawn attack.
 var belt_stopped := false
@@ -79,7 +79,7 @@ func _ready() -> void:
 		_visual = EpochFx.attack_bolt(self)
 		if AbilityFx.enabled():
 			_rec = AttackFx.look(source)
-			FxKit.of(_rec.key).bolt(_visual, _rec, source)
+			FxKit.for_rec(_rec).bolt(_visual, _rec, source)
 			GunShots.from_muzzle(self, _visual, source)
 		return
 	# Every other Voyager's attack flies in its own look (visuals/attack_fx.gd).
@@ -115,15 +115,12 @@ func _build_bolt() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	var stage := maxi(ramp_stage, 0)
-	var r := 0.12 + 0.05 * stage
-	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.3 * stage)
-	_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("slug%d" % stage, hot, 2.4 + 0.6 * stage),
-		Vector3.ZERO, Vector3(1, 1, 2.4) * (r / 0.11))
-	_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 3.0),
-		Vector3(0, 0, -0.1 * r / 0.11), Vector3(1, 1, 1.6) * (r / 0.11))
+	var hot := color.lerp(Color(1.0, 0.95, 0.85), 0.12 * stage)
+	_comet(hot, 0.20 + 0.06 * stage, 1.25 + 0.40 * stage, {"heat": 0.35 + 0.2 * stage, "power": 1.0 + 0.12 * stage, "boil": 0.8 + 0.15 * stage},
+		0.2 + 0.05 * stage)
 	if AbilityFx.enabled():
-		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.15), "col": Color(hot.lightened(0.2), 0.9), "amount": 8 + 6 * stage,
-			"life": 0.22 + 0.04 * stage, "speed": 0.4, "spread": 30.0, "dir": Vector3(0, 0, 1), "size": minf(0.08 + 0.03 * stage, 0.2),
+		AbilityFx.particles(_visual, {"pos": Vector3(0, 0, 0.3), "col": Color(hot.lightened(0.2), 0.9), "amount": 5 + 4 * stage,
+			"life": 0.26 + 0.04 * stage, "speed": 1.1 + 0.3 * stage, "spread": 55.0, "dir": Vector3(0, 0, 1), "size": minf(0.05 + 0.012 * stage, 0.2),
 			"tex": "spark", "world": true})
 
 
@@ -138,19 +135,17 @@ var _visual: Node3D = null
 var _start_dist := -1.0
 ## Height of the cannon shell's lob at mid-flight, in meters.
 const SHELL_ARC := 0.9
-## Shared meshes and materials for minion shots, keyed by look and color.
+## Shared mesh and paint of the cannon's shell.
 static var _shot_cache := {}
 
 
-## A caster's bolt (a stretched team-color dart with a white core) or a
-## cannon's shell (a dark slug with a glowing team band and a hot tail).
-## Built along -Z; the shot turns to face where it flies.
+## A caster's bolt (a comet in its team's color) or a cannon's shell (a dark
+## slug burning in one). Built along -Z; the shot turns to face where it flies.
 func _build_minion_shot() -> void:
 	_visual = Node3D.new()
 	add_child(_visual)
 	if _look == "caster":
-		_add_part(_shot_mesh("bolt", func(): return _sphere(0.11)), _shot_mat("bolt", color, 3.5), Vector3.ZERO, Vector3(1, 1, 2.6))
-		_add_part(_shot_mesh("core", func(): return _sphere(0.06)), _shot_mat("core", Color(1, 1, 1), 4.0), Vector3(0, 0, -0.08), Vector3(1, 1, 1.8))
+		_comet(color, 0.17, 0.95, {"heat": 0.45, "boil": 0.7}, 0.22)
 	else:
 		if not _shot_cache.has("shell"):
 			# Lit Hull: the minions' fleet paint with an ink edge.
@@ -164,16 +159,13 @@ func _build_minion_shot() -> void:
 			cap.radial_segments = 10
 			cap.rings = 2
 			return cap)
-		var band_mesh := _shot_mesh("band_mesh", func():
-			var band := TorusMesh.new()
-			band.inner_radius = 0.12
-			band.outer_radius = 0.16
-			band.rings = 12
-			band.ring_segments = 6
-			return band)
 		_add_part(shell_mesh, _shot_cache["shell"], Vector3.ZERO, Vector3.ONE, Vector3(90, 0, 0))
-		_add_part(band_mesh, _shot_mat("band", color, 3.0), Vector3(0, 0, -0.06), Vector3.ONE, Vector3(90, 0, 0))
-		_add_part(_shot_mesh("tail", func(): return _sphere(0.12)), _shot_mat("tail", color.lightened(0.35), 4.0), Vector3(0, 0, 0.26), Vector3(0.8, 0.8, 1.8))
+		_comet(color, 0.36, 1.5, {"heat": 0.55, "boil": 1.3, "power": 1.1}, 0.36)
+
+
+## A comet in `c` that flies with the shot, its nose `ahead` meters in front.
+func _comet(c: Color, half: float, long: float, look: Dictionary, ahead: float) -> void:
+	ShotLook.comet(_visual, c, half, long, look, Vector3(0, 0, -ahead)).rotation.y = PI
 
 
 func _add_part(mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot_deg := Vector3.ZERO) -> void:
@@ -187,26 +179,10 @@ func _add_part(mesh: Mesh, mat: Material, pos: Vector3, scl := Vector3.ONE, rot_
 	_visual.add_child(mi)
 
 
-static func _sphere(r: float) -> SphereMesh:
-	var sp := SphereMesh.new()
-	sp.radius = r
-	sp.height = r * 2.0
-	sp.radial_segments = 10
-	sp.rings = 5
-	return sp
-
-
 static func _shot_mesh(key: String, make: Callable) -> Mesh:
 	if not _shot_cache.has(key):
 		_shot_cache[key] = make.call()
 	return _shot_cache[key]
-
-
-static func _shot_mat(key: String, c: Color, energy: float) -> Material:
-	var k := "%s:%s" % [key, c.to_html()]
-	if not _shot_cache.has(k):
-		_shot_cache[k] = DarkRelay.glow_mat(c, energy)
-	return _shot_cache[k]
 
 
 ## Turns the minion shot along its flight and lifts the cannon's shell on
@@ -256,7 +232,7 @@ func _process(delta: float) -> void:
 		if splash_radius > 0.0:
 			_splash_fx()
 		if _look == "epoch":
-			EpochFx.attack_hit(target)
+			EpochFx.attack_hit(target, source if is_instance_valid(source) else null)
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
 		elif _look == "voyager":
 			AttackFx.hit(target, _rec, source if is_instance_valid(source) else null, to)
@@ -273,10 +249,11 @@ func _process(delta: float) -> void:
 		var was_source = Unit.pending_source
 		Unit.pending_source = "double_shot" if follow_up else "attack"
 		Unit.pending_crit = Crits.ATTACK if crit else Crits.NONE
+		var blocked_by_stasis: bool = target.in_stasis()
 		var can_parry: bool = target.can_parry_hit(src)
 		var dealt: float = target.take_damage(damage, src, damage_type) if follow_up else ItemPassivesA.attack_hit(src, target, damage, damage_type)
 		Unit.pending_crit = Crits.NONE
-		if src != null and not follow_up and not (can_parry and target.parry_time <= 0.0):
+		if src != null and not follow_up and not blocked_by_stasis and not (can_parry and target.parry_time <= 0.0):
 			if empower_ability != null and "_empower_landing" in src:
 				src._empower_landing.push_front(empower_ability)
 			if charged_bonus > 0.0 and src is Champion:

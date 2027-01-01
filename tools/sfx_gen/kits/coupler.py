@@ -39,7 +39,7 @@ def spring(r, f=92, d=0.55):
 @sound("attacks/coupler", "attack", 3)
 def attack(r):
     # The claw comes over and its jaws snap shut.
-    return room(r, mix(whoosh(r, 0.13, 110, 480, 0.8, 1.0, 0.8) * 0.7, chuff(r, 0.8) * 0.4, at(knuckle(r, 0.85, 0.35), 0.005), at(chain(r, 0.2, 40, 1600, 1.2, [(0, 1), (0.2, 0.1)]), 0.06) * 0.4), "deck")
+    return room(r, mix(whoosh(r, 0.13, 110, 480, 0.8, 1.0, 0.8) * 0.7, chuff(r, 0.8) * 0.4, at(knuckle(r, 0.7, 0.2), 0.005) * 0.7, at(chain(r, 0.34, 58, 2100, 1.4, [(0, 1), (0.34, 0.1)]), 0.05) * 1.1), "deck")
 
 
 @sound("champions/coupler_q")

@@ -1,5 +1,5 @@
 extends Node
-## Headless test for Relay Prime's edge and the Relay gate arena. Run from the
+## Headless test for Relay Prime's edge and the Relay Gate arena. Run from the
 ## project folder:
 ##   godot --headless --path . res://tests/relay_prime_bounds_smoke.tscn
 ## Checks the rim wall stands all round the deck just outside the line movement
@@ -7,7 +7,7 @@ extends Node
 ## edge); that dashes, blinks, leaps, knockbacks, pulls and even a direct
 ## teleport past the edge end inside; that every Voyager's Q, W, E and R cast
 ## outward from the edge leaves nobody outside; that bots and minions path
-## normally in a bot match and never leave the deck; that the Relay gate pit
+## normally in a bot match and never leave the deck; that the Relay Gate pit
 ## and the arena have the Relay floor and edge; and that nobody leaves the
 ## arena either. Add `-- names=null,hush` to sweep only some Voyagers.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -66,9 +66,9 @@ func _inside(p: Vector3) -> bool:
 ## in a row counts as an escape (one frame can pass between a move and the
 ## unit's own clamp when another unit moved it).
 func _watch(game_seconds: float, label: String) -> void:
-	var end := Time.get_ticks_msec() + int(game_seconds / Engine.time_scale * 1000.0)
-	while Time.get_ticks_msec() < end:
+	while game_seconds > 0.0:
 		await get_tree().process_frame
+		game_seconds -= get_process_delta_time()
 		_sample(label)
 
 
@@ -291,15 +291,15 @@ func _first_champion(team: int):
 # -------------------------------------------------------------- Relay floor and edge
 
 func _relay_nodes() -> void:
-	print("\n== Relay gate pit and arena: floor and edge")
+	print("\n== Relay Gate pit and arena: floor and edge")
 	var pit := get_tree().root.find_child("RelayPitFloor", true, false) as MeshInstance3D
-	_check(pit != null, "the Relay gate pit has its own floor")
+	_check(pit != null, "the Relay Gate pit has its own floor")
 	if pit != null:
 		var m := pit.material_override as ShaderMaterial
-		_check(m != null and m.shader != null and m.shader.code == RelayArena.FLOOR_SHADER, "the pit floor uses the Relay floor shader")
+		_check(m != null and m.shader != null and m.shader.code == RelayArena.floor_material(1.0).shader.code, "the pit floor uses the Relay floor shader")
 		var relay: Vector3 = Game.map_info["pits"]["relay"]
-		_check(Game.flat_dist(pit.global_position, relay) < 0.1, "the pit floor sits on the Relay gate pit")
-	_check(get_tree().root.find_child("RelayPitEdge", true, false) != null, "the Relay gate pit has a raised edge")
+		_check(Game.flat_dist(pit.global_position, relay) < 0.1, "the pit floor sits on the Relay Gate pit")
+	_check(get_tree().root.find_child("RelayPitEdge", true, false) != null, "the Relay Gate pit has a raised edge")
 	var ts: TeamSystems = Game.team_systems
 	_check(ts != null and ts.arena == null, "the on-map fight builds no separate arena")
 
@@ -328,11 +328,15 @@ func _ability_sweep() -> void:
 	var tested := 0
 	var escapes_total := 0
 	while not todo.is_empty():
-		var pick: ChampionData = todo.values()[0]
+		# The untested ones fill every seat: player, then allies and enemies.
+		var next := todo.values()
+		var pick: ChampionData = next[0]
+		Game.picked_bot_champions = [[null] + next.slice(1, 5), next.slice(5, 10), []]
 		if not await _load_match(pick):
 			_check(false, "match loads as %s" % pick.display_name)
 			todo.erase(pick.resource_path.get_file().get_basename())
 			continue
+		Game.world._wave_timer = INF  # only the Voyagers matter here
 		Engine.time_scale = SPEED
 		# Every untested Voyager in this match takes a turn.
 		var champs := []
@@ -349,6 +353,7 @@ func _ability_sweep() -> void:
 			if _escapes > before:
 				escapes_total += _escapes - before
 				print("  (%s left the map)" % c.data.display_name)
+	Game.picked_bot_champions = [[], [], []]
 	_check(tested > 0 and escapes_total == 0, "%d Voyagers cast every ability outward at the edge and nobody ended outside (%d escapes)" % [tested, escapes_total])
 
 
@@ -427,9 +432,8 @@ func _bots() -> void:
 			last[u] = u.global_position
 			travelled[u] = 0.0
 	_escapes = 0
-	var end := Time.get_ticks_msec() + int(150.0 / Engine.time_scale * 1000.0)
 	var minions_seen := 0
-	while Time.get_ticks_msec() < end:
+	for i in 300:
 		await _wait(0.5)
 		_sample("bots")
 		for u in travelled.keys():

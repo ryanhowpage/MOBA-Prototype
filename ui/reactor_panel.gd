@@ -30,7 +30,7 @@ const NODE_CELL := 112
 const MODULE_ICON := 46
 const TREE_TITLES := {"weapons": "Weapons", "hull": "Hull", "systems": "Systems"}
 const TREE_COLORS := {"weapons": Color("FF8F3F"), "hull": Color("6BF08A"), "systems": Color("4FC3F7")}
-const ROW_HINTS := ["Up to 4 points", "Pick 1", "Up to 4 points", "Pick 1"]
+const ROW_HINTS := ["Up To 4 Points", "Pick 1", "Up To 4 Points", "Pick 1"]
 
 ## The Voyager the page is for (null in Items And Builds when none is picked:
 ## Recommended then follows `champion_class`).
@@ -75,18 +75,16 @@ class NodeButton:
 	var points := 0
 	var locked := false
 	var tip := ""
-	var side := 52
 
 	func _init(o: ReactorPageOption, px: int) -> void:
 		option = o
-		side = px
 		focus_mode = Control.FOCUS_NONE
 		custom_minimum_size = Vector2(px, px)
 		flat = true
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 	func _make_custom_tooltip(_for_text: String) -> Object:
-		return DarkRelay.tooltip(tip, ReactorPanel.icon(option))
+		return DarkRelay.tooltip(tip, AbilityIcons.reactor(option))
 
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
@@ -94,7 +92,7 @@ class NodeButton:
 		var edge: Color = ReactorPanel.option_color(option)
 		var bg := DarkRelay.INSET
 		draw_rect(r, bg)
-		var tex := ReactorPanel.icon(option)
+		var tex := AbilityIcons.reactor(option)
 		if tex != null:
 			draw_texture_rect(tex, r.grow(-3), false, Color(1, 1, 1, 1.0 if lit else (0.25 if locked else 0.55)))
 		var border := edge if lit else (Color(DarkRelay.HULL_EDGE, 0.8) if locked else DarkRelay.HULL_EDGE.lightened(0.25))
@@ -110,12 +108,6 @@ class NodeButton:
 				var br := Rect2(size.x - w - 1, size.y - 15, w, 14)
 				draw_rect(br, Color(DarkRelay.VOID, 0.92))
 				draw_string(font, br.position + Vector2(3, 11), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, DarkRelay.GOLD if lit else DarkRelay.TEXT_2)
-
-
-## Icon for an option: art/reactor/<id>.png, else a badge in its color
-## (a diamond for Modules).
-static func icon(o: ReactorPageOption) -> Texture2D:
-	return AbilityIcons.reactor(o)
 
 
 ## Line color of an option: its tree, its class group, or warning for Strains.
@@ -155,7 +147,7 @@ static func describe(o: ReactorPageOption, points := 0) -> String:
 
 ## Adds a point to node `id` on `p` (in place). On a pick row it picks the
 ## node instead (the row's other pick is dropped).
-static func add_point(p: Dictionary, id: String, data = null) -> String:
+static func add_point(p: Dictionary, id: String) -> String:
 	var r := ReactorPage.rules()
 	var o := r.find(id)
 	if o == null or not o.is_node():
@@ -333,7 +325,7 @@ func _build() -> void:
 	_strain_pick.add_item("No Strain")
 	_strain_pick.set_item_metadata(0, "")
 	for s in ReactorPage.rules().strains():
-		_strain_pick.add_icon_item(icon(s), s.display_name)
+		_strain_pick.add_icon_item(AbilityIcons.reactor(s), s.display_name)
 		var at := _strain_pick.item_count - 1
 		_strain_pick.set_item_metadata(at, s.id)
 		_strain_pick.get_popup().set_item_tooltip(at, describe(s))
@@ -610,7 +602,7 @@ func _node_input(event: InputEvent, id: String) -> void:
 	if not (event is InputEventMouseButton and event.pressed):
 		return
 	if event.button_index == MOUSE_BUTTON_LEFT:
-		_edit(func(p): return add_point(p, id, voyager))
+		_edit(func(p): return add_point(p, id))
 	elif event.button_index == MOUSE_BUTTON_RIGHT:
 		_edit(func(p): return remove_point(p, id))
 	else:
@@ -691,7 +683,7 @@ func _refresh_controls() -> void:
 			var open := ReactorPage.row_open(page, t, row)
 			var hint: Label = _row_labels[[t, row]]
 			var pts := ReactorPage.row_points(page, t, row)
-			hint.text = ROW_HINTS[row] if open else ROW_HINTS[row] + " (fill the row above)"
+			hint.text = ROW_HINTS[row] if open else ROW_HINTS[row] + " (Fill The Row Above)"
 			if r.row_caps[row] > 1 and open:
 				hint.text = "%s  %d/%d" % [ROW_HINTS[row], pts, r.row_caps[row]]
 			hint.add_theme_color_override("font_color", DarkRelay.TEXT_2 if open else DarkRelay.TEXT_3)
@@ -704,7 +696,7 @@ func _refresh_controls() -> void:
 				b.queue_redraw()
 	var gate := ReactorPage.module_open(page)
 	var m := r.find(String(page.module))
-	_module_title.text = ("Module: " + m.display_name) if m != null else ("Module (pick 1)" if gate else "Module (needs %d in a tree)" % r.module_gate)
+	_module_title.text = ("Module: " + m.display_name) if m != null else ("Module (Pick 1)" if gate else "Module (Needs %d In A Tree)" % r.module_gate)
 	for card in _module_cards.get_children():
 		if card.is_queued_for_deletion() or card.get_child_count() == 0:
 			continue

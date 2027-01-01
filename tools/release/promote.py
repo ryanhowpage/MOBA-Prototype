@@ -37,6 +37,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 PROGRESSION = "tools/accounts/progression.json"
 SKINS = "data/voyager_skins.json"
+COSMETICS = "data/cosmetics.json"  # titles, banners and wards that come with a skin
 NEW = "data/new_content.json"
 BUILDS = "data/items/champion_builds.tres"
 BOT_BUILDS = "data/bot_build_candidates.json"
@@ -95,12 +96,20 @@ def display_names(ids: list[str]) -> list[str]:
 	return [re.search(r'^display_name = "(.*)"', read("data/%s.tres" % i).split("[resource]")[-1], re.M).group(1) for i in ids]
 
 
-def hold(ids: list[str]) -> None:
+def cosmetic_pattern(ids: list[str], source: str) -> str:
+	skins = json.loads(source)["skins"]
+	keys = [re.escape(k) for k, v in skins.items() if v["voyager"] in ids]
+	return r'^\s*"(?:%s)":' % "|".join(keys) if keys else r"(?!)"
+
+
+def hold(ids: list[str]) -> str:
+	cosmetics = cosmetic_pattern(ids, read(SKINS))
 	names = display_names(ids)
 	files = own_files(ids)
 	git("rm", "-q", "--", *files)
 	any_id = "|".join(ids)
 	cut_lines(SKINS, r'"voyager": "(%s)"' % any_id)
+	cut_lines(COSMETICS, cosmetics)
 	cut_lines(NEW, r'"kind": "voyager", "name": "(%s)"' % "|".join(map(re.escape, names)))
 	cut_lines(BUILDS, r'^"(%s)": ' % any_id)
 	for i in ids:
@@ -112,11 +121,12 @@ def hold(ids: list[str]) -> None:
 	# An id that starts another file's name ("ion" and "ion_lance") would show up here.
 	for folder, count in sorted(Counter(str(Path(f).parent) for f in files).items()):
 		print("  %4d in %s" % (count, folder))
+	return cosmetics
 
 
 def named_in() -> list[str]:
 	"""The shared data files with a line for each Voyager."""
-	return [p for p in [SKINS, NEW, BUILDS, BOT_BUILDS, TALENTS] if (ROOT / p).exists()]
+	return [p for p in [SKINS, COSMETICS, NEW, BUILDS, BOT_BUILDS, TALENTS] if (ROOT / p).exists()]
 
 
 def missing_on_dev() -> list[str]:
@@ -125,11 +135,12 @@ def missing_on_dev() -> list[str]:
 	return [i for i in held_ids() if not (ROOT / ("data/%s.tres" % i)).exists()]
 
 
-def leftovers(ids: list[str]) -> list[str]:
+def leftovers(ids: list[str], cosmetics: str) -> list[str]:
 	"""What would still let a held Voyager show up in the LIVE game."""
 	out = ["file: " + f for f in own_files(ids)]
 	for path in named_in():
-		if re.search(r"\b(%s)\b" % "|".join(ids), read(path), re.I):
+		pattern = cosmetics if path == COSMETICS else r"\b(%s)\b" % "|".join(ids)
+		if re.search(pattern, read(path), re.I | re.M):
 			out.append("still named in " + path)
 	for path in [p for p in named_in() if p.endswith(".json")] + [NOTES]:
 		json.loads(read(path))
@@ -245,14 +256,18 @@ def main() -> None:
 		leave_out(waiting)
 		ids = held_ids()
 		if ids:
-			hold(ids)
+			cosmetics = hold(ids)
 			git("commit", "-q", "-m", "Hold %s off LIVE" % ", ".join(ids))
 		set_protocol(dev_protocol)
 		if a.notes:
 			add_notes(a.notes)
 		git("commit", "-q", "-a", "-m", "Patch %s: LIVE protocol number and notes" % patch)
 	ids = held_ids()
-	left = leftovers(ids) if ids else []
+	if ids and a.check:
+		# The held skins are already absent from this tree.
+		source = subprocess.check_output(["git", "show", a.dev + ":" + SKINS], cwd=ROOT)
+		cosmetics = cosmetic_pattern(ids, source.decode("utf-8"))
+	left = leftovers(ids, cosmetics) if ids else []
 	for l in left:
 		print("LEFT BEHIND  " + l)
 	if left:

@@ -1,7 +1,7 @@
 class_name ObjectiveTimers
 extends RefCounted
 ## Respawn timers for the neutral objectives a team can know about: the
-## major jungle camps, the Salvage drone pack, the Relay gate creature and
+## major jungle camps, the Salvage drone pack, the Relay Gate creature and
 ## The Delta's capture reactor.
 ## Read by the HUD (ui/objective_timers_panel.gd); online the server sends
 ## each player their team's list in the private state.
@@ -12,7 +12,7 @@ extends RefCounted
 ## announced to every team, so those timers are public.
 ##
 ## Each entry is a plain dictionary, so it can go over the wire as it is:
-## {"kind": "camp" | "drones" | "gate" | "reactor", "side": the camp's team side (-1 if
+## {"kind": "camp" | "drones" | "gate" | "lane_gate" | "reactor", "side": the camp's team side (-1 if
 ## none), "name": the camp's display name, "cell": the relay cell it drops
 ## ("" if none or it alternates), "at": the match second it comes back}.
 
@@ -30,12 +30,17 @@ static func known(team: int) -> Array:
 		if at > Game.match_time and not camp.is_alive():
 			var name: String = camp.data.display_name
 			if camp is PrismKoiCamp:
-				name += " (upper river)" if camp.position.x < 0 else " (lower river)"
+				name += " (Upper River)" if camp.position.x < 0 else " (Lower River)"
 			out.append({"kind": "koi" if camp is PrismKoiCamp else "camp", "side": camp.side, "name": name,
 				"cell": "" if camp.alternate_cells else camp.cell_kind, "at": ceilf(at)})
 	var reactor := Game.reactor()
 	if reactor != null and reactor.state != "ready":
 		out.append({"kind": "reactor", "side": -1, "name": reactor.rules.display_name, "cell": "", "at": ceilf(reactor.opens_at)})
+	# Gates that stand again (The Spire). Everyone sees one fall.
+	for lane in Game.lanes:
+		for t in Game.teams():
+			if lane.gate_back_at[t] > Game.match_time and not Game.in_overtime():
+				out.append({"kind": "lane_gate", "side": t, "name": "Your Gate" if t == team else "Enemy Gate", "cell": "", "at": ceilf(lane.gate_back_at[t])})
 	var ts = Game.team_systems
 	if ts != null:
 		if ts.jammers_enabled and Game.match_time >= Jammer.RULES.active_at - Jammer.RULES.warning_seconds and Game.match_time < Jammer.RULES.active_at:
@@ -45,19 +50,19 @@ static func known(team: int) -> Array:
 			if ts.hauler_unlocked:
 				out.append({"kind": "hauler", "side": -1, "name": "Salvage Hauler", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
 			else:
-				out.append({"kind": "drones", "side": -1, "name": "Salvage drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
+				out.append({"kind": "drones", "side": -1, "name": "Salvage Drones", "cell": "", "at": ceilf(Game.match_time + ts.drone_timer)})
 		if ts.gate_state == "closed" and Game.match_time < TeamSystems.GATE_FIRST_SPAWN:
 			out.append({"kind": "gate", "side": -1, "name": "Relay Leviathan", "cell": "", "at": TeamSystems.GATE_FIRST_SPAWN})
 		if ts.gate_state == "fight" and ts.gate_fight_ends_at > Game.match_time:
-			out.append({"kind": "gate", "side": -1, "name": "Leviathan fight ends", "cell": "", "at": ceilf(ts.gate_fight_ends_at)})
+			out.append({"kind": "gate", "side": -1, "name": "Leviathan Fight Ends", "cell": "", "at": ceilf(ts.gate_fight_ends_at)})
 		if ts.gate_state == "reforming" and ts.gate_reform_at > Game.match_time:
-			out.append({"kind": "gate", "side": -1, "name": "Relay gate", "cell": "", "at": ceilf(ts.gate_reform_at)})
+			out.append({"kind": "gate", "side": -1, "name": "Relay Gate", "cell": "", "at": ceilf(ts.gate_reform_at)})
 	out.sort_custom(func(a, b): return a["at"] < b["at"])
 	return out
 
 
-## What the HUD calls an entry, as seen by `viewer`: "Your Hull crawler
-## (power)", "Red Hull crawler (signal)", "Salvage drones", "Relay gate".
+## What the HUD calls an entry, as seen by `viewer`: "Your Hull Crawler
+## (power)", "Red Hull Crawler (signal)", "Salvage drones", "Relay Gate".
 static func label(e: Dictionary, viewer: int) -> String:
 	if str(e.get("kind", "")) != "camp":
 		return str(e.get("name", ""))

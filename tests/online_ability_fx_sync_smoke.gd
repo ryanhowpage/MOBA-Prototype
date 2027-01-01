@@ -42,6 +42,60 @@ func client_rim(fx: Dictionary) -> int:
 	return AbilityFx.rim_for(a)[1]
 
 
+func _test_early_ends() -> void:
+	var server := DedicatedServer.new()
+	var world := FxClient.new()
+	add_child(world)
+	var state := ReplayState.new()
+	var kit := HawserKit.new()
+	kit.windup = 0.5
+	kit.warning = AreaEffect.new()
+	kit.warning.delay = kit.windup
+	kit.warning.fx_style = "hawser:R"
+	kit.warning.visual_only = true
+	kit.warning.show_all = true
+	add_child(kit.warning)
+	server._on_world_child(kit.warning)
+	var markers := []
+	for kind in ["link", "waypoint", "waypoint"]:
+		var marker := Construct.new()
+		marker.kind = kind
+		marker.duration = 6.0
+		add_child(marker)
+		markers.append(marker)
+		server._on_world_child(marker)
+	var first := server._collect_effects()
+	var start := server._effects_for(7, -1, first)
+	world._on_effects(start)
+	state._remember_effects(start)
+	var ring := world.get_child(0) as AreaEffect
+	var restored := FxClient.new()
+	add_child(restored)
+	restored._on_effects(state.remaining_effects(), true)
+	kit.cancel_windup()
+	markers[0].free() # Already gone by the next network tick.
+	markers[1].queue_free()
+	var stop := server._collect_effects()
+	var ends := server._effects_for(7, -1, stop)
+	world._on_effects(ends)
+	restored._on_effects(ends)
+	check(restored.get_child(1).is_queued_for_deletion() and not restored.get_child(3).is_queued_for_deletion(), "Replayed effects still respond to stops after a seek")
+	restored.free()
+	state._remember_effects(ends)
+	check(ring.is_queued_for_deletion() and ring._fired, "Canceled Hard Over cannot land")
+	check(world.get_child(1).is_queued_for_deletion() and world.get_child(2).is_queued_for_deletion() and not world.get_child(3).is_queued_for_deletion(), "Only the ended link and waypoint disappear")
+	check(ends.size() == 3 and state.remaining_effects().size() == 1, "Replay seeks keep only the remaining waypoint")
+	check(server._effects_for(8, -1, stop).size() == 1, "Late viewers receive only the surviving waypoint")
+	var tape := ReplayState.new()
+	tape._remember_effects(server._effects_for(DedicatedServer.RECORDER_ID, -1, first + stop))
+	check(tape.remaining_effects().size() == 1, "Batched recorder sees starts before cancellations")
+	markers[2]._time = 6.0
+	markers[2].free()
+	check(server._collect_effects().is_empty(), "Natural expiry sends no stop")
+	world.free()
+	server.free()
+
+
 func _ready() -> void:
 	Game.reset()
 	Game.presentation = false
@@ -79,6 +133,11 @@ func _ready() -> void:
 	plain.visual_only = true
 	add_child(plain)
 	zones.append([plain, 0, "damage field"])
+	var heal := FieldEffect.new()
+	heal.ability = Shop.get_item("mender_pylon").active
+	heal.visual_only = true
+	add_child(heal)
+	zones.append([heal, 3, "Mender Pylon"])
 	for z in zones:
 		net._new_effects.append(z[0])
 	var msgs: Array = net._collect_effects()
@@ -146,6 +205,8 @@ func _ready() -> void:
 	client._on_effects(net._effects_for(2, -1, effects))
 	check(is_instance_valid(client._strikes[9]), "a newly seeing peer still receives the strike")
 	_test_standing_effects(client)
+	_test_early_ends()
+	_test_enemy_beams()
 	client.free()
 	print("online_ability_fx_sync_smoke: %d failure(s)" % failures)
 	get_tree().quit(1 if failures > 0 else 0)
@@ -233,4 +294,66 @@ func _test_standing_effects(client: FxClient) -> void:
 	check(recorded.map(func(fx): return fx.k).filter(func(k): return k.begins_with("beam")) == ["beam", "beam_end"], "A batched replay keeps the start and stop in order")
 	check(original != null and original.ended and remote.beam_channel_left == 0.0, "Interruption ends both the live beam and the pose")
 	check(server._effects_for(15, -1, stop).all(func(fx): return fx.k in ["mirror", "cons"]), "No beam or interruption for a peer arriving after the stun")
+	server.free()
+
+
+class TipVision:
+	var visible_id := 0
+
+	func point_seen(_team, pos):
+		return pos.x > 9.0
+
+	func is_visible_to(_team, unit):
+		return unit.get_meta("net_id", 0) == visible_id
+
+
+func _test_enemy_beams() -> void:
+	var server := DedicatedServer.new()
+	var viewer := FxClient.new()
+	add_child(viewer)
+	var beams := []
+	for id in [71, 72]:
+		var caster := spawn("res://data/quasar.tres", 0, Vector3.ZERO)
+		caster.set_meta("net_id", id)
+		server._units_by_id[id] = caster
+		var beam := BeamEffect.new()
+		beam.team = 0
+		beam.caster = caster
+		beam.channel = true
+		beam.duration = 4.0
+		beam.points = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT * 10.0])
+		add_child(beam)
+		server._on_world_child(beam)
+		beams.append(beam)
+	var saved = Game.vision
+	var sight := TipVision.new()
+	Game.vision = sight
+	var start := server._effects_for(17, 1, server._collect_effects())
+	check(start.size() == 2 and start.all(func(fx): return fx.src == 0) and start[0].get("eid") != start[1].get("eid"), "Two enemy beam tips have distinct IDs and hidden casters")
+	viewer._on_effects(start)
+	var first := viewer.get_child(0) as BeamEffect
+	var second := viewer.get_child(1) as BeamEffect
+	beams[0].interrupt()
+	var stop := server._effects_for(17, 1, server._collect_effects())
+	check(stop.size() == 1 and stop[0].get("src", 0) == 0, "An unseen interruption keeps the caster hidden")
+	viewer._on_effects(stop)
+	check(first.ended and not second.ended, "Only the interrupted tip ends")
+	sight.visible_id = 72
+	viewer._units[72] = server._units_by_id[72]
+	var update := server._effects_for(17, 1, server._collect_effects(), {72: true})
+	viewer._on_effects(update)
+	check(second.caster == viewer._units[72] and viewer.get_child_count() == 2, "Revealing a caster binds the existing beam")
+	check(server._effects_for(17, 1, server._collect_effects(), {72: true}).is_empty(), "The caster is sent once")
+	beams[1].interrupt()
+	viewer._on_effects(server._effects_for(17, 1, server._collect_effects()))
+	check(second.ended, "A revealed beam still stops by ID")
+	var legacy: Dictionary = start[0].duplicate()
+	legacy.erase("eid")
+	legacy.src = 71
+	viewer._on_effects([legacy])
+	var old := viewer.get_child(-1) as BeamEffect
+	viewer._on_effects([{"k": "beam_end", "src": 71}])
+	check(old.ended, "Older recordings still stop beams by caster")
+	Game.vision = saved
+	viewer.free()
 	server.free()

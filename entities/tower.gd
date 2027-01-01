@@ -9,9 +9,11 @@ var _range_ring: MeshInstance3D
 ## Attacks and hits still use `radius` (1.0), and a melee minion standing
 ## here (0.4 m reach) is still in range of it.
 const WALK_RADIUS := 1.3
-## False on online clients (net/client_world.gd): players and spectators in
-## multiplayer don't see tower attack range. Offline games keep the ring.
-var show_range_ring := true
+## The range ring shows only while your own living Voyager is this close (m) to
+## its edge or inside it, online and offline alike. Spectators never see it.
+const RING_NEAR := 6.0
+const RING_FADE_TIME := 0.25
+var _ring_shown := 0.0
 ## Set on a tower brought back online at a ruin (core/team_systems.gd). A
 ## recaptured tower doesn't gate lane structures behind it; a core tower its
 ## own team recaptures guards the core again (TowerRuin._guard_core).
@@ -78,7 +80,7 @@ func _refresh_range_ring() -> void:
 func make_recaptured(r, strength: float) -> void:
 	is_recaptured = true
 	ruin = r
-	unit_name = "Recaptured tower"
+	unit_name = "Recaptured Tower"
 	max_hp *= strength
 	hp = max_hp
 	attack_damage *= strength
@@ -123,12 +125,30 @@ func _build_visual() -> void:
 	var model := StructureModels.tower(team_color)
 	add_child(model)
 	StructureModels.finish(model, "tower", team_color)
-	# The tower's reach: a dashed edge with inward chevrons (NpcCue), no
-	# motes since it shows all match.
+	# The tower's reach: a dashed edge with inward chevrons (NpcCue).
 	_range_ring = NpcCue.marker(self, attack_range + radius, Color(team_color, 0.6), 0, 0.03, 0.05)
 	remove_child(_range_ring)
-	_range_ring.visible = show_range_ring
+	_range_ring.visible = false
 	add_child(_range_ring)
+
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if not Game.presentation or _range_ring == null:
+		return
+	var before := _ring_shown
+	_ring_shown = move_toward(_ring_shown, 1.0 if wants_range_ring() else 0.0, delta / RING_FADE_TIME)
+	if _ring_shown == before and _range_ring.visible == (_ring_shown > 0.0):
+		return
+	_range_ring.visible = _ring_shown > 0.0
+	_range_ring.transparency = 1.0 - _ring_shown
+
+
+## Whether the player is close enough to need this tower's range.
+func wants_range_ring() -> bool:
+	var p = Game.player
+	return alive and not Game.spectating and p != null and is_instance_valid(p) and p.alive \
+		and Game.flat_dist(p.global_position, global_position) <= attack_range + radius + RING_NEAR
 
 
 func _think(_delta: float) -> void:
@@ -165,8 +185,8 @@ func _think(_delta: float) -> void:
 func _help_target(enemies: Array):
 	for e in enemies:
 		if (e.is_champion or e.is_pet) and e.call_for_help_time > 0.0:
-			for a in Game.units:
-				if is_instance_valid(a) and a.alive and a.is_champion and a.team == team:
+			for a in Game.voyagers:
+				if is_instance_valid(a) and a.alive and a.team == team:
 					if Game.flat_dist(a.global_position, global_position) <= attack_range + radius + 3.0:
 						return e
 			return null

@@ -20,7 +20,7 @@ extends RefCounted
 ## Capture radius each deck is modeled at.
 const DECK_RADIUS := {"delta_reactor": 6.0, "spire_beacon": 5.0}
 const INK := 0.026
-## The Relay gate's ancient alloy, with an outline fine enough for the
+## The Relay Gate's ancient alloy, with an outline fine enough for the
 ## sculpted details.
 const LOOK := [PropLook.OBJECTIVE[0], PropLook.OBJECTIVE[1], PropLook.OBJECTIVE[2], INK]
 

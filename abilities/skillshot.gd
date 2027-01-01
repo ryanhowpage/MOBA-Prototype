@@ -2,7 +2,8 @@ class_name Skillshot
 extends Node3D
 ## A straight projectile that hits the first enemy minion or champion in its
 ## path, applying its ability's stun or slow. Structures are ignored. A hook
-## also pulls the enemy it hits toward the caster. A grapple flies past
+## also pulls the enemy it hits toward the caster (with pull_meet, both meet in
+## the middle). A grapple flies past
 ## minions; the first enemy champion it hits pulls the caster to it, and a
 ## miss refunds half its item cooldown. With `pierce` it keeps going and hits
 ## every enemy in its path once. A hook with a leash (Safety Tether) also
@@ -15,6 +16,9 @@ extends Node3D
 
 ## Half the depth of a wave's front, in meters (how thick the line that hits is).
 const WAVE_DEPTH := 0.6
+
+## Every live shot (server and offline), for bots.
+static var live: Array = []
 
 var caster = null
 var team := 0
@@ -44,6 +48,13 @@ var _shielded_ally := false
 var shared_hits = null
 ## Already turned around once by a Mirror Plate (it can't bounce forever).
 var _reflected := false
+## Looks only. How many enemies it can hit (EVERY: all in its way), and
+## whether a talent lets it fly through them, which gives it a look of its
+## own (PierceFx). Online clients get both from the server.
+const EVERY := 99
+var hits := 1
+var talent_pierce := false
+var voyager_targets_only := false
 var _fetch_partner: WeakRef
 
 
@@ -58,13 +69,40 @@ func setup(c, d: Vector3, dmg: float, spd: float, rng: float, w: float, ab: Abil
 	speed = spd
 	max_range = rng
 	width = w
+	if ab != null:
+		hits = EVERY if ab.pierce or ab.kind == "wave" else maxi(ab.max_hits, 1)
+		# Double Snag grants another recast, not another impact.
+		if ab.kind == "snag":
+			hits = 1
+		voyager_targets_only = ab.kind in ["grapple", "hitch_chain", "blood_trail"] or ab.hook_lunge > 0.0
+		talent_pierce = hits > 1 and _pierces_by_talent(c, ab)
 	if ab != null and ab.display_name == "Winch Line":
 		var ally = LoreBondsA.fetch_target(c)
 		if ally != null:
 			_fetch_partner = weakref(ally)
 
 
+## True if `ab` hits more enemies than it does without `c`'s talents.
+static func _pierces_by_talent(c, ab: AbilityData) -> bool:
+	if not c is Champion:
+		return false
+	var base: AbilityData = c.base_abilities.get(ab.key)
+	return base != null and base.display_name == ab.display_name and base.kind != "wave" and not base.pierce \
+			and (ab.pierce or ab.max_hits > maxi(base.max_hits, 1))
+
+
+## Online: the server's shot is over at `spot` (it hit someone, or a wall
+## stopped it), so this copy stops there too instead of flying on.
+func end_at(spot: Vector3) -> void:
+	var left := Vector3(spot.x - global_position.x, 0.0, spot.z - global_position.z).dot(dir)
+	if left <= 0.05:
+		queue_free()
+	else:
+		max_range = _traveled + left
+
+
 func _exit_tree() -> void:
+	live.erase(self)
 	if _snag_owner != null:
 		var owner_c = _snag_owner.get_ref()
 		if owner_c != null and owner_c.hawser != null and owner_c.hawser.shot_serial == _snag_serial and owner_c.hawser.snag_in_flight:
@@ -72,6 +110,8 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	if not visual_only:
+		live.append(self)
 	if not visual_only and ability != null and ability.kind == "snag" and caster is Champion and caster.hawser != null:
 		_snag_owner = weakref(caster)
 		_snag_serial = caster.hawser.shot_serial
@@ -103,7 +143,7 @@ func _process(delta: float) -> void:
 	var fetching: bool = is_instance_valid(fetch_ally) and fetch_ally.alive
 	if _pinned != null:
 		step = minf(step, _pin_left)
-	elif hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
+	elif visual_only or hitch or snag or dual_hook or pin_down or pin_shot or strict_range or fetching:
 		step = minf(step, max_range - _traveled)
 	# Pinned travel checks contacts later, after shields and barriers.
 	var sweep := hitch or snag or dual_hook or pin_down or pin_shot or fetching or shark_shot
@@ -119,7 +159,7 @@ func _process(delta: float) -> void:
 			candidates.append(fetch_ally)
 		if shark_shot:
 			var origin := before - dir * _traveled
-			candidates = candidates.filter(func(u): return Game.flat_dist(origin, u.global_position) <= max_range)
+			candidates = candidates.filter(func(u): return u.is_proc_target() and Game.flat_dist(origin, u.global_position) <= max_range)
 		if sweep:
 			step = _sweep_contacts(candidates, before, step, dual_hook or hitch or ability.kind == "blood_trail", pin_down and ability.pierce)
 	global_position += dir * step
@@ -127,13 +167,11 @@ func _process(delta: float) -> void:
 	# An enemy Scaffold Wall or Dry Dock ring stops it.
 	if not Construct.barriers.is_empty() and Construct.blocks(team, before, global_position, visual_only):
 		Construct.spark_at(global_position, Game.team_color(team))
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		_done()
+		_stop_flight()
 		return
 	# An enemy Oort's orbiting shard stops it (and breaks).
 	if not OrbitBelt.belts.is_empty() and OrbitBelt.blocks(team, before, global_position, width * 0.5, visual_only):
-		queue_free()
+		_stop_flight()
 		return
 	if not visual_only and ability != null and ability.display_name == "Tow Line" and LoreBondsB.tow_friend(self, before, global_position):
 		_done()
@@ -227,12 +265,17 @@ func _process(delta: float) -> void:
 		_done()
 		return
 	if _traveled >= max_range:
-		if not visual_only and shark_shot and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
-			caster.shark.stick(caster, null, global_position, ability.duration)
-		if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
-				and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
-			caster.refund_active_cooldown(ability, 0.5)
-		_done()
+		_stop_flight()
+
+
+## Reached range or struck a barrier without another contact.
+func _stop_flight() -> void:
+	if not visual_only and ability != null and ability.kind == "javelin_of_jarvis" and _shark_owner_valid():
+		caster.shark.stick(caster, null, global_position, ability.duration)
+	if not visual_only and ability != null and ability.kind == "grapple" and _hit.is_empty() \
+			and caster != null and is_instance_valid(caster) and caster.has_method("refund_active_cooldown"):
+		caster.refund_active_cooldown(ability, 0.5)
+	_done()
 
 
 func _shark_owner_valid() -> bool:
@@ -298,6 +341,7 @@ func _reflect(e) -> void:
 	back.setup(e, aim, damage, speed, maxf(max_range, 6.0), width, ab)
 	back.fx_style = fx_style
 	back._reflected = true
+	back.talent_pierce = talent_pierce
 	Game.world.add_child(back)
 	back.global_position = Vector3(e.global_position.x, global_position.y, e.global_position.z) + aim * (e.radius + 0.3)
 	var plate = e.get("reflect_ability")

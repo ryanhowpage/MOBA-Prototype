@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_camp")
 model_id = "minor_b"
-display_name = "Drift jellies"
+display_name = "Drift Jellies"
 count = 3
 lead_scale = 1.4
 max_hp = 340.0

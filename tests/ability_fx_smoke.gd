@@ -17,7 +17,11 @@ extends Node
 ##    blinded) shows its own effect while it lasts and hides after.
 ## 6. Online: statuses survive the trip through the snapshot flags, and an
 ##    effect event survives encode() / decode() unchanged.
+## 7. Every effect shader seen on the way is one the loading screen prepares,
+##    on the same kind of mesh (ShaderWarm).
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
+
+const OpenDeck := preload("res://tests/open_deck.gd")
 
 const Held := preload("res://tests/held.gd")
 
@@ -78,6 +82,8 @@ func _run() -> void:
 	await _test_items_and_spells()
 	await _test_statuses()
 	await _test_online()
+	if OS.get_environment("FX_ONLY") != "items":
+		_test_prepared()
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -244,7 +250,7 @@ class AllStealth extends AllFog:
 		return true
 
 
-## Only the ground on one side of x = 2.5 is seen, and no unit.
+## Only one side of x = 2.5 is seen, with the units that stand on it.
 class HalfFog extends AllFog:
 	var side := 1.0
 
@@ -253,6 +259,9 @@ class HalfFog extends AllFog:
 
 	func point_seen(_team: int, at: Vector2) -> bool:
 		return (at.x - 2.5) * side > 0.0
+
+	func is_visible_to(_team: int, u) -> bool:
+		return point_seen(_team, Vector2(u.global_position.x, u.global_position.z))
 
 
 ## Stands in for a Voyager that Jump Drive just moved.
@@ -571,6 +580,7 @@ func _start_match(d: ChampionData) -> Node:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:
@@ -594,8 +604,90 @@ var _made := 0
 
 
 func _on_node_added(n: Node) -> void:
+	if n is GeometryInstance3D:
+		_drawn.append(n)
 	if n.is_in_group("ability_fx"):
 		_made += 1
+
+
+## Geometry added this frame, looked at on the next one (its mesh and material
+## are set by then).
+var _drawn: Array = []
+## Effect shaders seen on a mesh the loading screen doesn't prepare them for.
+var _unprepared := {}
+var _looks := {}
+
+
+func _process(_delta: float) -> void:
+	var nodes := _drawn
+	_drawn = []
+	for n in nodes:
+		if is_instance_valid(n):
+			_note_look(n)
+
+
+## Every effect shader is drawn once behind the loading screen, on the same
+## kind of mesh, so its first use in a fight doesn't stall (ShaderWarm).
+func _note_look(n: GeometryInstance3D) -> void:
+	var mesh: Mesh = null
+	if n is MultiMeshInstance3D:
+		mesh = n.multimesh.mesh if n.multimesh != null else null
+	elif n is MeshInstance3D or n is CPUParticles3D:
+		mesh = n.mesh
+	if mesh == null:
+		return
+	for i in mesh.get_surface_count():
+		var mat: Material = n.material_override
+		if mat == null and n is MeshInstance3D:
+			mat = n.get_surface_override_material(i)
+		if mat == null:
+			mat = mesh.surface_get_material(i)
+		if not (mat is ShaderMaterial) or mat.shader == null:
+			continue
+		var path: String = mat.shader.resource_path
+		if not (path.begins_with(ShaderWarm.DIR + "fx_") or path.begins_with(ShaderWarm.DIR + "model_fx_") or path.begins_with(ShaderWarm.KITS)):
+			continue
+		var strip := false
+		var format := 0
+		if mesh is ArrayMesh:
+			format = mesh.surface_get_format(i)
+			strip = mesh.surface_get_primitive_type(i) == Mesh.PRIMITIVE_TRIANGLE_STRIP
+		else:
+			var arrays := mesh.surface_get_arrays(i)
+			for k in arrays.size():
+				if arrays[k] != null:
+					format |= 1 << k
+		_looks[path] = true
+		if not ShaderWarm.covers(path, format, strip):
+			_unprepared["%s with vertex data %d%s" % [path.get_file(), ShaderWarm.vertex_data(format), " (strip)" if strip else ""]] = true
+
+
+func _test_prepared() -> void:
+	print("\n== Prepared while loading")
+	var stage := Node3D.new()
+	add_child(stage)
+	ShaderWarm.shared(stage)
+	for d in ChampionSelect.find_champions():
+		ShaderWarm.voyager(stage, d.resource_path.get_file().get_basename())
+	var skins := VoyagerSkins.catalog().keys()
+	for id in skins:
+		ShaderWarm.skin(stage, id)
+	var drawn := {}
+	var exact := true
+	for mi: MeshInstance3D in stage.get_children():
+		if mi.material_override is ShaderMaterial:
+			drawn[mi.material_override.shader.resource_path] = true
+			exact = exact and ShaderWarm.covers(mi.material_override.shader.resource_path, mi.mesh.surface_get_format(0),
+				mi.mesh.surface_get_primitive_type(0) == Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	_check(exact, "a prepared shader's mesh has the vertex data its row names")
+	var missing := _looks.keys().filter(func(path): return not drawn.has(path))
+	var unused := Array(ResourceLoader.list_directory(ShaderWarm.SKINS)).filter(func(file):
+		return file.get_extension() == "gdshader" and not drawn.has(ShaderWarm.SKINS + file))
+	_check(unused.is_empty(), "every skin's own effect shader is prepared for a skin that draws it %s" % [unused])
+	_check(_looks.size() > 80 and missing.is_empty(), "the loading screen prepares every effect shader seen (%d; missing %s)" % [_looks.size(), missing])
+	_check(not ShaderWarm.covers(ShaderWarm.DIR + "fx_swing.gdshader", Mesh.ARRAY_FORMAT_VERTEX), "a shader on another kind of mesh is noticed")
+	_check(_unprepared.is_empty(), "on the kind of mesh each was drawn on (a new one needs a row in ShaderWarm) %s" % [_unprepared.keys()])
+	stage.free()
 
 
 func _fx_count() -> int:
@@ -1053,6 +1145,7 @@ func _test_statuses() -> void:
 	minion.configure("melee", u.team)
 	u.get_parent().add_child(minion)
 	minion.global_position = Vector3(-4, 0, 4)
+	Offstage.enabled = false  # the test camera may drift off it
 	minion.set_process(false)
 	await _wait(0.6)
 	var minion_sfx: StatusFx = minion.get_node_or_null("StatusFx")
@@ -1074,10 +1167,10 @@ func _test_statuses() -> void:
 			# Marks stand on the unit with their count (MarkFx).
 			var kind: String = {"nightmarked": "night", "flocked": "flock", "shredded": "shred"}[id]
 			var marks: MarkFx = fx.get_node_or_null("MarkFx")
-			_check(marks != null and marks.count_of(kind) > 0, "%s stands on the unit, one piece per stack" % id)
+			_check(marks != null and marks._sets.has(kind) and marks._sets[kind].count > 0, "%s stands on the unit, one piece per stack" % id)
 			_set_status(who, id, false)
 			await _wait(0.1)
-			_check(marks != null and marks.count_of(kind) == 0, "%s goes when it ends" % id)
+			_check(marks != null and (not marks._sets.has(kind) or marks._sets[kind].count == 0), "%s goes when it ends" % id)
 			continue
 		var n: Node = fx.get_node_or_null(id)
 		var others := []
@@ -1275,13 +1368,12 @@ func _test_online() -> void:
 			champs.append(v)
 	var u = champs[0]
 	var puppet = champs[1]
-	var server := DedicatedServer.new()
 	var extra := ["haste", "jammed", "burn", "wounds", "revealed", "empowered", "amplified", "guarded", "immune", "regen", "leashed",
 		"sight_capped", "grounded", "shredded", "marked", "branded", "hunted", "flocked", "scattered"]
 	for id in extra:
 		_clear(u)
 		_set_status(u, id, true)
-		var flags: int = server._flags(u)
+		var flags: int = DedicatedServer._flags_of(u)
 		StatusFx.apply_extra_flags(puppet, flags)
 		var got := StatusFx.active(puppet)
 		var shown := []
@@ -1318,7 +1410,6 @@ func _test_online() -> void:
 		_check(shown2 == [id], "%s reaches online clients through flags2 (client shows %s)" % [id, shown2])
 		_set_status(u, id, false)
 	StatusFx.apply_extra_flags2(puppet, 0)
-	server.free()
 	# An effect event, as the server sends it and the client reads it.
 	_events.clear()
 	var p = Game.player

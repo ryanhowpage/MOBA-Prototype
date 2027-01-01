@@ -93,7 +93,7 @@ func _rebuild() -> void:
 	var into := Shop.builds_into(item.id)
 	var into_bottoms: Array = []
 	if not into.is_empty():
-		_caption("Builds into", Vector2(0, y))
+		_caption("Builds Into", Vector2(0, y))
 		y += CAPTION_H
 		var per_row := maxi(1, int((layout_width + GAP) / (INTO_SIZE + GAP)))
 		var rows := ceili(float(into.size()) / per_row)
@@ -131,7 +131,7 @@ func _rebuild() -> void:
 
 	# Recipe tree below, as wide as its leaves.
 	if not item.recipe.is_empty() and not root_owned:
-		_caption("Built from", Vector2(0, y + CAPTION_H * 0.6))
+		_caption("Built From", Vector2(0, y + CAPTION_H * 0.6))
 		var tree := _plan(item, used)
 		var leaves := maxi(1, int(tree["leaves"]))
 		var size := clampf((layout_width + GAP) / leaves - GAP, MIN_NODE, NODE_SIZE)

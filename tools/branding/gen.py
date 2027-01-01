@@ -10,7 +10,7 @@ used outside the game: SVG logos for the website and launcher, and PNGs for
 Discord. PNGs are rendered by headless Chrome.
 
 The mark is the relay gate from the main menu, front on: a ring held by two
-pylons on a stepped base. The lettering is Chakra Petch Bold (art/fonts, OFL)
+pylons on a stepped base. The lettering is Chakra Petch Bold (beside this file, OFL)
 turned into outlines, with a dark ink edge and a violet side.
 
 Keep the SVG to shapes, gradients, clip paths, groups and <use>: Godot's SVG
@@ -29,7 +29,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FONT = ROOT / "art/fonts/ChakraPetch-Bold.ttf"
+FONT = pathlib.Path(__file__).with_name("ChakraPetch-Bold.ttf")
 
 INK = "#0A0D18"
 VIOLET = "#5B48D0"  # Portal Violet: the lettering's side

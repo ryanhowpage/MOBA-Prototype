@@ -20,8 +20,12 @@ type rewardsReply struct {
 		}
 	}
 	Skins struct {
-		Owned []string
-		Worn  map[string]string
+		Owned   []string
+		Worn    map[string]string
+		Returns map[string]struct {
+			Credits int
+			Until   int64
+		}
 	}
 	Last struct {
 		Missions   []string
@@ -237,5 +241,33 @@ func TestMasteryRewards(t *testing.T) {
 	acc, _ := f.s.getAccount(f.s.db, a.Account.ID)
 	if c, e := f.s.ticketFor(acc, "main"); e != nil || c.Mastery["vesper"] != 2 || c.Title != "adept:vesper" {
 		t.Fatal("the ticket carries mastery", c, e)
+	}
+}
+
+func TestSwapFullBacklog(t *testing.T) {
+	f := setup(t, true)
+	for range 2 {
+		a := f.player()
+		f.rewards("GET", mainProgress, a.JWT, nil, 200)
+		f.time = f.time.Add(24 * time.Hour)
+	}
+	a := f.player()
+	v := f.rewards("GET", mainProgress, a.JWT, nil, 200)
+	if len(v.Missions.Daily) != 6 {
+		t.Fatal(v.Missions)
+	}
+	v = f.rewards("POST", "/v1/me/swap-mission?channel=main", a.JWT, map[string]string{"mission": v.Missions.Daily[0].ID}, 200)
+	if len(v.Missions.Daily) != 6 {
+		t.Fatal(v.Missions)
+	}
+	if n, e := count(f.s.db, "SELECT COUNT(*) FROM missions WHERE account_id=? AND kind='daily' AND period=?", a.Account.ID, f.s.prog.day(f.time.Unix())); e != nil || n != 0 {
+		t.Fatal(n, e)
+	}
+	if _, e := f.s.db.Exec("UPDATE missions SET done_at=1 WHERE account_id=? AND mission=? AND kind='daily'", a.Account.ID, v.Missions.Daily[0].ID); e != nil {
+		t.Fatal(e)
+	}
+	v = f.rewards("GET", mainProgress, a.JWT, nil, 200)
+	if len(v.Missions.Daily) != 6 {
+		t.Fatal("today's deal did not fill the free space")
 	}
 }

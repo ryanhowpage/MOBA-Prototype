@@ -45,7 +45,11 @@ func _run() -> void:
 		_check(PostFx.GRADES.has(id), "%s has its own color grade" % id)
 		var gray := PostFx.graded(Color(0.5, 0.5, 0.5), id)
 		mids[id] = gray
-		_check(_diff(gray, Color(0.5, 0.5, 0.5)) < 0.035, "%s keeps mid gray close (%s)" % [id, gray])
+		# PUNCH lifts mid gray a little on purpose; the rest is the map's own tint.
+		var lifted := 0.5 + PostFx.PUNCH * (0.5 - PostFx.PIVOT)
+		_check(_diff(gray, Color(lifted, lifted, lifted)) < 0.035, "%s keeps mid gray close (%s)" % [id, gray])
+		var lane := PostFx.graded(Color(0.6, 0.58, 0.55), id).get_luminance() - PostFx.graded(Color(0.25, 0.24, 0.26), id).get_luminance()
+		_check(lane > 0.36, "%s sets a dark Voyager further off a pale lane (%.2f, 0.33 before)" % [id, lane])
 		_check(_diff(PostFx.graded(Color.BLACK, id), Color.BLACK) < 0.03, "%s keeps black near black" % id)
 		_check(_diff(PostFx.graded(Color.WHITE, id), Color.WHITE) < 0.045, "%s keeps white near white" % id)
 		for t in Game.TEAMS:
@@ -65,13 +69,11 @@ func _run() -> void:
 	var saved_level: int = Display.post_quality
 	Display.settings_path = "user://post_fx_smoke_display.cfg"
 	Display.set_post_quality(9)
-	_check(Display.post_quality == Display.POST_HIGH and Display.ambient_occlusion, "levels cap at High (with ambient occlusion)")
+	_check(Display.post_quality == Display.POST_HIGH, "levels cap at High")
 	Display.set_post_quality(Display.POST_LOW)
 	Display.post_quality = Display.POST_HIGH
 	Display.load_settings()
-	_check(Display.post_quality == Display.POST_LOW and Display.ambient_occlusion, "Post-Processing is saved and loaded")
-	Display.set_post_quality(Display.POST_OFF)
-	_check(not Display.ambient_occlusion, "Off turns ambient occlusion off")
+	_check(Display.post_quality == Display.POST_LOW, "Post-Processing is saved and loaded")
 	var old := ConfigFile.new()
 	old.set_value("display", "ambient_occlusion", false)
 	old.save(Display.settings_path)

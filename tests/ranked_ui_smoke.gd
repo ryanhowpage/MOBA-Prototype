@@ -63,7 +63,7 @@ func _run() -> void:
 	get_tree().root.add_child(_menu)
 	get_tree().current_scene = _menu
 	await _frames(4)
-	_menu._show_list(_menu._play_box)
+	_menu._show_list()
 	_check(not _menu._ranked_button.visible, "no Ranked button before the service answers")
 	_give(answer({"open": false, "closed": "off", "message": "Ranked isn't open yet."}))
 	_check(not _menu._ranked_button.visible, "no Ranked button while ranked is switched off")
@@ -208,7 +208,7 @@ func _check_draft() -> void:
 	get_tree().root.add_child(lobby)
 	await _frames(2)
 	lobby._refresh()
-	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 of 10 here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
+	_check(not lobby._ready_btn.visible and not lobby._start_btn.visible and not lobby._spectate_btn.visible and lobby._waiting_count.text == "10 Of 10 Here" and not lobby._settings_row.visible and not lobby._comp_row.visible, "nothing to press while the ten arrive")
 	net.lobby.seats[0][0].peer = 0
 	lobby._refresh()
 	await _frames(2)

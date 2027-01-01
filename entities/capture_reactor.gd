@@ -10,6 +10,10 @@ extends Node3D
 ## every Voyager on that team gets gold, its pool gets gold and its next few
 ## minion waves come out stronger.
 ##
+## On The Spire it opens beside the team that is behind, and only that team
+## gets the waves (ReactorRules.opens_by_trailing_team,
+## waves_for_trailing_team_only).
+##
 ## While a captor holds it, enemy units near it are revealed
 ## (ReactorRules.reveal_radius; The Spire's Beacon).
 ##
@@ -36,6 +40,11 @@ var present: Array = []
 var opens_at := 0.0
 ## Last team to capture it (-1 before the first capture).
 var last_captor := -1
+## Which spot it stands on: a team's (`sites`), or -1 for its usual place.
+var site := -1
+## Where it goes for each team that falls behind, by team, and its usual place
+## at -1 (the map fills it; ReactorRules.opens_by_trailing_team).
+var sites := {}
 ## Captures per team this match.
 var captures := [0, 0, 0]
 ## Per team: empowered minion waves still to spawn from a capture.
@@ -55,6 +64,9 @@ var _core: MeshInstance3D = null
 var _lights: Array[StandardMaterial3D] = []
 var _motes: CPUParticles3D = null
 var _label: Label3D = null
+## The words step back while Voyagers fight at the objective: its ring and
+## light already show who holds it.
+var _label_fade := RingFade.new()
 ## Beacon look: the light beam that shines in the holder's color while it is held.
 var _beam: MeshInstance3D = null
 var _beam_mat: StandardMaterial3D = null
@@ -77,6 +89,12 @@ func _ready() -> void:
 		_refresh_visuals()
 
 
+## Presentation only: fades the words while Voyagers fight here.
+func _process(delta: float) -> void:
+	if _label != null:
+		_label_fade.step(_label, rules.radius if rules != null else 6.0, delta)
+
+
 # ------------------------------------------------------------ simulation
 
 ## One simulation step (TeamSystems._process).
@@ -88,12 +106,13 @@ func tick(delta: float) -> void:
 			if state == "reforming" and rules.gold_per_sec > 0.0 and Game.is_team(last_captor) and not Game.is_eliminated(last_captor):
 				# Only the portion of this simulation step before the Reactor opens.
 				var held := clampf(opens_at - (Game.match_time - delta), 0.0, delta)
-				for u in Game.units:
-					if is_instance_valid(u) and u.is_champion and u.team == last_captor:
-						Game.award_gold(u, held * rules.gold_per_sec, false)
+				for u in Game.voyagers:
+					if is_instance_valid(u) and u.team == last_captor:
+						Game.award_gold(u, held * rules.gold_per_sec, false, "reactor")
 			if rules.warning_seconds > 0.0 and _warned_for != opens_at and opens_at > Game.match_time \
 					and opens_at - Game.match_time <= rules.warning_seconds:
 				_warned_for = opens_at
+				_pick_site()
 				opening_soon.emit()
 			if Game.match_time >= opens_at:
 				state = "ready"
@@ -106,6 +125,44 @@ func tick(delta: float) -> void:
 		_reveal_near()
 	if Game.presentation:
 		_refresh_visuals()
+
+
+## Moves to where it opens next (ReactorRules.opens_by_trailing_team).
+func _pick_site() -> void:
+	if rules.opens_by_trailing_team:
+		_move_to(trailing_team())
+
+
+## Stands on `to`'s spot (-1: its usual place). Rubble there makes way for it.
+func _move_to(to: int) -> void:
+	if to == site or not sites.has(to):
+		return
+	if Game.presentation and is_inside_tree():
+		StructureDebris.show_near(get_tree(), global_position, true)
+		StructureDebris.show_near(get_tree(), sites[to], false)
+	site = to
+	global_position = sites[to]
+	if Game.map_info.has("pits"):
+		Game.map_info["pits"]["reactor"] = global_position
+
+
+## Towers `team` has lost, of the ones the map gave it.
+static func towers_lost(team: int) -> int:
+	var info: Dictionary = Game.map_info.get(team, {})
+	var lost := 0
+	# A destroyed tower is freed, and a freed one reads as null.
+	for tower in ([info["outer"], info["inner"]] if info.has("inner") else []) + info.get("core_towers", []):
+		if not is_instance_valid(tower) or not tower.alive:
+			lost += 1
+	return lost
+
+
+## The team that has lost more towers than the other (two-team maps), or -1.
+static func trailing_team() -> int:
+	if Game.team_count != 2:
+		return -1
+	var gap := towers_lost(Game.TEAM_BLUE) - towers_lost(Game.TEAM_RED)
+	return -1 if gap == 0 else (Game.TEAM_BLUE if gap > 0 else Game.TEAM_RED)
 
 
 func _tick_capture(delta: float) -> void:
@@ -143,8 +200,8 @@ func charge_rate(n: int) -> float:
 ## Living, targetable Voyagers of `team` in the ring.
 func voyagers_in_ring(team: int) -> int:
 	var n := 0
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.alive and u.targetable and u.team == team \
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.targetable and u.team == team \
 				and Game.flat_dist(u.global_position, global_position) <= rules.radius + u.radius * 0.5:
 			n += 1
 	return n
@@ -154,8 +211,8 @@ func voyagers_in_ring(team: int) -> int:
 func teams_in_ring() -> Array:
 	var out := []
 	var r := rules.radius
-	for u in Game.units:
-		if not is_instance_valid(u) or not u.is_champion or not u.alive or not u.targetable:
+	for u in Game.voyagers:
+		if not is_instance_valid(u) or not u.alive or not u.targetable:
 			continue
 		if not Game.is_team(u.team) or out.has(u.team) or Game.is_eliminated(u.team):
 			continue
@@ -171,14 +228,14 @@ func _capture(t: int) -> void:
 	last_captor = t
 	captures[t] += 1
 	charge = [0.0, 0.0, 0.0]
-	waves_left[t] = rules.waves
-	for u in Game.units:
-		if is_instance_valid(u) and u.is_champion and u.team == t:
-			Game.award_gold(u, rules.gold_each, false)
+	waves_left[t] = rules.waves if not rules.waves_for_trailing_team_only or trailing_team() == t else 0
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.team == t:
+			Game.award_gold(u, rules.gold_each, false, "reactor")
 			if u.stats != null:
 				u.stats.objectives += 1
 	if Game.pool != null:
-		Game.pool.add(t, rules.pool_gold)
+		Game.pool.add(t, rules.pool_gold, "reactor")
 	Game.emit_fx("reactor_captured", null, global_position, {"team": t, "sound": rules.captured_sound})
 	captured.emit(t)
 
@@ -204,46 +261,50 @@ func opens_in() -> float:
 	return 0.0 if state == "ready" else maxf(0.0, opens_at - Game.match_time)
 
 
-## The team charging it alone right now, or -1.
-func charging_team() -> int:
-	return present[0] if state == "ready" and present.size() == 1 else -1
-
-
 ## One or two lines for the label over the reactor and the HUD.
 func status_text() -> String:
 	var name := rules.display_name if rules != null else "Reactor"
 	match state:
 		"closed":
-			return "%s\nopens at %s" % [name, _clock(opens_at)]
+			return "%s\nOpens At %s" % [name, _clock(opens_at)]
 		"reforming":
-			return "%s\nrecharges in %d s" % [name, ceili(opens_in())]
+			return "%s\nRecharges In %d s" % [name, ceili(opens_in())]
 	if present.size() >= 2:
-		return "%s contested" % name
+		return "%s Contested" % name
 	var lead := -1
 	for t in Game.teams():
 		if charge[t] > 0.0 and (lead < 0 or charge[t] > charge[lead]):
 			lead = t
 	if lead >= 0:
 		return "%s %s %d%%" % [name, Game.team_name(lead).to_lower(), floori(100.0 * charge[lead] / rules.capture_seconds)]
-	return "%s ready\nstand in the ring to capture" % name
+	return "%s Ready\nStand In The Ring To Capture" % name
+
+
+## "at mid-lane", or "on Blue's side" from a team's spot (`at`, see `site`).
+static func where_text(r: ReactorRules, at := -1) -> String:
+	if Game.is_team(at):
+		return "on %s's side" % Game.team_name(at)
+	return r.where if r != null else "at the center"
 
 
 ## Feed line shortly before it opens.
-static func soon_notice(r: ReactorRules) -> String:
-	return KillFeed.title_case("The %s comes online %s in %d s: group up" % [r.display_name, r.where, int(r.warning_seconds)])
+static func soon_notice(r: ReactorRules, at := -1) -> String:
+	return KillFeed.title_case("The %s comes online %s in %d s: group up" % [r.display_name, where_text(r, at), int(r.warning_seconds)])
 
 
 ## Feed line when it opens.
-static func open_notice(r: ReactorRules = null) -> String:
+static func open_notice(r: ReactorRules = null, at := -1) -> String:
 	var name := r.display_name if r != null else "Reactor"
-	var where := r.where if r != null else "at the center"
+	var where := where_text(r, at)
 	return KillFeed.title_case("The %s is online %s: hold its ring alone to capture it" % [name, where])
 
 
 ## Feed line when `t` captures it.
-## Kept short so it fits on one line of the kill feed.
-static func capture_notice(t: int, r: ReactorRules) -> String:
-	return KillFeed.title_case("%s captured the %s (+%d gold)") % [Game.team_name(t), r.display_name, r.gold_each]
+## Kept short so it fits on one line of the kill feed. `waves`: it also got the
+## stronger waves (said only where not every captor does).
+static func capture_notice(t: int, r: ReactorRules, waves := false) -> String:
+	var extra := ", stronger waves" if waves and r.waves_for_trailing_team_only else ""
+	return KillFeed.title_case("%s captured the %s (+%d gold" + extra + ")") % [Game.team_name(t), r.display_name, r.gold_each]
 
 
 static func _clock(t: float) -> String:
@@ -256,11 +317,12 @@ static func _clock(t: float) -> String:
 ## What a client needs to draw it (sent in the player's private state).
 func state_dict() -> Dictionary:
 	return {"s": state, "c": [snappedf(charge[0], 0.1), snappedf(charge[1], 0.1), snappedf(charge[2], 0.1)],
-		"p": present.duplicate(), "at": opens_at, "last": last_captor}
+		"p": present.duplicate(), "at": opens_at, "last": last_captor, "site": site}
 
 
 func apply_state(d: Dictionary) -> void:
 	var was := state
+	_move_to(int(d.get("site", site)))
 	state = d.get("s", state)
 	# The server's open and capture sounds don't travel; play them here.
 	if visual_only and rules != null and state != was:
@@ -298,13 +360,14 @@ func _build_visuals() -> void:
 	else:
 		_motes = PropLook.motes(self, DarkRelay.NEBULA, {"pos": Vector3(0, 0.8, 0), "ring": [0.4, 0.8], "amount": 12, "speed": 0.6, "life": 2.4, "size": 0.1})
 	_label = Label3D.new()
-	_label.font_size = 64
-	_label.outline_size = 10
+	_label.font_size = 42
+	_label.outline_size = 8
 	_label.pixel_size = 0.01
 	_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_label.no_depth_test = true
 	_label.position.y = 6.4 if beacon else 4.2
 	add_child(_label)
+	_label_fade.faint = 0.6
 
 
 ## The Beacon's motes and the light beam that climbs from its crystal in the

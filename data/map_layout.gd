@@ -6,7 +6,7 @@ extends Resource
 ## turn around the map's center, so the map is mirrored. Edit
 ## data/map/three_lane.tres to move things or retune them.
 
-@export var display_name := "Three lanes"
+@export var display_name := "Three Lanes"
 ## Half the side of the playable square, in meters.
 @export var map_half := 58.0
 ## Size of the nebula floor and fog plane (bigger than the playable square).
@@ -67,7 +67,7 @@ extends Resource
 @export var koi_spots := PackedVector2Array()
 @export var koi_camp: CampData
 @export var river_width := 10.0
-## Salvage drones (objective A) and the Relay gate (objective B), each in a
+## Salvage drones (objective A) and the Relay Gate (objective B), each in a
 ## pit on the river.
 @export var salvage_pit := Vector2(24, 24)
 @export var relay_pit := Vector2(-24, -24)
@@ -79,15 +79,15 @@ extends Resource
 @export var major_camps := PackedVector2Array()
 @export var minor_camp: CampData
 @export var major_camp: CampData
-## More camps (Relay Prime: the Overclock Sentinel, Raider pack and Scrap
+## More camps (Relay Prime: the Overclock Sentinel, Raider Pack and Scrap
 ## scouts in the strips outside the old side lanes), in blue's two quadrants
 ## like minor_camps; red's are the mirror image. extra_camp_data[i] is the
 ## kind of camp at extra_camps[i] (a buff camp gives the last hitter its
-## CampData.buff_stats).
+## CampData.buff_id buff).
 @export var extra_camps := PackedVector2Array()
 @export var extra_camp_data: Array[CampData] = []
-## Relay cell each major camp drops, in the same order as major_camps
-## ("power" or "signal"). Red's mirrored camps drop the same kinds, so each
+## Relay cell each major camp gives, in the same order as major_camps
+## ("power" or "signal"). Red's mirrored camps give the same kinds, so each
 ## side has one of each.
 @export var major_camp_cells := PackedStringArray(["power", "signal"])
 ## Repair Nodes (Relay Prime): heal pickups in blue's west quadrant,
@@ -95,10 +95,17 @@ extends Resource
 ## Voyager who walks over a lit node gets repair_node_heal_pct of their max
 ## health and mana back; it relights repair_node_respawn seconds later.
 @export var repair_nodes := PackedVector2Array()
+## Extra Repair Nodes, each copied only to red's side, (-x, -z), for a pocket
+## that has no mirror image across the middle lane.
+@export var side_repair_nodes := PackedVector2Array()
 @export var repair_node_first_spawn := 180.0
 @export var repair_node_respawn := 90.0
 @export var repair_node_heal_pct := 0.15
 @export var repair_node_radius := 1.2
+## Where each jungle quarter's landmark stands (map/looks/prime_landmarks.gd),
+## in blue's west quadrant and copied like the blocks: the middle of a big
+## rock. Zero: none.
+@export var landmark_spot := Vector2.ZERO
 @export_group("Terrain")
 ## Asteroid rocks that block walking, as (x, z, radius), in blue's west
 ## jungle quadrant (between the top and middle lanes). The other three
@@ -125,20 +132,12 @@ extends Resource
 ## sight through them. Keep each one star-shaped around its middle.
 @export var clouds: Array[PackedVector2Array] = []
 ## Brush that straddles the river (Relay Prime: the strips across it by the
-## mid crossing), each copied only to red's side, (-x, -z), so it stays one
+## mid crossing and just before each side lane's corner), each copied only to red's side, (-x, -z), so it stays one
 ## cloud instead of two halves meeting on the river line.
 @export var river_clouds: Array[PackedVector2Array] = []
 @export var wall_thickness := 0.8
-@export var wall_height := 1.1
 ## Loose scrap scattered over the jungle floor, per quadrant (decoration only).
 @export var debris_per_quadrant := 70
-## If above 0, loose scrap only lands within this many meters of a jungle
-## block or lane wall, so it sits in small piles along the walls instead of
-## spread over the open floor (Relay Prime).
-@export var debris_wall_hug := 0.0
-## Lighter river (DarkRelay.LIGHT_RIVER*) instead of the dark one. The rest
-## of every map's look (deck, lanes, walls, blocks) comes from MapLook.
-@export var light_palette := false
 ## Relay Prime: radius of the rim wall's rounded river corners (top-left and
 ## bottom-right), at the wall's inner face. 0: sharp kite corners. Set so the
 ## rim runs parallel to the top and bottom lanes' round bends.

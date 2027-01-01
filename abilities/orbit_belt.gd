@@ -177,6 +177,48 @@ func reset() -> void:
 	host = owner_unit
 
 
+## The puppet survives a seek, but its world-owned drawing does not.
+## A second seek can even arrive before the deferred join of the first.
+func rewind() -> void:
+	reset()
+	_was_up = is_up()
+	_spin = 0.0
+	_big_left = 0
+	_reach = radius
+	if is_instance_valid(_root) and not _root.is_queued_for_deletion():
+		if _root.get_parent() == null:
+			_root.free()
+		else:
+			_root.queue_free()
+	_root = null
+	_edge = null
+	_tails = null
+	_big_tails = null
+	_shards.clear()
+	_big_shards.clear()
+	# Unlike _ready, rewind runs after the world finished adding puppets.
+	# A paused jump to zero can finish before deferred calls run.
+	_build_visual(true)
+	_process(0.0)
+
+
+## Restore a recorded passive without playing another shatter or cast.
+func restore_event(ev: Dictionary) -> void:
+	if ev.pe != "belt_break":
+		apply_event(ev)
+		if ev.pe == "belt_grow":
+			_reach = _big_radius
+	elif is_big():
+		_big_left = clampi(int(ev.n), 0, _big_count)
+	else:
+		# Each surviving break represents one seed with its own deadline.
+		for i in _regrow_at.size():
+			if _regrow_at[i] <= Game.match_time:
+				_regrow_at[i] = Game.match_time + float(ev.dur)
+				break
+	_process(0.0)
+
+
 ## Breaks one shard (the big ring's while it lasts).
 func break_one() -> void:
 	if is_big():
@@ -368,17 +410,20 @@ func _process(delta: float) -> void:
 		_edge = null
 
 
-func _build_visual() -> void:
+func _build_visual(immediate := false) -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style)
+	var rec := FxCatalog.recipe(fx_style, "", self)
 	_col = rec.color
 	_root = Node3D.new()
 	_root.name = "OrbitBeltShards"
 	var world = Game.world
 	if world != null and is_instance_valid(world) and world.is_inside_tree():
-		# Deferred: the world may be busy adding Oort right now.
-		_join.call_deferred(world)
+		if immediate:
+			_join(world)
+		else:
+			# Deferred: the world may be busy adding Oort right now.
+			_join.call_deferred(world)
 	else:
 		add_child(_root)
 	_add_shards(_shards, count, 1.0)
@@ -405,10 +450,14 @@ func _rebuild_big() -> void:
 
 ## The shards share their meshes and materials. Only the nodes animate.
 func _add_shards(shards: Array, amount: int, size: float) -> void:
+	var rec := FxCatalog.recipe(fx_style, "", self)
+	var kit := FxKit.for_rec(rec)
 	for i in amount:
 		var s := Node3D.new()
 		_root.add_child(s)
-		var ice := KitProps.build("oort_shard", _col, Game.team_color(team))
+		var ice := kit.model("shard", Game.team_color(team), rec) if kit != null else null
+		if ice == null:
+			ice = KitProps.build("oort_shard", _col, Game.team_color(team))
 		ice.scale = Vector3.ONE * size
 		s.add_child(ice)
 		shards.append(s)
@@ -452,7 +501,7 @@ func _bloom(secs: float) -> void:
 		_edge.queue_free()
 	_edge = Node3D.new()
 	_root.add_child(_edge)
-	var rec := FxCatalog.recipe("oort:R")
+	var rec := FxCatalog.recipe("oort:R", "", self)
 	var floor_mat := AbilityFx.ground_decal(_edge, Vector3.ZERO, rec, _big_radius, rec.color, rec.ground)
 	AbilityFx.mark_zone(floor_mat, team, null)
 	floor_mat.set_shader_parameter("edge_color", rec.color.darkened(0.25))

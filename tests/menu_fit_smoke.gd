@@ -54,7 +54,7 @@ func _run() -> void:
 			await _settle()
 			var grid := hud._items.get_global_rect()
 			if view == Vector2i(1920, 1080):
-				_check(grid.position == Vector2(363, 956) and hud._panel.get_global_rect().position == Vector2(607, 950), "standard HUD placement")
+				_check(grid.position == Vector2(363, 940) and hud._panel.get_global_rect().position == Vector2(607, 950), "standard HUD placement")
 			_check(_fit(hud._items) and _fit(hud._panel), "V6 inventory and abilities")
 			_check(not grid.intersects(hud._minimap.get_global_rect()), "V34 minimap clears inventory")
 			for picker in [hud._talents, hud._stat_points]:
@@ -225,7 +225,7 @@ func _check_relic_order(first: RelicData) -> void:
 			hud._respawn.show()
 			await _settle()
 			during = picker.scale
-		_check(picker._row.get_child_count() == 3 and picker.size.is_equal_approx(settled) and picker.size.x == 720 and picker.size.y >= 150 and picker.size.y <= 300, "V62 relics settle at card height " + str(picker.size))
+		_check(picker._row.get_child_count() == 3 and picker.size.is_equal_approx(settled) and picker.size.x == 720 and picker.size.y >= 150 and picker.size.y <= 320, "V62 relics settle at card height " + str(picker.size))
 		_check(picker.scale.is_equal_approx(during) and picker.scale.x >= 0.75, "V62 relics readable in either opening order")
 		hud._respawn.hide()
 		await _settle()

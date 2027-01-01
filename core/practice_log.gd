@@ -11,10 +11,8 @@ extends RefCounted
 ## that lands outside an ability (passives, burns, on-hit procs from items
 ## while no attack is landing, zones left behind).
 
-## Seconds of damage the "now" DPS reading averages over.
-const WINDOW := 5.0
-const OTHER := "Passive, items and other"
-const ATTACKS := "Basic attacks"
+const OTHER := "Passive, Items And Other"
+const ATTACKS := "Basic Attacks"
 
 const COMBO_GAP := 3.0
 const RECENT := 10.0
@@ -80,29 +78,17 @@ var _recent_at := -1.0
 
 ## The champion whose output is measured.
 var tracked = null
-## Original panel fields share the session's running totals.
-var rows: Dictionary = _session.rows
-var total_damage := 0.0
-var total_heal := 0.0
-var total_shield := 0.0
-## Match time of the first and the latest damage since the last reset (-1: none).
-var first_at := -1.0
+## Match time of the latest damage since the last reset (-1: none).
 var last_at := -1.0
 
 
 func reset() -> void:
-	rows.clear()
 	_session = Summary.new()
-	_session.rows = rows
 	_taken = Summary.new()
 	_combo = Summary.new()
 	_events.clear()
 	_recent = Summary.new()
 	_recent_at = -1.0
-	total_damage = 0.0
-	total_heal = 0.0
-	total_shield = 0.0
-	first_at = -1.0
 	last_at = -1.0
 
 
@@ -113,11 +99,8 @@ func note_damage(src, target, amount: float, kind := -1) -> void:
 	var now := Game.match_time
 	if last_at < 0.0 or now - last_at > COMBO_GAP + TIME_EPSILON:
 		_combo = Summary.new()
-	if first_at < 0.0:
-		first_at = now
 	last_at = now
 	_record(_label(src), target, amount, "damage", kind)
-	total_damage = _session.damage
 
 
 ## Record incoming damage separately from the player's output.
@@ -145,7 +128,6 @@ func note_heal(src, target, amount: float) -> void:
 	if amount <= 0.0 or not _is_ours(src):
 		return
 	_record(_label(src), target, amount, "heal")
-	total_heal += amount
 
 
 ## Record effective shielding by the player or their pet.
@@ -153,7 +135,6 @@ func note_shield(src, target, amount: float) -> void:
 	if amount <= 0.0 or not _is_ours(src):
 		return
 	_record(_label(src), target, amount, "shield")
-	total_shield += amount
 
 
 func _record(label: String, target, amount: float, stat: String, kind := -1, taken := false) -> void:
@@ -261,60 +242,6 @@ func view_series(view: String, buckets: int) -> PackedFloat32Array:
 ## Display name of the target that took the most damage.
 func view_target(view: String) -> String:
 	return _summary(view).top
-
-
-## Damage per second over the last WINDOW seconds (or since the first hit,
-## when that was more recent).
-func dps_now() -> float:
-	if first_at < 0.0:
-		return 0.0
-	var now := Game.match_time
-	var sum := 0.0
-	for i in range(_events.size() - 1, -1, -1):
-		var e := _events[i]
-		if now - e.time > WINDOW + TIME_EPSILON:
-			break
-		if not e.taken and e.stat == "damage":
-			sum += e.amount
-	return sum / clampf(now - first_at, 1.0, WINDOW)
-
-
-## Average damage per second from the first hit to the latest one (at least
-## one second, so a single burst reads as its damage).
-func dps_total() -> float:
-	if first_at < 0.0:
-		return 0.0
-	return total_damage / maxf(1.0, last_at - first_at)
-
-
-## Seconds from the first hit to the latest one.
-func fight_seconds() -> float:
-	return 0.0 if first_at < 0.0 else last_at - first_at
-
-
-## The rows as [label, row] pairs: abilities in slot order (Q, W, E, R),
-## then basic attacks, item actives, pet, and the rest.
-func sorted_rows() -> Array:
-	var out := []
-	for label in rows:
-		out.append([label, rows[label]])
-	out.sort_custom(func(a, b) -> bool: return _order(a[0]) < _order(b[0]) or (_order(a[0]) == _order(b[0]) and a[0] < b[0]))
-	return out
-
-
-func _order(label: String) -> int:
-	for i in ["Q:", "W:", "E:", "R:", "D:", "F:"].size():
-		if label.begins_with(["Q:", "W:", "E:", "R:", "D:", "F:"][i]):
-			return i
-	if label == ATTACKS:
-		return 10
-	if label.begins_with("Item:"):
-		return 11
-	if label.begins_with("Spell:"):
-		return 11
-	if label == "Pet":
-		return 12
-	return 20
 
 
 ## True if `src` is the tracked champion or its pet.

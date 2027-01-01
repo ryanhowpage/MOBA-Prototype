@@ -6,12 +6,8 @@ extends Node
 ##    pushed apart until none overlaps another.
 ## 2. Walks the player's Voyager through a wall of minions: it must get
 ##    through (not be walled in) without standing inside any of them.
-## 3. Plays a 5v5 bot match on the three-lane map and samples every pair of
-##    minions, and every Voyager-minion pair: almost no pair may stand
-##    closer than half their combined size.
+## minion_lane_smoke watches for stacking in a bot match.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
-
-const SPEED := 6.0
 
 var _failures := 0
 
@@ -23,7 +19,6 @@ func _ready() -> void:
 func _start() -> void:
 	reparent(get_tree().root)
 	await _run()
-	Engine.time_scale = 1.0
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 
@@ -32,10 +27,6 @@ func _check(ok: bool, what: String) -> void:
 	print(("PASS  " if ok else "FAIL  ") + what)
 	if not ok:
 		_failures += 1
-
-
-func _wait(game_seconds: float) -> void:
-	await get_tree().create_timer(game_seconds / Engine.time_scale, true, false, true).timeout
 
 
 func _run() -> void:
@@ -158,45 +149,6 @@ func _run() -> void:
 	player.root_until = 0.0
 	await get_tree().process_frame
 
-	# 3. Bot match: sample how often two minions, or a minion and a Voyager, stand stacked.
-	Engine.time_scale = SPEED
-	var pairs := 0
-	var stacked := 0
-	var vpairs := 0
-	var vstacked := 0
-	var t := 0.0
-	while t < 120.0:
-		await _wait(0.5)
-		t += 0.5
-		var ms := _minions()
-		for i in ms.size():
-			for j in range(i + 1, ms.size()):
-				var a = ms[i]
-				var b = ms[j]
-				var d := Game.flat_dist(a.global_position, b.global_position)
-				if d > 3.0:
-					continue
-				pairs += 1
-				if d < (a.radius + b.radius) * 0.5:
-					stacked += 1
-		for c in Game.units:
-			if not (is_instance_valid(c) and c is Champion and c.alive and Minion.collides_with_minions(c)):
-				continue
-			for m in ms:
-				var d := Game.flat_dist(c.global_position, m.global_position)
-				if d > 3.0:
-					continue
-				vpairs += 1
-				if d < (c.radius + m.radius) * 0.5:
-					vstacked += 1
-	Engine.time_scale = 1.0
-	_check(pairs > 200, "minions stood near each other to watch (%d close pairs)" % pairs)
-	var share := float(stacked) / maxf(1.0, float(pairs))
-	_check(share < 0.02, "in a bot match minions don't stack (%d of %d close pairs overlap by half, %.1f%%)" % [stacked, pairs, share * 100.0])
-	_check(vpairs > 100, "Voyagers stood near minions to watch (%d close pairs)" % vpairs)
-	var vshare := float(vstacked) / maxf(1.0, float(vpairs))
-	_check(vshare < 0.02, "in a bot match Voyagers don't stand inside minions (%d of %d close pairs overlap by half, %.1f%%)" % [vstacked, vpairs, vshare * 100.0])
-
 
 ## Waits `seconds` of game time with `u` given no orders.
 func _hold_still(u, seconds: float) -> void:
@@ -206,11 +158,3 @@ func _hold_still(u, seconds: float) -> void:
 		u.move_target = null
 		u.attack_target = null
 		await get_tree().process_frame
-
-
-func _minions() -> Array:
-	var out := []
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u is Minion:
-			out.append(u)
-	return out

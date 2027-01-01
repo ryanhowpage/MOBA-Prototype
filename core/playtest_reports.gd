@@ -72,7 +72,7 @@ static func clock_text(seconds: float) -> String:
 
 ## Saves one note. `details` is name -> value (KEY_ORDER first); `jpg` may be
 ## empty. Returns the .txt path, or "" if nothing was saved.
-static func save(text: String, details: Dictionary, jpg: PackedByteArray) -> String:
+static func save(text: String, details: Dictionary, jpg: PackedByteArray, index_now := true) -> String:
 	var dir := folder()
 	if not _usable(dir):
 		# A game installed somewhere read-only: fall back to the user folder.
@@ -80,7 +80,8 @@ static func save(text: String, details: Dictionary, jpg: PackedByteArray) -> Str
 		if not _usable(dir):
 			push_warning("PlaytestReports: can't create %s" % dir)
 			return ""
-	if _count(dir) >= MAX_NOTES:
+	var count := _count(dir)
+	if count >= MAX_NOTES:
 		push_warning("PlaytestReports: %s is full (%d notes); note dropped" % [dir, MAX_NOTES])
 		return ""
 	var body := clean_text(text)
@@ -121,8 +122,11 @@ static func save(text: String, details: Dictionary, jpg: PackedByteArray) -> Str
 	if fl != null:
 		fl.seek_end()
 		fl.store_line(JSON.stringify(rec))
+		if fl.get_error() == OK:
+			_counts[log_path] = [fl.get_position(), count + 1]
 		fl.close()
-	_write_index(dir)
+	if index_now:
+		_write_index(dir)
 	return txt_path
 
 
@@ -150,11 +154,24 @@ static func _ordered_keys(d: Dictionary) -> Array:
 	return keys
 
 
+# Recount on first use or when another process appends or rotates the log.
+static var _counts := {}
+
+
 static func _count(dir: String) -> int:
 	var log_path := dir.path_join(LOG_NAME)
 	if not FileAccess.file_exists(log_path):
 		return 0
-	return FileAccess.get_file_as_string(log_path).count("\n")
+	var f := FileAccess.open(log_path, FileAccess.READ)
+	if f == null:
+		return MAX_NOTES
+	var size := f.get_length()
+	var last: Array = _counts.get(log_path, [])
+	if not last.is_empty() and last[0] == size:
+		return last[1]
+	var count := f.get_as_text().count("\n")
+	_counts[log_path] = [size, count]
+	return count
 
 
 ## Every saved note from notes.jsonl, oldest first.

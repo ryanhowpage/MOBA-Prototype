@@ -24,8 +24,9 @@ def tear(r, d=0.5, top=1.0):
 
 @sound("attacks/breach", "attack", 3)
 def attack(r):
-    # Forearm back, then the ram slides out and stops in somebody.
-    return room(r, mix(whoosh(r, 0.17, 120, 560, 0.8, 1.0, 0.8) * 0.8, at(door(r, 108 * r.uniform(0.95, 1.06), 0.45, 0.45), 0.035), at(rings(r, 160, 0.02, 0.08), 0.0) * 0.35), "deck")
+    # The three rings whip up a step each, and the ram stops in somebody.
+    f = r.uniform(0.94, 1.07)
+    return room(r, mix(rings(r, 230 * f, 0.022, 0.12) * 1.1, at(door(r, 150 * f, 0.22, 0.25), 0.045) * 0.85, at(tone(glide(0.2, 620 * f, 150 * f), shape="tri") * decay(0.2, 0.06), 0.045) * 0.5), "deck")
 
 
 @sound("champions/breach_q")

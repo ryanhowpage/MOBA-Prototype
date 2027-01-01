@@ -1,6 +1,6 @@
 # Controls
 
-_Every key and mouse input, the F3 playtest notes and the feedback form. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Every key and mouse input, the F3 playtest notes and the feedback form._
 
 ## Controls
 
@@ -41,7 +41,7 @@ The in-match Controls list shows punctuation keys by their printed symbols. Look
 | R | Play again after the match ends |
 | P | Open / close the shop (Esc also closes it) |
 | Tab (hold) | Scoreboard |
-| G / T (5v5) | Interact (ruins, salvage and relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
+| G / T (5v5) | Interact (ruins, salvage and your team's stored relay cells) / teleport from your fountain to a Signal Cell beacon your team planted |
 | Left-click the strip on the left (5v5) | [Team Ordnance](../design/maps-and-modes.md#5v5-mode-map-and-team-systems): Recon Satellite, Supply Pod, Rail Strike, Siege Walker (after your team captures the enemy Jammer); no keys by default, bind Ordnance 1 to 4 in Settings > Controls |
 | F9 | Pause the match (online, where the lobby's rules allow it) |
 | Ctrl + F / Ctrl + Shift + F | Vote yes / no on a surrender |
@@ -62,6 +62,7 @@ The in-match Controls list shows punctuation keys by their printed symbols. Look
 
 **HUD:** the bottom panel shows your level (the purple ring is XP; a gold +N badge means unspent skill points), your passive (P, with its cooldown or attack counter), Q/W/E/R with cooldowns and rank pips underneath (a gold + means you can learn a rank now) (blue means not enough mana, gold means an empowered attack such as Charged Slug is primed; hover for numbers), your utility spells on D and F with their cooldowns, health with any shield in white, mana, gold, CS, K/D/A and stats. The minimap (bottom right) shows the lane, structures, minions, Voyagers, wards you can see and the camera's view. The top bar shows the clock, each team's kills and towers left. Kills and fallen towers appear on the right. Hold Tab for the scoreboard. When the match ends, the post-game screen takes over (see [Post-game stats and MVP](../design/post-game-stats.md#post-game-stats-and-mvp)).
 
+Voyager health bars have a mark every 250 health and a longer one every 1000 (past 4000 health, only the longer ones). Your own Voyager has a white ring inside its team ring and a slightly larger bar with a white frame that only you see. Minions show a bar only once they are hurt or shielded, and it fades behind a Voyager. In a crowd only the bars stack (`visuals/plate_stack.gd`): yours never moves, the others rise just clear of each other, copies included, and a name hides while a bar or another name would cover it. Test: `godot --headless --path . res://tests/fight_clarity_smoke.tscn`.
 Every Voyager has a thin mana bar under its health bar (Voyagers without mana have none); online, other Voyagers' mana arrives as a share of their maximum in each snapshot.
 The last-hit helper (H) turns a minion's health bar **white** when your next auto-attack will kill it. It's off by default; use it only for practice.
 

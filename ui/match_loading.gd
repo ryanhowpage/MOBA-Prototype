@@ -3,11 +3,12 @@ extends CanvasLayer
 ## One overlay for the scene transfer and the build stages. The overlay can
 ## render while its match subtree is disabled during construction.
 
-const TIPS := ["Hold Space To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
+const TIPS := ["Hold {key:center_camera} To Center The Camera On Your Voyager.", "Use The Minimap To Watch Other Lanes.", "Open The Scoreboard To Inspect Both Teams."]
 const FX := [preload("res://visuals/shaders/fx_ring.gdshader"), preload("res://visuals/shaders/fx_beam.gdshader"), preload("res://visuals/shaders/fx_ground.gdshader"),
 	preload("res://visuals/shaders/fx_bubble.gdshader"), preload("res://visuals/shaders/fx_progress_ring.gdshader"), preload("res://visuals/shaders/epoch_clock.gdshader"),
 	preload("res://visuals/shaders/hover_outline.gdshader"), preload("res://visuals/shaders/xray_silhouette.gdshader"),
-	preload("res://visuals/shaders/fx_gate_field.gdshader")]
+	preload("res://visuals/shaders/fx_gate_field.gdshader"), preload("res://visuals/shaders/fx_lane.gdshader"), preload("res://visuals/shaders/fx_mote.gdshader"),
+	preload("res://visuals/shaders/fx_puff.gdshader"), preload("res://visuals/shaders/fx_shot.gdshader"), preload("res://visuals/shaders/fx_swing.gdshader")]
 ## Every StandardMaterial3D feature mix that effects, health bars and markers
 ## build in code (visuals/*_fx.gd, entities/unit.gd, core/dark_relay.gd...).
 ## Godot compiles one shader per mix the first time it is drawn, which made
@@ -114,14 +115,20 @@ func _ready() -> void:
 	bar.add_theme_stylebox_override("fill", fill)
 	for control in [title, stage, bar, tip]:
 		col.add_child(control)
-	tip.text = TIPS[tip_index]
+	_show_tip()
+
+func _show_tip() -> void:
+	if tip_index == 0 and Keybinds.is_unbound("center_camera"):
+		tip.text = "Set A Center Camera Key In Settings."
+	else:
+		tip.text = Tutorial.render_prompt(TIPS[tip_index], null)
 
 func _process(delta: float) -> void:
 	elapsed += delta
 	if elapsed >= 4.0:
 		elapsed = 0.0
 		tip_index = (tip_index + 1) % TIPS.size()
-		tip.text = TIPS[tip_index]
+		_show_tip()
 		if cards:
 			cards.tip_text = tip.text
 			cards.queue_redraw()
@@ -287,6 +294,9 @@ func warm(rows: Array) -> bool:
 		_warm_mesh(stage, mat)
 	for mix in MAT_MIXES:
 		_warm_mesh(stage, mix_material(mix))
+	ShaderWarm.shared(stage)
+	for skin_id in _skins_worn():
+		ShaderWarm.skin(stage, skin_id)
 	# What recalls, deaths and Reactor Modules are drawn with.
 	MomentKit.warm(stage)
 	_warm_utilities(stage, looks)
@@ -302,6 +312,26 @@ func warm(rows: Array) -> bool:
 	ArtDirection.finish_lods()
 	MatchPrefetch.collect()
 	return await step(100, "Ready")
+
+## The skins worn in this match: on the field already (offline), or in the
+## first scoreboard (online and in a replay).
+func _skins_worn() -> PackedStringArray:
+	var out := PackedStringArray()
+	for u in Game.units:
+		if u is Champion and is_instance_valid(u):
+			out.append(VoyagerSkins.worn(u))
+	var roster := []
+	if connection != null and is_instance_valid(connection):
+		roster = ReplayPlayer.scoreboard(get_tree()) if connection.replaying else connection.last_roster
+	for entry in roster:
+		if entry.size() > 18:
+			out.append(str(entry[18]))
+	var once := PackedStringArray()
+	for skin_id in out:
+		if VoyagerSkins.catalog().has(skin_id) and not once.has(skin_id):
+			once.append(skin_id)
+	return once
+
 
 ## Visible to the local viewer, but never registered as a unit. Attachments
 ## disappear with the stage. A null source skips links into the live world.
@@ -331,6 +361,7 @@ static func _warm_voyager(root: Node3D, data: ChampionData, seen: Dictionary, so
 	if Audio.enabled:
 		Audio.warm_voyager_sounds(id, data.abilities, sounds)
 	_warm_signature(root, id)
+	ShaderWarm.voyager(root, id)
 	if data.attack_range >= 3.0 and not seen.has("attack projectile"):
 		seen["attack projectile"] = true
 		var shot := Projectile.new()
@@ -461,7 +492,7 @@ static func _warm_recipe(root: Node3D, recipe: Dictionary, seen: Dictionary) -> 
 		var motif := AbilityFx.motif_spec(recipe, "burst", 1.0, accent)
 		AbilityFx.tex(motif.tex)
 	# A Voyager kit draws its casts and grounds itself (visuals/fx_kits/).
-	var kit := FxKit.of(recipe.key)
+	var kit := FxKit.for_rec(recipe)
 	var form_key: String = "form:" + recipe.form
 	if recipe.form == "kit":
 		form_key += recipe.key
@@ -514,6 +545,9 @@ static func mix_material(mix: Dictionary) -> StandardMaterial3D:
 		m.billboard_keep_scale = mix.get("keep_scale", mix.billboard == BaseMaterial3D.BILLBOARD_PARTICLES)
 	if mix.get("vcol", false):
 		m.vertex_color_use_as_albedo = true
+	if mix.get("grow", false):
+		m.grow = true
+		m.grow_amount = 0.01
 	if mix.get("no_depth", false):
 		m.no_depth_test = true
 	if mix.get("emission", false):
@@ -617,6 +651,8 @@ func _retire(scene: Node) -> void:
 	# Keep the match attached. Removing its root here would synchronously
 	# deliver EXIT_TREE to every descendant in the handoff frame.
 	scene.process_mode = Node.PROCESS_MODE_DISABLED
+	if scene.has_method("retire_match_state"):
+		scene.retire_match_state()
 	_cut_outside_signals(scene)
 	scene.name = "RetiredMatch"
 	tree.current_scene = null
@@ -688,6 +724,8 @@ static func _cut_outside_signals(scene: Node) -> void:
 static func _quiet_match_node(n: Node) -> void:
 	if n.process_mode != Node.PROCESS_MODE_INHERIT and n.process_mode != Node.PROCESS_MODE_DISABLED:
 		n.process_mode = Node.PROCESS_MODE_DISABLED
+	if n is Hud:
+		n.retire_mouse()
 	if n is MatchLoading:
 		n.cancelled = true
 	if n is CanvasLayer:
@@ -715,7 +753,7 @@ static func _drop_from_registries(scene: Node) -> void:
 	var inside := func(v: Variant) -> bool:
 		return v is Node and is_instance_valid(v) and (v == scene or scene.is_ancestor_of(v))
 	var had_barriers := Construct.barriers.size()
-	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live,
+	for list: Array in [Construct.barriers, VisionDome.concealing, ShelterDome.active, LineHazard.live, Skillshot.live,
 			TrailZone.trails, AllyStorm.storms, Mirror.all, OrbitBelt.belts, PlanetOrbiter.all, TrussBuild.active]:
 		for i in range(list.size() - 1, -1, -1):
 			if inside.call(list[i]) or not is_instance_valid(list[i]):

@@ -22,6 +22,7 @@ var net: DedicatedServer = null
 ## and can_surrender(). Defaults to the parent.
 var scene: Node = null
 var _start: Button
+var _key_version := Keybinds.version
 var _earliest := 900.0
 var _panel: PanelContainer
 var _title: Label
@@ -30,6 +31,7 @@ var _yes: Button
 var _no: Button
 var _left := 0.0
 var _shop: ShopPanel
+var _portraits: AllyPortraits
 
 
 func _ready() -> void:
@@ -79,7 +81,7 @@ func _ready() -> void:
 	_start.name = "SurrenderStart"
 	_start.text = "Surrender"
 	_start.focus_mode = Control.FOCUS_NONE
-	_start.tooltip_text = "Start a surrender vote for your team (%s)." % Keybinds.label("surrender")
+	_refresh_key()
 	_start.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_start.pressed.connect(start_vote)
 	add_child(_start)
@@ -117,6 +119,14 @@ func _place_controls(shop_open: bool) -> void:
 	if not is_equal_approx(_start.offset_right, -right):
 		_start.offset_left = -right - 96.0
 		_start.offset_right = -right
+	# Above-minimap portraits rise with UI scale. Restore the normal anchor
+	# as soon as there is enough space again.
+	var y := get_viewport().get_visible_rect().size.y * _start.anchor_top - 15.0
+	if is_instance_valid(_portraits) and _portraits.is_visible_in_tree() and not _portraits.vertical:
+		var row := _portraits.get_global_rect()
+		if row.end.x > _start.position.x:
+			y = minf(y, row.position.y - _start.size.y - 6.0)
+	_start.position.y = maxf(0.0, y)
 	if shop_open:
 		# Keep the vote full size. Only overlap the catalog when the margin is too narrow.
 		var edge := maxf(8.0 + SIZE.x, _shop.get_global_rect().position.x - 8.0)
@@ -139,7 +149,14 @@ func _sync() -> void:
 	_left = float(_state().get("left", 0.0))
 
 
+func _refresh_key() -> void:
+	_key_version = Keybinds.version
+	_start.tooltip_text = "Start a surrender vote for your team (%s)." % Keybinds.label("surrender")
+
+
 func _process(delta: float) -> void:
+	if _key_version != Keybinds.version:
+		_refresh_key()
 	var s := _state()
 	var on := bool(s.get("active", false)) and not Game.game_over \
 		and not (net != null and Game.is_eliminated(net.my_team))
@@ -148,6 +165,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_shop) and scene != null:
 		for child in scene.find_children("*", "Hud", false, false):
 			_shop = child._shop
+			_portraits = child._portraits
 			break
 	var shop_open := is_instance_valid(_shop) and _shop.is_visible_in_tree()
 	_place_controls(shop_open)

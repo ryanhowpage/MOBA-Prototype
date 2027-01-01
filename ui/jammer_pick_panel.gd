@@ -27,10 +27,6 @@ signal fog_changed
 
 enum Role { CAPTAIN, TEAMMATE, SPECTATOR }
 
-const RULES_PATH := "res://data/jammer_rules.tres"
-## Used until data/jammer_rules.tres exists (blue-side x, z; same order as the rules).
-const DEFAULT_SPOTS := [Vector2(-2.4, 36), Vector2(-60, 8), Vector2(-36, 2.4), Vector2(-20.3, 20.3), Vector2(-8, 60)]
-const DEFAULT_NAMES := ["South Major Camp", "Top Jungle Hollow", "West Major Camp", "Mid T1-T2", "Bottom Jungle Hollow"]
 ## One line per spot on its card, by spot name (falls back to nothing).
 const RED_NAMES := {
 	"South Major Camp": "North Major Camp", "West Major Camp": "East Major Camp",
@@ -110,22 +106,14 @@ func _init() -> void:
 
 
 func _load_rules() -> void:
-	var spots := PackedVector2Array(DEFAULT_SPOTS)
-	spot_names = PackedStringArray(DEFAULT_NAMES)
-	if ResourceLoader.exists(RULES_PATH):
-		var r = load(RULES_PATH)
-		if r != null:
-			if "spots" in r and r.spots.size() > 0:
-				spots = PackedVector2Array(r.spots)
-				for i in spots.size():
-					var center: Vector3 = r.world(i, Game.TEAM_BLUE)
-					spots[i] = Vector2(center.x, center.z)
-			if "spot_names" in r and r.spot_names.size() == spots.size():
-				spot_names = PackedStringArray(r.spot_names)
-			if "pick_seconds" in r:
-				pick_seconds = float(r.pick_seconds)
-			if "ring_radius" in r:
-				map.ring_radius = float(r.ring_radius)
+	var r := Jammer.RULES
+	spot_names = r.spot_names
+	pick_seconds = r.pick_seconds
+	map.ring_radius = r.ring_radius
+	var spots := PackedVector2Array()
+	for i in r.spots.size():
+		var center := r.world(i, Game.TEAM_BLUE)
+		spots.append(Vector2(center.x, center.z))
 	map.spots = spots
 
 
@@ -154,8 +142,10 @@ func set_placed(done: bool) -> void:
 		_refresh()
 
 
-## Time left on the pick, in seconds.
+## Time left on the pick, in seconds. Online the clock runs as long as the
+## loadout time, so the bar is full at the longest time seen.
 func set_time_left(left: float) -> void:
+	pick_seconds = maxf(pick_seconds, left)
 	_timer_bar.value = clampf(left / maxf(pick_seconds, 0.01), 0.0, 1.0)
 
 
@@ -234,13 +224,13 @@ func _refresh() -> void:
 	map.hovers = hovers.duplicate()
 	if spectating:
 		map.half_labels = [
-			"%s half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden from %s" % Game.side_name(1),
-			"%s half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden from %s" % Game.side_name(0)]
+			"%s Half" % Game.side_name(0) if map.shown_teams.has(0) else "Hidden From %s" % Game.side_name(1),
+			"%s Half" % Game.side_name(1) if map.shown_teams.has(1) else "Hidden From %s" % Game.side_name(0)]
 		_detail.text = "Each team captures the other team's Jammer ring to unlock its Ordnance. Once per match, no respawn."
 	else:
 		map.half_labels = ["", ""]
-		map.half_labels[local_team] = "Your half"
-		map.half_labels[1 - local_team] = "Enemy half"
+		map.half_labels[local_team] = "Your Half"
+		map.half_labels[1 - local_team] = "Enemy Half"
 		_detail.text = "The enemy captures your Jammer's %d m ring to unlock their Ordnance. Once per match, no respawn." % int(map.ring_radius)
 	map.queue_redraw()
 	var key := role * 10 + (fog + 1)
@@ -268,7 +258,7 @@ func _build_side() -> void:
 	if role == Role.SPECTATOR:
 		_build_spectator_side()
 		return
-	_side.add_child(DarkRelay.label("Jammer spots on your half", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
+	_side.add_child(DarkRelay.label("Jammer Spots On Your Half", DarkRelay.FS_BODY, VoyagerSelectLayout.DIM))
 	for i in spot_names.size():
 		var card := Button.new()
 		card.focus_mode = Control.FOCUS_NONE
@@ -342,7 +332,7 @@ func _build_spectator_side() -> void:
 			sb.set_corner_radius_all(DarkRelay.R_CTL)
 			sb.corner_detail = 1
 			hidden.add_theme_stylebox_override("panel", sb)
-			var l := DarkRelay.label("Hidden while viewing %s's fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
+			var l := DarkRelay.label("Hidden While Viewing %s's Fog" % Game.side_name(fog), 14, VoyagerSelectLayout.DIM)
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -380,7 +370,7 @@ func _update_side() -> void:
 		for t in 2:
 			var team_col := Game.team_color(t)
 			if _col_status[t] != null:
-				_col_status[t].text = _status_text(t)
+				_col_status[t].text = "Hidden" if fog >= 0 and fog != t else _status_text(t)
 			for i in _cols[t].size():
 				var chosen: bool = picks[t] == i
 				var lit: bool = not chosen and hovers[t] == i

@@ -1,6 +1,6 @@
 class_name RelicData
 extends Resource
-## A relic won at the Relay gate (5v5). One per champion class, but any
+## A relic won at the Relay Gate (5v5). One per champion class, but any
 ## player may pick any relic. Before the match each player chooses 3 as their
 ## loadout; on a win they pick 1 of those, and later wins upgrade it (tier 1
 ## to 3). Files live in data/relics/; effects are in core/relics.gd, keyed by
@@ -32,11 +32,11 @@ extends Resource
 
 ## Player-facing names for the stat keys relics use.
 const STAT_NAMES := {
-	"max_hp": "health", "attack_damage": "KIN", "ability_power": "NRG",
+	"max_hp": "Health", "attack_damage": "KIN", "ability_power": "NRG",
 	"ability_haste": "Haste", "armor": "Kinetic Resist", "energy_resist": "Energy Resist",
-	"move_speed": "Move Speed", "max_mana": "mana",
-	"attack_speed_pct": "attack speed", "crit_chance": "crit chance", "lifesteal": "lifesteal",
-	"armor_pen": "kinetic pen", "energy_pen": "energy pen", "heal_shield_power": "heal and shield power",
+	"move_speed": "Move Speed", "max_mana": "Mana",
+	"attack_speed_pct": "Attack Speed", "crit_chance": "Crit Chance", "lifesteal": "Lifesteal",
+	"armor_pen": "Kinetic Pen", "energy_pen": "Energy Pen", "heal_shield_power": "Heal And Shield Power",
 }
 ## "adaptive": NRG or KIN, whichever the holder is building (Champion
 ## recalculate_stats). The number is the NRG amount; as KIN it gives

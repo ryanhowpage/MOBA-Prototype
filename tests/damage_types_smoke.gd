@@ -120,7 +120,7 @@ func _check_data() -> void:
 	_check(Shop.get_item("insulated_greaves").unique_group == "boots", "Insulated Thrusters are boots")
 	_check(Shop.builds_into("faraday_weave").size() >= 4, "Faraday Weave builds into %d items" % Shop.builds_into("faraday_weave").size())
 	var fe := Shop.get_item("fracture_emitter")
-	_check(fe.energy_pen > 0.0 and fe.armor_pen == 0.0 and fe.stat_text().contains("energy pen"), "Fracture Emitter gives energy pen, not armor pen")
+	_check(fe.energy_pen > 0.0 and fe.armor_pen == 0.0 and fe.stat_text().contains("Energy Pen"), "Fracture Emitter gives energy pen, not armor pen")
 	var adjusted := ["iron_buckler", "last_stand_aegis", "interceptor_harness", "hardlight_cocoon"]
 	var with_er := adjusted.filter(func(id): return Shop.get_item(id).energy_resist > 0.0)
 	_check(with_er.size() == adjusted.size(), "defensive items with armor also give energy resist: %s" % str(with_er))
@@ -153,7 +153,6 @@ func _check_math() -> void:
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_KINETIC), 50.0), "100 armor halves kinetic damage")
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_ENERGY), 100.0 / 1.5), "50 energy resist cuts energy damage to 2/3")
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_TRUE), 100.0), "true damage ignores both")
-	_check(_near(src.damage_after_armor(100.0, t), 50.0), "damage_after_armor still means kinetic")
 	src.energy_pen = 0.5
 	_check(_near(src.damage_after_resist(100.0, t, Unit.DMG_ENERGY), 80.0) and _near(src.damage_after_resist(100.0, t, Unit.DMG_KINETIC), 50.0), "energy pen only pierces energy resist")
 	src.energy_pen = 0.0

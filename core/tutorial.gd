@@ -46,6 +46,9 @@ func _prepare_session(hud: Hud) -> void:
 	shop = hud._shop
 	lesson = TutorialPanel.new()
 	add_child(lesson)
+	hud.top_card = lesson.card
+	lesson.card.resized.connect(hud._place_feed)
+	lesson.card.visibility_changed.connect(hud._place_feed)
 	lesson.skip.pressed.connect(advance)
 	lesson.exit_button.pressed.connect(_to_main_menu)
 	lesson.proceed.pressed.connect(_continue)
@@ -113,14 +116,12 @@ func advance() -> void:
 			dummy.queue_free()
 			if is_instance_valid(ally):
 				ally.queue_free()
-			player.stop()
-			player.position = PLAYER_HOME
+			teleport_to(PLAYER_HOME)
 			player.gold = maxi(player.gold, 600)
 			# Only a starter bought during this step counts (Voyagers may start with one).
 			starters_before = _starter_count()
 		"healed":
-			player.stop()
-			player.position = MARKERS.back()
+			teleport_to(MARKERS.back())
 			player.hp = player.max_hp * 0.5
 		"last_hits", "tower_down":
 			if trigger == "tower_down":
@@ -150,6 +151,8 @@ func advance() -> void:
 
 ## Moves the dummy off the lane (aside) or back to its spot in front of the player.
 func _park_dummy(aside: bool) -> void:
+	if player.attack_target == dummy:
+		player.stop()
 	dummy.home = DUMMY_ASIDE if aside else Vector3(2, 0, 0)
 	dummy.spawn_point = dummy.home
 	dummy.position = dummy.home
@@ -180,6 +183,8 @@ func _continue() -> void:
 	elif trigger == "finish":
 		Game.picked_champion = null
 		Game.picked_spire_lineup = []
+		FirstMatches.after_lesson = PlayerProfile.lesson_voyager()
+		FirstMatches.begin()
 		MatchLoading.change(self, "res://main.tscn", "Voyager Select", func(message): push_warning(str(message)))
 
 

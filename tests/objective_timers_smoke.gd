@@ -5,7 +5,7 @@ extends Node
 ## Relay Prime (5v5): the four major camps' first spawn shows for everyone;
 ## a camp cleared out of sight stays hidden from the other team while the
 ## team that cleared it (or saw it fall) gets the timer; Salvage drones and
-## the reforming Relay gate show for everyone; the HUD panel draws them; the
+## the reforming Relay Gate show for everyone; the HUD panel draws them; the
 ## server sends the list in the private state and the client keeps it.
 ## The Delta (3v3v3): one major camp per team, named by team. The Spire: the
 ## Spire Beacon only. Prints PASS/FAIL lines; exits 1 on
@@ -109,7 +109,7 @@ func _prime() -> void:
 	_check(blue.any(func(e): return e["kind"] == "gate" and e.at == 1080), "the first Leviathan timer shows 18:00")
 	_check(blue[0]["kind"] == "camp" and is_equal_approx(blue[0]["at"], majors[0].data.first_spawn_seconds), "soonest first: camps at their first spawn (%s)" % str(blue[0]))
 	var labels := blue.map(func(e): return ObjectiveTimers.label(e, Game.TEAM_BLUE))
-	_check(labels.has("Your Hull crawler (power)") and labels.has("Red Hull crawler (signal)"), "camps are named by side and relay cell (%s)" % ", ".join(labels))
+	_check(labels.has("Your Hull Crawler (power)") and labels.has("Red Hull Crawler (signal)"), "camps are named by side and relay cell (%s)" % ", ".join(labels))
 	_check(ObjectiveTimers.clock(65.2) == "1:06" and ObjectiveTimers.clock(5.0) == "0:05", "times read m:ss")
 	var panel := _panel()
 	_check(panel != null and panel.entries().size() == mini(blue.size(), ObjectiveTimersPanel.MAX_ROWS), "the HUD panel shows the timers (%d rows)" % (panel.entries().size() if panel else -1))
@@ -148,14 +148,14 @@ func _prime() -> void:
 	_check(blue_camp.known_spawn_at[Game.TEAM_BLUE] > Game.match_time + 100.0, "blue saw its camp fall and knows the timer")
 	_check(blue_camp.known_spawn_at[Game.TEAM_RED] < Game.match_time, "red, out of sight, doesn't")
 	var panel_rows := panel.entries().map(func(e): return ObjectiveTimers.label(e, Game.TEAM_BLUE))
-	_check(panel_rows.has("Your Hull crawler (%s)" % blue_camp.cell_kind), "the panel shows it (%s)" % ", ".join(panel_rows))
+	_check(panel_rows.has("Your Hull Crawler (%s)" % blue_camp.cell_kind), "the panel shows it (%s)" % ", ".join(panel_rows))
 
 	# Public timers: the drones and the reforming gate.
 	var ts: TeamSystems = Game.team_systems
 	ts.gate_state = "reforming"
 	ts.gate_reform_at = Game.match_time + 90.0
 	for t in Game.teams():
-		_check(ObjectiveTimers.known(t).any(func(e): return e["kind"] == "gate"), "%s sees the Relay gate reform timer" % Game.team_name(t))
+		_check(ObjectiveTimers.known(t).any(func(e): return e["kind"] == "gate"), "%s sees the Relay Gate reform timer" % Game.team_name(t))
 	ts.drone_timer = -1.0
 	_check(not ObjectiveTimers.known(Game.TEAM_BLUE).any(func(e): return e["kind"] == "drones"), "no drone timer while a pack is up")
 	ts.drone_timer = 300.0
@@ -188,7 +188,7 @@ func _delta() -> void:
 	sides.sort()
 	_check(sides == [0, 1, 2], "one major camp per team (%s)" % str(sides))
 	var labels := camps.map(func(e): return ObjectiveTimers.label(e, Game.TEAM_GREEN))
-	_check(labels.has("Your Hull crawler") and labels.has("Blue Hull crawler") and labels.has("Red Hull crawler"), "named by team, no cell (they alternate) (%s)" % ", ".join(labels))
+	_check(labels.has("Your Hull Crawler") and labels.has("Blue Hull Crawler") and labels.has("Red Hull Crawler"), "named by team, no cell (they alternate) (%s)" % ", ".join(labels))
 	var panel := _panel()
 	_check(panel != null and not panel.entries().is_empty(), "the HUD panel shows them")
 

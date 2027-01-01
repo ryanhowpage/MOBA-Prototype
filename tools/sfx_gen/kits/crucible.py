@@ -29,7 +29,7 @@ def ring(r, d, amp=None):
 
 @sound("attacks/crucible", "attack", 3)
 def attack(r):
-    return room(r, mix(whoosh(r, 0.14, 120, 520, 0.8) * 0.6, at(ladle(r, 0.85, 0.5), 0.035), at(quench(r, 0.28), 0.04) * 0.4), "deck")
+    return room(r, mix(whoosh(r, 0.14, 120, 520, 0.8) * 0.6, at(ladle(r, 0.6, 0.4), 0.035) * 0.7, at(quench(r, 0.36), 0.04) * 1.0, at(pour(r, 0.2, [(0, 1), (0.2, 0)]), 0.05) * 0.4), "deck")
 
 
 @sound("champions/crucible_q")
@@ -53,7 +53,7 @@ def quench_throw(r):
 
 @sound("champions/crucible_e_impact", "hit", 2)
 def quench_hit(r):
-    return room(r, mix(quench(r, 0.7) * 0.9, thump(0.3, 150, 55, 0.08), pour(r, 0.3, [(0, 1), (0.3, 0)]) * 0.8, strike(r, "plate", 310, 0.3, 0.6, 0.3) * 0.4), "deck")
+    return room(r, mix(quench(r, 0.45) * 0.45, thump(0.3, 135, 48, 0.08) * 1.1, pour(r, 0.6, [(0, 1), (0.25, 0.8), (0.6, 0)]) * 1.3, ladle(r, 0.8, 0.5) * 0.6), "deck")
 
 
 @sound("champions/crucible_r", "ult")

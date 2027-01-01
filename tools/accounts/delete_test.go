@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 // nowhere checks that nothing in the whole database still holds the id.
@@ -56,6 +57,14 @@ func TestDeleteAccount(t *testing.T) {
 	f.report(b, fields{"id": a.Account.ID, "reason": "chat", "match": match}, 201)
 	f.act(a, "request", fields{"id": b.Account.ID}, 200)
 	f.act(b, "accept", fields{"id": a.Account.ID}, 200)
+	f.write(a, b, "from the one who leaves")
+	f.write(b, a, "to the one who leaves")
+	f.messages(a, "/list", id(b), 200)
+	f.time = f.time.Add(time.Hour)
+	f.report(b, fields{"id": a.Account.ID, "reason": "chat", "messages": true}, 201)
+	if n, e := count(f.s.db, "SELECT COUNT(*) FROM report_messages"); e != nil || n != 1 {
+		t.Fatal("the report keeps the messages", n, e)
+	}
 
 	post := func(id, confirm string) int {
 		clear(f.s.limits)

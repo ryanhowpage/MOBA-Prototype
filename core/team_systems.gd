@@ -18,28 +18,35 @@ signal pool_items_unlocked(team)
 ## `champ` started team buff `buff` (TeamBuffData) for `team`.
 signal buff_started(team, buff, champ, point)
 
-## The Relay gate's creature has formed: a fight can start.
+## The Relay Gate's creature has formed: a fight can start.
 const GATE_FIRST_SPAWN := 1080.0
 signal hauler_notice(message: String)
 signal gate_ready()
 ## `team` started a Relay Leviathan fight with the first hit.
 signal gate_fight_started(team, champ)
-## A Relay gate fight ended: `winner` is the team that landed the killing
+## A Relay Gate fight ended: `winner` is the team that landed the killing
 ## blow, or -1 if time ran out.
 signal gate_fight_ended(winner)
 ## A neutral objective is coming up in TeamRules.objective_warning_seconds:
 ## `kind` is "drones" or "gate". See soon_notice().
 signal objective_soon(kind)
-## `team` won a late Relay gate fight and starts the Leviathan siege.
+## `team` cleared a major camp: its cell is stored, or lost (`kept` false) if
+## the store is full. `count` is how many of that kind it has now.
+signal cell_stored(team, kind, count, kept)
+## `champ` spent one of its team's cells (`action`: TeamCells.action_at).
+signal cell_spent(champ, action)
+## `champ` finished a channel, but a teammate had spent the last `kind` cell.
+signal cell_missed(champ, kind)
+## `team` won a late Relay Gate fight and starts the Leviathan siege.
 signal siege_started(team)
 
 var rules: TeamRules
 var lesson_ruin: TowerRuin = null
 var ruins: Array = []
-## Relay cells on the map (on the ground or carried).
-var cells: Array = []
 ## Planted Signal Cell beacons.
 var beacons: Array = []
+## Voyager instance id -> match time until which G does nothing (interact).
+var _cell_pause := {}
 
 ## Salvage drones. False on modes without them (ModeRules.salvage_drones):
 ## then drone_timer stays INF and second_pack_time() stands in for the
@@ -83,12 +90,10 @@ var pod_heals: Array = []
 var scanned_until := {}
 var calldown_last_seen: Array = [{}, {}, {}]
 
-## Relay gate (objective B): "closed" until 18:00,
+## Relay Gate (objective B): "closed" until 18:00,
 ## then "ready" (creature formed), "fight" (90 s) and "reforming" (3 min).
 ## "off" for good on modes without the gate (ModeRules.relay_gate).
 var gate_state := "closed"
-## The team that started the running fight (-1 when none).
-var gate_starting_team := -1
 var gate_fight_ends_at := 0.0
 var gate_reform_at := 0.0
 ## Per team: Voyagers who participated in the running fight.
@@ -154,7 +159,7 @@ func _tick_jammers(delta: float) -> void:
 			var team: int = 1 - j.team
 			_unlock_jammer_team(team)
 			for champ in _team_champions(team):
-				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false)
+				Game.award_gold(champ, Jammer.RULES.capture_gold_each, false, "jammer")
 			hauler_notice.emit(KillFeed.title_case("%s captured a Jammer") % Game.team_name(team))
 		j.update_visual()
 
@@ -208,7 +213,7 @@ func _process(delta: float) -> void:
 			pool_items_unlocked.emit(t)
 	if calldowns_enabled() and unlocked_teams.has(true):
 		var observers := Game.teams()
-		for u in Game.units:
+		for u in Game.voyagers:
 			if not is_instance_valid(u) or not u.is_champion or not u.alive:
 				continue
 			var observer: int = 1 - u.team
@@ -312,10 +317,10 @@ func drop_reward(pack := -1) -> Array:
 func _on_drop_picked(champ) -> void:
 	var t: int = champ.team
 	var reward := drop_reward()
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.is_champion and u.team == t:
 			Game.award_gold(u, reward[0], false, "drone")
-	Game.pool.add(t, reward[1])
+	Game.pool.add(t, reward[1], "drone")
 	_count_pack_taken(t)
 	drop = null
 	drone_timer = rules.drones_respawn
@@ -345,12 +350,12 @@ func second_pack_passed() -> bool:
 
 
 ## Match time of the second drone pack on the schedule (drones off: when the
-## Relay gate and base teleport open).
+## Relay Gate and base teleport open).
 func second_pack_time() -> float:
 	return rules.drones_first_spawn + rules.drones_respawn
 
 
-## "11:00": when the Relay gate and base teleport open without drones.
+## "11:00": when the Relay Gate and base teleport open without drones.
 func _open_clock() -> String:
 	var t := int(second_pack_time())
 	return "%d:%02d" % [t / 60, t % 60]
@@ -403,38 +408,36 @@ func nearest_ruin(p: Vector3, max_dist: float, empty_only := false):
 	return best
 
 
-## G: interact with what's nearest to `champ`. Returns a message for the HUD
-## ("" when something started).
-func interact_notice(champ) -> String:
-	var power: bool = is_instance_valid(champ.carried_cell) and champ.carried_cell.kind == "power"
-	var result := interact(champ)
-	if result == "" and power and champ.carried_cell == null:
-		return "Power Cell cashed in for team gold" if champ.at_fountain() else "Allied tower overloaded"
-	return result
-
-
+## G: interact with what's nearest to `champ`: salvage, then a stored Power
+## Cell where one works, then a ruin for gold, then a stored Signal Cell.
+## Returns why not, or "" when it worked or started.
 func interact(champ) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot interact right now"
-	if champ.carried_cell != null and is_instance_valid(champ.carried_cell):
-		return use_cell(champ)
-	var cell = nearest_cell(champ.global_position, rules.cell_pickup_range + champ.radius, champ.team)
-	if cell != null:
-		if not champ.start_channel(rules.cell_pickup_channel, "Picking up", _finish_cell_pickup.bind(champ, cell)):
-			return "Can't pick it up right now"
-		return ""
 	if drop != null and is_instance_valid(drop):
 		if Game.flat_dist(champ.global_position, drop.global_position) <= rules.drop_pickup_range + champ.radius:
 			var why_drop: String = drop.why_cannot_pick_up(champ)
 			if why_drop == "":
 				drop.start_pickup(champ)
 			return why_drop
+	# Overload and cash are instant: a double press must not spend another cell
+	# or the gold for a ruin.
+	if Game.match_time < float(_cell_pause.get(champ.get_instance_id(), 0.0)):
+		return ""
+	var action := TeamCells.action_at(champ)
+	if not action.is_empty():
+		var why_cell := use_cell(champ, action)
+		if why_cell == "" and action.action in ["cash", "overload"]:
+			_cell_pause[champ.get_instance_id()] = Game.match_time + rules.cell_use_pause
+		return why_cell
 	var r = nearest_ruin(champ.global_position, rules.recapture_range + champ.radius)
 	if r != null:
 		var why: String = r.why_cannot_recapture(champ)
 		if why == "":
 			r.start_recapture(champ)
 		return why
+	if TeamCells.stored(champ.team, "power") > 0:
+		return "Use a Power Cell at a ruin, an allied tower or your fountain"
 	return "Nothing to interact with here"
 
 
@@ -452,7 +455,11 @@ func teleport_available() -> bool:
 func teleport_destinations(team: int) -> Array:
 	var out := []
 	var fountain: Vector3 = Game.map_info[team]["fountain"]
+	var seen := []
 	for l in (Game.lanes if rules.teleport_to_towers else []):
+		if l in seen:
+			continue  # The Delta's side lane fills two slots.
+		seen.append(l)
 		var best = null
 		var best_s := -INF
 		for u in l.structures[team]:
@@ -462,7 +469,7 @@ func teleport_destinations(team: int) -> Array:
 					best_s = s
 					best = u
 		if best != null:
-			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s tower" % l.name})
+			out.append({"pos": _arrival_point(best.global_position, fountain), "target": best, "label": "%s Tower" % l.name})
 	for r in (held_ruins(team) if rules.teleport_to_ruins else []):
 		out.append({"pos": _arrival_point(r.global_position, fountain), "target": r.tower, "label": "Ruin"})
 	for b in team_beacons(team):
@@ -496,8 +503,6 @@ func why_cannot_teleport(champ) -> String:
 		return "Base teleport opens when the second Salvage drone pack spawns"
 	if not champ.at_fountain():
 		return "Teleport only from inside your fountain"
-	if champ.carried_cell != null:
-		return "Can't teleport while carrying a relay cell"
 	if teleport_destinations(champ.team).is_empty():
 		return "No beacon to teleport to: plant a Signal Cell" if not (rules.teleport_to_towers or rules.teleport_to_ruins) else "No teleport destination"
 	return ""
@@ -534,80 +539,64 @@ func _finish_teleport(champ, dest: Vector3, target: WeakRef) -> void:
 
 # ------------------------------------------------------------- relay cells
 
-## A major camp was cleared: its cell drops at `p`.
-func spawn_cell(kind: String, p: Vector3) -> RelayCell:
-	var c := RelayCell.new()
-	c.kind = kind
-	c.rules = rules
-	Game.world.add_child(c)
-	c.global_position = p
-	cells.append(c)
-	return c
+## `killer` cleared a major camp at `p`: its team stores the cell. Nobody
+## gets it if no team landed the last hit.
+func store_cell(kind: String, killer, p: Vector3) -> void:
+	if killer == null or not is_instance_valid(killer) or not Game.is_team(killer.team):
+		return
+	var team: int = killer.team
+	var kept := Game.pool.store_cell(team, kind, _cell_earner(killer, p))
+	if kept:
+		Game.emit_fx("cell_stored", null, p, {"team": team, "cell": kind})
+	cell_stored.emit(team, kind, TeamCells.stored(team, kind), kept)
 
 
-## The cell lying on the ground closest to `p` within `max_dist`, or null.
-func nearest_cell(p: Vector3, max_dist: float, viewer := -1):
+## The Voyager a cell counts as earned by: the killer, a pet's owner, or the
+## closest teammate when something else landed the last hit. A bot spends the
+## cells it earned and leaves the rest to its team (BotAI._use_own_cell).
+func _cell_earner(killer, p: Vector3):
+	if killer.is_pet and is_instance_valid(killer.owner_champ):
+		return killer.owner_champ
+	if killer is Champion:
+		return killer
 	var best = null
-	var best_d := max_dist
-	for c in cells:
-		if not is_instance_valid(c) or c.is_queued_for_deletion() or c.carrier != null:
-			continue
-		if viewer >= 0 and Game.vision != null and not Game.vision.point_seen(viewer, Vector2(c.global_position.x, c.global_position.z)):
-			continue
-		var d := Game.flat_dist(p, c.global_position)
-		if d <= best_d:
-			best_d = d
-			best = c
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == killer.team \
+				and (best == null or Game.flat_dist(u.global_position, p) < Game.flat_dist(best.global_position, p)):
+			best = u
 	return best
 
 
-func _finish_cell_pickup(champ, cell) -> void:
-	if not is_instance_valid(cell) or cell.carrier != null or not champ.alive or champ.carried_cell != null:
-		return
-	if Game.flat_dist(champ.global_position, cell.global_position) > rules.cell_pickup_range + champ.radius:
-		return
-	cell.carry(champ)
-
-
-## G while carrying: use the cell where you stand. Returns "" on success.
-func use_cell(champ) -> String:
+## Spends a stored cell as `action` says (TeamCells.action_at). Returns why
+## not, or "" when it worked or its channel started. A channel spends the
+## cell when it ends, so a cancelled one costs nothing.
+func use_cell(champ, action: Dictionary, own_only := false) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot use a cell right now"
-	var cell = champ.carried_cell
-	if cell.kind == "signal":
-		if not champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, cell)):
-			return "Can't plant right now"
-		return ""
-	# Power Cell.
-	if is_instance_valid(lesson_ruin):
-		if lesson_ruin.why_cannot_recapture(champ, true) != "":
-			return "Use this Power Cell at the marked ruin."
-		return "" if lesson_ruin.start_recapture(champ, cell) else "Cannot rebuild right now"
-	if champ.at_fountain():
-		Game.pool.add(champ.team, rules.cell_cash_pool)
-		cell.consume()
-		return ""
-	var r = nearest_ruin(champ.global_position, rules.cell_use_range + champ.radius, true)
-	if r != null:
-		return "" if r.start_recapture(champ, cell) else r.why_cannot_recapture(champ, true)
-	var t = _allied_tower_near(champ)
-	if t != null:
-		t.apply_overload(rules.overload_seconds, rules.overload_damage_mult, rules.overload_range_mult)
-		cell.consume()
-		return ""
-	return "Use a Power Cell at a ruin, an allied tower or your fountain"
+	# The Delta lesson's cell is for its ruin only.
+	if is_instance_valid(lesson_ruin) and action.kind == "power" and action.target != lesson_ruin:
+		return "Use this Power Cell at the marked ruin."
+	match action.action:
+		"rebuild":
+			return "" if action.target.start_recapture(champ, true, own_only) else action.target.why_cannot_recapture(champ, true)
+		"plant":
+			return "" if champ.start_channel(rules.plant_channel, "Planting", _finish_plant.bind(champ, own_only)) else "Can't plant right now"
+		"cash":
+			if Game.pool.spend_cell(champ, "power", own_only):
+				Game.pool.add(champ.team, rules.cell_cash_pool, "cell")
+				cell_spent.emit(champ, "cash")
+		"overload":
+			if Game.pool.spend_cell(champ, "power", own_only):
+				action.target.apply_overload(rules.overload_seconds, rules.overload_damage_mult, rules.overload_range_mult)
+				cell_spent.emit(champ, "overload")
+	return ""
 
 
-func _allied_tower_near(champ):
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u is Tower and u.team == champ.team:
-			if Game.flat_dist(u.global_position, champ.global_position) <= rules.cell_use_range + u.radius + champ.radius:
-				return u
-	return null
-
-
-func _finish_plant(champ, cell) -> void:
-	if not is_instance_valid(cell) or cell.carrier != champ:
+func _finish_plant(champ, own_only := false) -> void:
+	if not is_instance_valid(champ) or not champ.alive:
+		return
+	if not Game.pool.spend_cell(champ, "signal", own_only):
+		cell_missed.emit(champ, "signal")
 		return
 	var b := SignalBeacon.new()
 	b.configure(champ.team, rules)
@@ -615,7 +604,7 @@ func _finish_plant(champ, cell) -> void:
 	b.global_position = Vector3(champ.global_position.x, 0.0, champ.global_position.z)
 	beacons.append(b)
 	b.tree_exiting.connect(func(): beacons.erase(b), CONNECT_ONE_SHOT)
-	cell.consume()
+	cell_spent.emit(champ, "plant")
 
 
 ## Beacons `team` has standing (base-teleport destinations).
@@ -723,6 +712,7 @@ func activate_buff(champ, buff: TeamBuffData, point := Vector3.INF, lane_index :
 			event["lane"] = lane
 			Game.emit_fx("calldown_walker_drop", null, pos, {"duration": buff.warning, "team": t})
 	calldown_events.append(event)
+	Game.story.on_ordnance(Game.match_time, t, buff.id)
 	buff_started.emit(t, buff, champ, event.point)
 	return ""
 
@@ -765,8 +755,11 @@ func calldown_state(c) -> Dictionary:
 			data["hits_left"] = e.pod.hp if e.has("pod") and is_instance_valid(e.pod) else b.hits
 		events.append(data)
 	var marks := {}
-	for u in scanned_until:
-		if is_instance_valid(u) and u.team == t and Game.match_time < scanned_until[u]:
+	for u in scanned_until.keys():
+		if not is_instance_valid(u):
+			scanned_until.erase(u)
+			continue
+		if u.team == t and Game.match_time < scanned_until[u]:
 			marks[int(u.get_meta("net_id", u.get_instance_id()))] = scanned_until[u]
 	return {"scanned": marks, "rows": rows, "pool": Game.pool.available(t), "enemy": enemy_used, "events": events,
 		"unlocked": unlocked_teams[t], "lockout": maxf(0, lockout_until[t] - Game.match_time)}
@@ -802,7 +795,7 @@ func _tick_calldowns(delta: float) -> void:
 			var progress := clampf(elapsed / b.sweep_seconds, 0.0, 1.0)
 			for u in _team_champions(1 - e.team):
 				var along: float = (u.global_position - e.point).dot(line) / maxf(line.length_squared(), 0.001)
-				if u.alive and (not u.stealthed or Game.can_see(e.team, u)) and not e.seen.has(u) and clampf(along, 0.0, 1.0) <= progress:
+				if u.alive and u.targetable and (not u.stealthed or Game.can_see(e.team, u)) and not e.seen.has(u) and clampf(along, 0.0, 1.0) <= progress:
 					e.seen[u] = true
 					u.reveal_to(e.team, b.reveal_seconds)
 					Game.emit_fx("calldown_reveal_mark", u, u.global_position, {"duration": b.reveal_seconds})
@@ -846,7 +839,7 @@ func _tick_calldowns(delta: float) -> void:
 
 
 func _strike_target(u, e: Dictionary) -> bool:
-	return is_instance_valid(u) and u.alive and u.team != e.team and not u.is_structure and not u is RelayBeast and (u.is_champion or u is Minion or u.is_monster)
+	return is_instance_valid(u) and u.alive and u.targetable and u.team != e.team and not u.is_structure and not u is RelayBeast and (u.is_champion or u is Minion or u.is_monster)
 
 
 func _calldown_impact(e: Dictionary) -> void:
@@ -868,7 +861,10 @@ func _calldown_impact(e: Dictionary) -> void:
 		var damage: float = b.damage + b.damage_per_level * e.level
 		if not pod and not u.is_champion and not dome:
 			damage *= b.unit_fraction
+		var was_source = Unit.pending_source
+		Unit.pending_source = "reflect"
 		var dealt: float = u.take_damage_as(b.display_name, damage, e.caller, Unit.DMG_ENERGY)
+		Unit.pending_source = was_source
 		e.stats["damage"] = float(e.stats.get("damage", 0.0)) + dealt
 		if not u.alive:
 			e.stats["kills"] = int(e.stats.get("kills", 0)) + 1
@@ -911,10 +907,10 @@ func take_reinforced_wave(team: int, mults: Dictionary) -> bool:
 
 
 func _team_champions(t: int) -> Array:
-	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
+	return Game.voyagers.filter(func(u): return is_instance_valid(u) and u.is_champion and u.team == t)
 
 
-# -------------------------------------------------------------- Relay gate
+# -------------------------------------------------------------- Relay Gate
 
 func _tick_hauler() -> void:
 	if Game.match_time >= allied_expires:
@@ -962,7 +958,7 @@ func _hauler_taken(ship, killer) -> void:
 		return
 	var t: int = killer.team
 	for c in _team_champions(t):
-		Game.award_gold(c, 150, false)
+		Game.award_gold(c, 150, false, "hauler")
 		c.gain_xp(300)
 	hauler_notice.emit(KillFeed.title_case("%s killed the Salvage Hauler") % Game.team_name(t))
 	allied_hauler = AlliedHauler.new()
@@ -981,7 +977,7 @@ func _allied_hauler_died(ship, killer) -> void:
 	if is_instance_valid(killer) and killer.team == 1 - ship.team:
 		var winners := _team_champions(killer.team)
 		for i in winners.size():
-			Game.award_gold(winners[i], floori(100.0 / winners.size()) + int(i < 100 % winners.size()), false)
+			Game.award_gold(winners[i], floori(100.0 / winners.size()) + int(i < 100 % winners.size()), false, "hauler")
 
 
 func _gate_pos() -> Vector3:
@@ -1049,11 +1045,11 @@ static func soon_notice(kind: String, seconds: float, team_count := 2) -> String
 		"hauler":
 			return "The Salvage Hauler docks in the river in %d s: group up" % s
 		"gate":
-			return "The Relay gate creature forms in %d s: group up" % s
+			return "The Relay Gate creature forms in %d s: group up" % s
 	return ""
 
 
-## Feed line when `w` wins a Relay gate fight (`ts.gate_wins` already counts it).
+## Feed line when `w` wins a Relay Gate fight (`ts.gate_wins` already counts it).
 static func gate_won_notice(w: int, ts) -> String:
 	var won := 0
 	for n in ts.gate_wins:
@@ -1093,19 +1089,18 @@ static func siege_notice(t: int, r: TeamRules) -> String:
 func gate_status_text() -> String:
 	match gate_state:
 		"closed":
-			return "Relay Leviathan\nforms at 18:00"
+			return "Relay Leviathan\nForms At 18:00"
 		"ready":
-			return "Relay Leviathan ready"
+			return "Relay Leviathan Ready"
 		"fight":
 			return "Relay Leviathan: %d s" % ceili(gate_fight_ends_at - Game.match_time)
 		"reforming":
-			return "Relay gate\nreforms in %d s" % ceili(gate_reform_at - Game.match_time)
+			return "Relay Gate\nReforms In %d s" % ceili(gate_reform_at - Game.match_time)
 	return ""
 
 
 func _form_creature() -> void:
 	gate_state = "ready"
-	gate_starting_team = -1
 	gate_entered = [[], [], []]
 	beast = RelayBeast.new()
 	beast.configure_beast(rules)
@@ -1130,7 +1125,6 @@ func _on_beast_engaged(attacker) -> void:
 		return
 	if gate_state == "ready":
 		gate_state = "fight"
-		gate_starting_team = champ.team
 		gate_fight_ends_at = Game.match_time + rules.gate_fight_seconds
 		gate_fight_started.emit(champ.team, champ)
 	if champ.is_champion and not gate_entered[champ.team].has(champ):
@@ -1187,12 +1181,11 @@ func _end_fight(winner: int) -> void:
 		var gold := gate_win_gold(won_before + 1)
 		if gold > 0:
 			for u in _team_champions(winner):
-				Game.award_gold(u, gold, false)
+				Game.award_gold(u, gold, false, "leviathan")
 		Game.emit_fx("relay_gate_taken", null, _gate_pos(), {"team": winner})
 		if rules.siege_from_win > 0 and won_before + 1 >= rules.siege_from_win:
 			siege_until[winner] = Game.match_time + rules.siege_seconds
 			siege_started.emit(winner)
 	gate_state = "reforming"
 	gate_reform_at = Game.match_time + rules.gate_reform_seconds
-	gate_starting_team = -1
 	gate_fight_ended.emit(winner)

@@ -19,6 +19,8 @@ extends Node
 ##      a target that can't see Wane.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 const NEW := ["wane", "vigil", "hush", "spall", "crucible"]
 
 var _failures := 0
@@ -152,6 +154,7 @@ func _check_match() -> void:
 	Game.picked_team_size = 3
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	setup.blue_team = old_blue
 	setup.red_team = old_red
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
@@ -264,6 +267,7 @@ func _check_match() -> void:
 	print("\n== Spall: Fracture and armor shred")
 	for u in [vigil, spall]:
 		_reset(u)
+	var energy_before: float = spall.damage_after_resist(100.0, vigil, Unit.DMG_ENERGY)
 	var dmg_before: float = spall.damage_after_resist(100.0, vigil, Unit.DMG_KINETIC)
 	for i in 6:
 		spall._release_attack(vigil)
@@ -271,7 +275,7 @@ func _check_match() -> void:
 	_check(vigil.shred_stacks == 4 and absf(vigil.armor_shred() - 0.2) < 0.001, "Fracture stacks to 4 (20%% armor shred), got %d stacks" % vigil.shred_stacks)
 	var dmg_after: float = spall.damage_after_resist(100.0, vigil, Unit.DMG_KINETIC)
 	_check(dmg_after > dmg_before, "shred raises kinetic damage taken (%.1f -> %.1f per 100)" % [dmg_before, dmg_after])
-	_check(is_equal_approx(spall.damage_after_resist(100.0, vigil, Unit.DMG_ENERGY), spall.damage_after_resist(100.0, vigil, Unit.DMG_ENERGY)), "shred leaves energy damage alone")
+	_check(is_equal_approx(spall.damage_after_resist(100.0, vigil, Unit.DMG_ENERGY), energy_before), "shred leaves energy damage alone")
 	vigil.shred_time = 0.01
 	await _frames(3)
 	_check(vigil.shred_stacks == 0, "shred stacks fall off together")

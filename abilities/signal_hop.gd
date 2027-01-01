@@ -88,8 +88,6 @@ func _process(delta: float) -> void:
 			# Point the slug down its path (its -Z is the nose).
 			if Vector2(to.x, to.z).length_squared() > 0.0001:
 				_head.look_at(_head.global_position + Vector3(to.x, 0.0, to.z) if _from_gun else aim, Vector3.UP)
-		else:
-			_head.rotation.y += delta * 9.0
 
 
 # ------------------------------------------------------------ visuals
@@ -97,14 +95,15 @@ func _process(delta: float) -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "skillshot")
+	var rec := FxCatalog.recipe(fx_style, "skillshot", self)
 	_col = rec.color
 	_accent = rec.accent
 	if mode == "heal":
 		_col = _col.lerp(Color(0.6, 1.0, 0.75), 0.5)
 	_head = Node3D.new()
 	add_child(_head)
-	var kit := FxKit.of(rec.get("key", ""))
+	FxLights.glow(self, _col, 0.6, 0.7)
+	var kit := FxKit.for_rec(rec)
 	if kit != null and rec.shape in kit.shapes:
 		# The Voyager's own shot, nose first.
 		_aimed = true
@@ -122,26 +121,6 @@ func _build_visual() -> void:
 		_build_lance()
 		var lspec := AbilityFx.motif_spec(rec, "trail", 1.0)
 		AbilityFx.particles(_head, lspec)
-		return
-	var core := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.13
-	sm.height = 0.26
-	core.mesh = sm
-	core.material_override = DarkRelay.glow_mat(Color.WHITE.lerp(_col, 0.5), 4.0)
-	_head.add_child(core)
-	# Two carrier rings around the core, crossed.
-	for i in 2:
-		var ring := MeshInstance3D.new()
-		var tm := TorusMesh.new()
-		tm.inner_radius = 0.2
-		tm.outer_radius = 0.24
-		ring.mesh = tm
-		ring.material_override = DarkRelay.glow_mat(_col if i == 0 else _accent, 2.5)
-		ring.rotation_degrees = Vector3(90, 0, 0) if i == 0 else Vector3(0, 0, 90)
-		_head.add_child(ring)
-	var spec := AbilityFx.motif_spec(rec, "trail", 0.8)
-	AbilityFx.particles(self, spec)
 
 
 ## A rail slug for shots whose recipe shape is "lance" (Beepis's Long

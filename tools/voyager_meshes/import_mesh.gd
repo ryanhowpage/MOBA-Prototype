@@ -18,9 +18,9 @@ func _ready() -> void:
 			ids = Array(arg.substr(4).split(","))
 		elif arg.begins_with("in="):
 			dir = arg.substr(3)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR))
-	BlendedBody.enabled = false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SculptedBody.DIR + "skins"))
 	SculptedBody.enabled = false
+	var failed := false
 	for id in ids:
 		var src := FileAccess.get_file_as_string(dir.path_join(id + ".json"))
 		var d: Dictionary = JSON.parse_string(src)
@@ -32,14 +32,20 @@ func _ready() -> void:
 			var bone := {"path": str(b["path"]), "kind": str(b.get("kind", "")),
 				"bind": Transform3D(Vector3(x[0], x[1], x[2]), Vector3(x[3], x[4], x[5]), Vector3(x[6], x[7], x[8]), Vector3(x[9], x[10], x[11]))}
 			var live := BlendedBody.find_by_path(m, bone["path"])
-			if not (live is Node3D) or not BlendedBody.model_xform(m, live).is_equal_approx(bone["bind"]):
+			if not (live is Node3D) or BlendedBody.index_path(m, live) != bone["path"] \
+					or not BlendedBody.model_xform(m, live).is_equal_approx(bone["bind"]):
 				push_error("%s: bone %s does not match the live model; re-export the rig" % [id, bone["path"]])
+				failed = true
+				break
 			for k in ["at", "foot"]:
 				if b.has(k):
 					bone[k] = Vector3(b[k][0], b[k][1], b[k][2])
 			if b.has("floor"):
 				bone["floor"] = float(b["floor"])
 			bones.append(bone)
+		if bones.size() != d["bones"].size():
+			m.free()
+			continue
 		var im := ImporterMesh.new()
 		var roles := PackedStringArray()
 		for s in d["surfaces"]:
@@ -65,9 +71,11 @@ func _ready() -> void:
 		mesh.set_meta("signature", SculptedBody.signature(m, SculptedBody.followed_paths(bones)))
 		var path: String = SculptedBody.DIR + str(id) + ".res"
 		var err := ResourceSaver.save(mesh, path, ResourceSaver.FLAG_COMPRESS)
+		if err != OK:
+			failed = true
 		print("mesh ", id, " -> ", path, " err=", err, " surfaces=", roles.size())
 		m.free()
-	get_tree().quit()
+	get_tree().quit(1 if failed else 0)
 
 
 static func _vec3(a: Array) -> PackedVector3Array:

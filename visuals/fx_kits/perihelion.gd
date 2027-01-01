@@ -52,6 +52,8 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 			# The slingshot: one flare throws her out and falls where she lands.
 			var aim := AbilityFx.aim_dir(ev, u) * float(ev.get("rng", 5.0))
 			var way := AbilityFx.cast_landing(ev, root.global_position + aim) - root.global_position
+			if not Game.viewer_sees_landing(u.team, root.global_position + way):
+				way = aim.normalized() * 1.25
 			if way.length_squared() < 0.0001:
 				return
 			var side := way.normalized().cross(Vector3.UP) * 0.5
@@ -214,7 +216,7 @@ class Leash extends Node3D:
 		var r := 3.0
 		if lock.ability != null and lock.ability.leash_range > 0.0:
 			r = lock.ability.leash_range
-		StrandFx.up(self, StrandFx.hoop(), SUN, [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.12, 0)), 0.0, 0.14]], 60.0, {"beads": 6.0})
+		StrandFx.up(self, StrandFx.hoop(), SUN, [[Transform3D(Basis.from_scale(Vector3(r, 1, r)), Vector3(0, 0.12, 0)), 0.0, 0.26]], 60.0, {"beads": 6.0, "taper": 0.0, "wisp": 0.35})
 		_spin = Node3D.new()
 		add_child(_spin)
 		var tails := []
@@ -222,7 +224,10 @@ class Leash extends Node3D:
 			var a := PI * i
 			tails.append(RibbonFx.coil(r, 0.2, 0.55, 0.55, a))
 			PERIHELION._sun(_spin, Vector3(cos(a + TAU * 0.2) * r, 0.55, sin(a + TAU * 0.2) * r), 0.17)
-		RibbonFx.strands(_spin, FLARE, tails, 0.6, 0.2, 60.0, 0.2)
+		# Slimmer and curling more than a flare, so the tails read as fire, not paint.
+		var fire := RibbonFx.strands(_spin, FLARE, tails, 0.42, 0.2, 60.0, 0.2)
+		fire.mat.set_shader_parameter("power", 0.72)
+		fire.mat.set_shader_parameter("curls", 9.0)
 		top_level = true
 		# Until it is known where the target is and who may see it.
 		visible = false

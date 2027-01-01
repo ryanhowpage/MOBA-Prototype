@@ -1,6 +1,6 @@
 extends Node
 ## Smoke test for menu, lobby and Settings fixes (bug bucket 13):
-##   godot --headless --path . res://tests/menus_lobby_settings_smoke.tscn
+##   python tools/ci/run_tests.py --only menus_lobby_settings_smoke
 ## Checks: the Settings panel fits (or scrolls) inside a 1280x720 window with
 ## the in-match row showing; the online lobby says "3v3v3" (not "3v3") on The
 ## Delta in its title and team-size picker; the Voyagers browser lists bonds
@@ -26,6 +26,8 @@ var _failures := 0
 
 
 func _ready() -> void:
+	if not preload("res://tests/scratch_data.gd").require_temp(get_tree()):
+		return
 	_run.call_deferred()
 
 
@@ -93,16 +95,19 @@ func _settings_fit() -> void:
 	_check(Rect2(Vector2.ZERO, vp).encloses(r), "Settings fits at 130% in a 1280x720 window")
 	_check(panel._tabs.get_tab_count() == 4 and panel._tabs.get_tab_title(0) == "Video" and panel._tabs.get_tab_title(1) == "Audio" and panel._tabs.get_tab_title(2) == "Gameplay" and panel._tabs.get_tab_title(3) == "Controls", "the four settings tabs are available")
 	_check(panel._sliders.size() == 4 and not panel._sliders.has("Voice") and Audio.BUSES.has("Voice"), "the audio tab has four sliders and retains the Voice bus")
-	# The panel sizes itself to each tab; the match actions stay inside it.
+	# The panel keeps one size on every tab; the match actions stay inside it.
+	var tab_sizes := {}
 	for i in panel._tabs.get_tab_count():
 		panel._tabs.current_tab = i
 		await _frames(3)
+		tab_sizes[panel._panel.size.round()] = true
 		var page := panel._tabs.get_tab_control(i) as ScrollContainer
 		var footer := panel._match_row.get_global_rect()
 		page.scroll_vertical = int(page.get_v_scroll_bar().max_value)
 		await _frames(1)
 		var pr := panel._panel.get_global_rect()
 		_check(Rect2(Vector2.ZERO, vp).encloses(pr) and pr.encloses(footer) and panel._match_row.get_global_rect() == footer, "%s keeps all match actions fixed inside the window" % page.name)
+	_check(tab_sizes.size() == 1, "Settings keeps one size on every tab")
 	panel._fill_key_summary()
 	_check(panel._key_summary.get_child_count() > 2 * Keybinds.rows().filter(func(row): return row[3] != "spectate").size(), "Controls lists every match key binding")
 	_check(get_tree().root.find_children("*", "KeybindMenu", true, false).is_empty(), "Controls doesn't pop up a window by itself")
@@ -209,7 +214,8 @@ func _browser_bonds() -> void:
 		browser._champions[i] = copy
 		browser.select(i)
 		browser.show_page()
-		_check(bond.display_name in browser.bonds_text(), "bond '%s' shows for the copy (%s)" % [bond.display_name, browser.bonds_text()])
+		var shown := browser._bonds.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+		_check(shown.any(func(t: String) -> bool: return t.begins_with(bond.display_name + "  ·  With ")), "bond '%s' shows for the copy (%s)" % [bond.display_name, shown])
 	browser.queue_free()
 	await _frames(1)
 
@@ -289,6 +295,22 @@ func _replays_esc() -> void:
 	menu._show_replays()
 	await _frames(1)
 	_check(menu._replay_box.visible, "Replays screen is open")
+	_check(not menu._replay_delete_all.visible, "with no replays there is no Delete All")
+	DirAccess.make_dir_recursive_absolute(menu.REPLAY_DIR)
+	for i in 3:
+		FileAccess.open("%s/replay_2026-12-0%dT10-00-00_prime.rrep" % [menu.REPLAY_DIR, i + 1], FileAccess.WRITE).store_string("junk")
+	menu._show_replays()
+	await _frames(2)
+	_check(screen.encloses(menu._replay_delete_all.get_parent().get_global_rect()), "the Replays footer fits with Delete All")
+	menu._replay_list.get_child(0).get_child(1).pressed.emit()
+	menu.get_node("DeletePrompt").find_child("Delete", true, false).pressed.emit()
+	await _frames(2)
+	_check(not FileAccess.file_exists(menu.REPLAY_DIR + "/replay_2026-12-03T10-00-00_prime.rrep") and menu._replay_list.get_child_count() == 2,
+		"Delete removes that replay only")
+	menu._replay_delete_all.pressed.emit()
+	menu.get_node("DeletePrompt").find_child("DeleteAll", true, false).pressed.emit()
+	await _frames(2)
+	_check(ReplayRecorder.list(menu.REPLAY_DIR).is_empty() and menu._status.text == "2 Replays Deleted.", "Delete All removes the rest")
 	var esc := InputEventAction.new()
 	esc.action = "main_menu"
 	esc.pressed = true

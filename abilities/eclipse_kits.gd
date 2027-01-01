@@ -134,7 +134,7 @@ static func on_cut(owner, target, prevented: float, shield_gain: bool, key := ""
 	elif RocheKit.owns(owner):
 		# Tidal Tithe and Roche Limit (redistributed healing can be stolen too).
 		if key == RocheKit.TITHE_KEY or key == "roche_limit":
-			RocheKit.on_steal(owner, target, prevented, shield_gain)
+			RocheKit.on_steal(owner, prevented, shield_gain)
 
 
 static func _totality(c, a: AbilityData) -> void:
@@ -219,19 +219,26 @@ static func _eclipse_step(c, a: AbilityData, point: Vector3) -> void:
 			back = Vector3(-1, 0, 0)
 		dest = t.global_position + back.normalized() * (t.radius + c.radius + 0.2)
 	dest.y = here.y
+	if not AbilityRunner.arrival_clear(here, dest, c.team):
+		c.start_dash(dest, maxf(a.speed, 16.0))
+		return
+	var target_ref: WeakRef = weakref(t)
 	c.start_dash(dest, maxf(a.speed, 16.0), func():
-		if not is_instance_valid(c) or not c.alive or not is_instance_valid(t) or not t.alive:
+		var target = target_ref.get_ref()
+		if not is_instance_valid(c) or not c.alive or not is_instance_valid(target) or not target.alive:
 			return
-		if t.team == c.team:
-			t.slow_time = 0.0
+		if target.team == c.team:
+			target.slow_time = 0.0
 			if a.empty_share > 0.0:
 				# Shield Step: the ally is shielded too.
-				t.grant_shield(AbilityRunner.ally_amount(c, t, a.empty_share + a.empty_share_hp_ratio * c.bonus_health()), 2.5, c)
-				Relics.on_support(c, t, "shield")
-				Game.emit_fx("shielded", t, null, {"ability": a, "source": c})
-			Game.emit_fx("buffed", t, null, {"ability": a, "source": c})
+				target.grant_shield(AbilityRunner.ally_amount(c, target, a.empty_share + a.empty_share_hp_ratio * c.bonus_health()), 2.5, c)
+				Relics.on_support(c, target, "shield")
+				Game.emit_fx("shielded", target, null, {"ability": a, "source": c})
+			Game.emit_fx("buffed", target, null, {"ability": a, "source": c})
 		else:
-			if not AbilityRunner.hit(c, t, AbilityRunner.scaled_damage(c, a), a):
+			if not AbilityRunner.arrival_clear(c.global_position, target.global_position):
+				return
+			if not AbilityRunner.hit(c, target, AbilityRunner.scaled_damage(c, a), a):
 				return
 			add_eclipse(c, a.eclipse_gain + a.eclipse_gain_hp_ratio * c.bonus_health())
 			Game.emit_fx("shielded", c, null, {"ability": a, "source": c}))
@@ -250,6 +257,7 @@ static func _full_eclipse(c, a: AbilityData) -> void:
 	c.eclipse_dome_cap_ratio = a.eclipse_cap_hp_ratio
 	var field := FieldEffect.new()
 	field.setup(c, 0.0, a)
+	field.echo_damage = base
 	Game.world.add_child(field)
 	field.global_position = at
 
@@ -287,20 +295,23 @@ static func field_tick(field, tick: float) -> void:
 					done[u] = true
 					u.cleanse(0.0)
 					Game.emit_fx("buffed", u, null, {"ability": a, "source": c})
-			if a.end_burst and c.alive and field._next_tick + FieldEffect.TICK > a.delay + a.duration + 0.001 \
-					and not field.has_meta("burst"):
-				field.set_meta("burst", true)
-				var base := AbilityRunner.scaled_damage(c, a)
-				for e in Game.enemies_of(field.team):
-					if is_instance_valid(e) and e.alive and not e.is_structure and not e.is_ward \
-							and Game.flat_dist(field.global_position, e.global_position) <= a.radius + e.radius:
-						AbilityRunner.hit(c, e, base, a)
 		"debris_field":
 			var live: Array = c.get_meta("debris_fields", [])
 			if not live.has(field):
 				live = live.filter(func(f): return is_instance_valid(f))
 				live.append(field)
 				c.set_meta("debris_fields", live)
+
+
+static func eclipse_echo(field: FieldEffect) -> void:
+	var c = field.caster
+	if not is_instance_valid(c) or not c.alive:
+		return
+	var a := field.ability
+	for e in Game.enemies_of(field.team):
+		if is_instance_valid(e) and e.alive and not e.is_structure and not e.is_ward \
+				and Game.flat_dist(field.global_position, e.global_position) <= a.radius + e.radius:
+			AbilityRunner.hit(c, e, field.echo_damage, a)
 
 
 ## Debris Field: healing or shield its cut stopped on `target` goes, split
@@ -333,7 +344,7 @@ static func _debris_splash(k, target, prevented: float, shield_gain: bool) -> vo
 # ------------------------------------------------------------ Kessler
 
 ## AbilityRunner.apply_talent_hit hook: Cascade shards.
-static func on_hit(src, target, a: AbilityData, _dealt: float) -> void:
+static func on_hit(src, target, a: AbilityData, _dealt: float, field: FieldEffect = null) -> void:
 	if a == null or not is_kessler(src) or src.puppet or target == null or not is_instance_valid(target):
 		return
 	if not target.is_champion or target.team == src.team:
@@ -349,12 +360,9 @@ static func on_hit(src, target, a: AbilityData, _dealt: float) -> void:
 		Game.emit_fx("passive", src, null, {"effect": "cascade_spend", "target": target})
 	if field_tick:
 		# Debris Field: one shard per cast per Voyager, however many ticks.
-		var seen: Dictionary = src.get_meta("debris_seen", {})
-		var key: int = target.get_instance_id()
-		if float(seen.get(key, -1.0)) > Game.match_time:
+		if field == null or field.shard_targets.has(target.get_instance_id()):
 			return
-		seen[key] = Game.match_time + a.delay + a.duration + 0.1
-		src.set_meta("debris_seen", seen)
+		field.shard_targets[target.get_instance_id()] = true
 	gain_shard(src)
 
 

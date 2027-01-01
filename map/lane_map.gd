@@ -1,30 +1,37 @@
 class_name LaneMap
 extends RefCounted
-## Builds the Phase 1 map (The Spire): one straight lane along the X axis
-## with two lane towers, a gate, two core towers and a core per side, and a
-## fountain behind each core. A straight base wall crosses the deck at each
-## inner tower, which stands in the middle of the wall's opening; the gate
-## (super minions once it falls) is just inside. The core towers stand either
-## side of the lane in front of the core; both must fall before the core can
-## be hit, as on every map. A rim wall runs round the deck (edge) and nobody
-## can leave it.
+## Builds The Spire: one lane that swings through the middle in an S (the
+## Switchback), with a lane tower, an inner tower, a gate, two core towers and
+## a core per side, and a fountain behind each core. A straight base wall
+## crosses the deck at each inner tower, which stands in the middle of the
+## wall's opening; the gate (super minions while it is down) is just inside.
+## The core towers stand either side of the lane in front of the core; both
+## must fall before the core can be hit, as on every map. A rim wall runs
+## round the deck (edge) and nobody can leave it.
 ##
-##   blue fountain  core  core twrs  gate  inner|wall  outer        outer  wall|inner  gate  core twrs  core  red fountain
-##     -58.1      -50.4    -44.4    -39.6   -33.6     -16.8   0    16.8     33.6    39.6    44.4    50.4     58.1
+##   blue fountain  core  core twrs  gate  inner|wall   outer      outer   wall|inner  gate  core twrs  core  red fountain
+##     -58.1      -50.4    -44.4    -39.6   -33.6     (-15.5,11) (15.5,-11)  33.6      39.6    44.4    50.4     58.1
 ##
-## Every distance along the lane is the original layout (fountains at +-46)
-## times LENGTH_SCALE, so the spacing stays in proportion, except the
-## fountains, moved back into the walled bases. The end walls stand at
-## Game.MAP_HALF_X = 65.6 (inner face 66.1), behind the base plazas. The deck
-## is 35 m wide between the side clamp lines (Game.MAP_HALF_Z = 17.5; it was
-## 22 m) so there is room to fight and dodge beside the lane, which stays
-## centered on z = 0.
+## The map is the same for both teams turned half way round (turned): red's
+## copy of a point (x, z) is (-x, -z). Everything below is blue's half. Each
+## team's outer tower guards its own side of the bend, and the ground behind
+## that tower is its home yard: two camps, brush and two doors in the base
+## wall that only that team can walk through (Game.team_doors). So a team
+## pushed back to its base still has camps to take and more ways out than the
+## one opening the enemy waits at.
+##
+## The end walls stand at Game.MAP_HALF_X = 65.6 (inner face 66.1), behind the
+## base plazas. The deck is 44 m wide between the side clamp lines
+## (HALF.y = 22). The Practice Range keeps its own narrower deck
+## (Game.MAP_HALF_Z), with the same floor and rim (_ground, edge).
 
+## Half-size of The Spire's deck between the clamp lines (Game.map_half).
+const HALF := Vector2(Game.MAP_HALF_X, 22.0)
 ## How much longer The Spire's lane is than its first layout (fountains 92 m
-## apart at 1.0, 110.4 m at 1.2). Minions walk 46.8 m to the middle instead of 39 m (about
-## 14.6 s instead of 12.2 s at 3.2 m/s), well inside the 30 s wave interval.
+## apart at 1.0, 110.4 m at 1.2).
 const LENGTH_SCALE := 1.2
-const OUTER_X := 14.0 * LENGTH_SCALE
+## Blue's outer tower, on the lane's south bend.
+const OUTER := Vector2(-15.5, 11.0)
 const INNER_X := 28.0 * LENGTH_SCALE
 const CORE_X := 42.0 * LENGTH_SCALE
 ## Core towers: one each side of the lane, CORE_TOWER_Z off its center line
@@ -36,11 +43,24 @@ const CORE_TOWER_Z := 5.0
 ## walled base; the end walls moved out to 65.6 m to make room.
 const FOUNTAIN_X := 58.1
 const MINION_SPAWN_X := 39.0 * LENGTH_SCALE
-## Brush (static clouds, see core/sight_blockers.gd): one patch each side of
-## the lane between each team's outer and inner tower, so a Voyager can wait
-## unseen beside the wave. Blue's north patch as (x from, x to, z from, z to);
-## the others are its mirror images across the lane and the middle.
-const BRUSH := Vector4(-29.0, -21.0, 5.0, 9.6)
+const LANE_WIDTH := 7.0
+## Blue's half of the lane from its minion spawn to the middle: straight out
+## of the base, down the south side past the outer tower, then across the
+## middle to red's half. 113 m in all, so the waves meet 17.7 s after they
+## spawn (3.2 m/s), well inside the 30 s wave interval.
+const LANE_HALF: PackedVector2Array = [
+	Vector2(-MINION_SPAWN_X, 0.0), Vector2(-35.0, 0.0), Vector2(-32.3, 0.7), Vector2(-30.4, 2.4),
+	Vector2(-24.6, 9.4), Vector2(-22.0, 11.0), Vector2(-9.5, 11.0), Vector2(-7.0, 9.6),
+]
+## Brush (static clouds, see core/sight_blockers.gd), as rectangles on the
+## ground plane (x, z, width, depth): the strip between the yard's long block
+## and the rim, the outside of the bend past the outer tower, and one just
+## outside the base wall beside the south door.
+const BRUSH: Array[Rect2] = [
+	Rect2(-9.0, -22.5, 3.5, 6.0),
+	Rect2(-13.0, 16.0, 7.0, 6.5),
+	Rect2(-33.2, 11.0, 4.7, 6.2),
+]
 ## The lighter plaza round each base (the deck shader), centered on the core:
 ## 15.2 m, 1.6x the first plaza, so it takes in the core towers, the core and
 ## the fountain and stops just behind the base wall.
@@ -49,86 +69,88 @@ const BASE_PLAZA_RADIUS := 15.2
 ## with the tower in the middle of a BASE_CHOKE_WIDTH opening, 4.5 m clear on
 ## each side of it (map/base_walls.gd).
 const BASE_CHOKE_WIDTH := 12.8
+## Blue's two doors in its base wall, as (z from, z to): one into the home
+## yard in the north, one behind the outer tower in the south. Only blue walks
+## through them; the other team is stopped as by a wall.
+const DOORS: Array[Vector2] = [Vector2(-15.5, -11.5), Vector2(17.2, 20.8)]
 ## The gate (super-minion spawner, entities/lane_gate.gd): 6 m inside the
 ## choke, between the inner tower and the core towers.
 const GATE_X := INNER_X + 6.0
-## Cover: solid hull blocks on the flanks (they block walking and sight, and
-## units path round them like Relay Prime's jungle blocks), so fights beside
-## the lane have corners to juke round. Blue's north quarter, as rectangles on
-## the ground plane (x, z, width, depth); mirrored copies
-## (cover_blocks) fill the other three quarters, so both teams and both
-## flanks play the same. One block frames each flank camp's pocket near the
-## middle, and one stands past each brush patch, between it and the rim.
-## Every gap is 2 m or more. Plain boxes: each outward corner is a pathing
-## waypoint (map/lane_walls.gd), and every extra corner makes path queries
-## slower. Rect2 constants, not a typed array of PackedVector2Array: such a
-## constant read back stray corners and froze matches.
-const COVER_BLOCKS: Array[Rect2] = [
-	# Beside the camp pocket, x -11.5 to -7.5, z 7.7 to 10.3.
-	Rect2(-11.5, 7.7, 4.0, 2.6),
-	# Past the brush, x -26.6 to -23.4, z 12.3 to 14.7.
-	Rect2(-26.6, 12.3, 3.2, 2.4),
-]
 const COVER_HEIGHT := 1.6
-## Flank camps: one each side of the lane at mid (x = 0, z = +-CAMP_Z), the
-## same walk from both bases, in a pocket between the cover blocks. Inside
-## the Beacon's reveal radius, so its holder sees who takes them.
-const CAMP_Z := 13.0
+## Blue's home camps, in the yard north of its half of the lane: about 11 s
+## from its own fountain and 20 s from the enemy's.
+const HOME_CAMPS: Array[Vector2] = [Vector2(-18.5, -9.0), Vector2(-14.5, -17.5)]
 const CAMP_DATA: CampData = preload("res://data/map/spire_camp.tres")
 const GATE_HP := 3000.0
 const GATE_ARMOR := 30.0
 
 
+## Red's copy of a point on blue's half: the map turned half way round.
+static func turned(p: Vector2, team: int) -> Vector2:
+	return p if team == Game.TEAM_BLUE else -p
+
+
+static func _at(p: Vector2, team: int) -> Vector3:
+	var q := turned(p, team)
+	return Vector3(q.x, 0.0, q.y)
+
+
+## The whole lane, from blue's minion spawn to red's.
+static func lane_points() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for p in LANE_HALF:
+		out.append(_at(p, Game.TEAM_BLUE))
+	for i in LANE_HALF.size():
+		out.append(_at(LANE_HALF[LANE_HALF.size() - 1 - i], Game.TEAM_RED))
+	return out
+
+
 static func build(parent: Node3D) -> Dictionary:
-	_ground(parent)
-	edge(parent)
 	# The single lane as a path, so minions and bots use the same code as on
 	# the three-lane map.
-	var lane := Lane.new("Middle", PackedVector3Array([Vector3(-MINION_SPAWN_X, 0, 0), Vector3(MINION_SPAWN_X, 0, 0)]), 7.0)
+	var points := lane_points()
+	SpireLook.ground(parent, _plated(points), LANE_WIDTH, HALF)
+	edge(parent, HALF, SpireLook.FROST_MAP, false)
+	var lane := Lane.new("Middle", points, LANE_WIDTH)
 	var result := {}
 	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
-		var side := -1.0 if t == Game.TEAM_BLUE else 1.0
 		var outer := Tower.new()
 		outer.configure(t)
 		parent.add_child(outer)
-		outer.global_position = Vector3(side * OUTER_X, 0, 0)
+		outer.global_position = _at(OUTER, t)
 
 		var inner := Tower.new()
 		inner.configure(t, TowerRules.INNER)
 		inner.prerequisite = outer
 		parent.add_child(inner)
-		inner.global_position = Vector3(side * INNER_X, 0, 0)
+		inner.global_position = _at(Vector2(-INNER_X, 0.0), t)
 
-		# Behind the inner tower: the gate. Destroying it makes the other
-		# team's minions spawn as super minions (core/main.gd).
-		var gate := LaneGate.new()
-		gate.configure(t, GATE_HP, GATE_ARMOR)
-		gate.prerequisite = inner
-		gate.lane = lane
-		parent.add_child(gate)
-		gate.global_position = Vector3(side * GATE_X, 0, 0)
-		gate.face_point(Vector3(-side * 100.0, 0, 0))
-
+		# Behind the inner tower: the gate. While it is down the other team's
+		# minions spawn as super minions (core/main.gd).
 		var core_towers: Array = []
+		var gate := make_gate(parent, t, lane, inner)
+
 		for z in [-CORE_TOWER_Z, CORE_TOWER_Z]:
 			var ct := Tower.new()
 			ct.configure(t, TowerRules.CORE)
 			ct.prerequisite = gate
 			parent.add_child(ct)
-			ct.global_position = Vector3(side * CORE_TOWER_X, 0, z)
+			ct.global_position = _at(Vector2(-CORE_TOWER_X, z), t)
 			core_towers.append(ct)
 
 		var core := CoreStructure.new()
 		core.configure(t)
 		core.prerequisite = core_towers
 		parent.add_child(core)
-		core.global_position = Vector3(side * CORE_X, 0, 0)
+		core.global_position = _at(Vector2(-CORE_X, 0.0), t)
 
-		_fountain(parent, Vector3(side * FOUNTAIN_X, 0, 0), t)
+		var fountain := _at(Vector2(-FOUNTAIN_X, 0.0), t)
+		var spawn := _at(Vector2(-MINION_SPAWN_X, 0.0), t)
+		_fountain(parent, fountain, t)
 		result[t] = {
-			"fountain": Vector3(side * FOUNTAIN_X, 0, 0),
-			"minion_spawn": Vector3(side * MINION_SPAWN_X, 0, 0),
-			"minion_spawns": [Vector3(side * MINION_SPAWN_X, 0, 0)],
+			"fountain": fountain,
+			"minion_spawn": spawn,
+			"minion_spawns": [spawn],
 			"outer": outer,
 			"inner": inner,
 			"gates": [gate],
@@ -138,18 +160,19 @@ static func build(parent: Node3D) -> Dictionary:
 		lane.structures[t] = [outer, inner, gate]
 	result["lanes"] = [lane]
 	# The fog of war is drawn on the deck only: nothing to hide in the open sky.
-	result["fog_size"] = (Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z) + Vector2.ONE * (Terrain.RIM_INSET + Terrain.RIM_THICK)) * 2.0
+	result["fog_size"] = SpireLook.plate_size(HALF)
 	_beacon(parent, result)
 	Game.lanes = [lane]
-	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
 	Game.floor_size = FLOOR_SIZE
 	# The base walls and the cover blocks: the map's one LaneWalls (they block
-	# walking and sight).
+	# walking and sight). The doors are gaps in it, closed per team.
 	var walls := base_wall_segments()
 	var blocks := cover_blocks()
-	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), Game.MAP_HALF_X, blocks)
+	Game.walls = LaneWalls.new(walls, BaseWalls.THICKNESS, PackedVector3Array(), HALF.x, blocks)
+	TeamDoors.install(doors(), walls, BaseWalls.THICKNESS, HALF.x, blocks)
 	BaseWalls.build(parent, walls, func(p: Vector3) -> Color: return Game.team_color(Game.TEAM_BLUE if p.x < 0.0 else Game.TEAM_RED))
 	SpireLook.base_walls(parent)
+	TeamDoors.draw(parent)
 	SpireLook.cover(parent, blocks, COVER_HEIGHT)
 	_camps(parent, result)
 	Game.map_info = result
@@ -157,27 +180,57 @@ static func build(parent: Node3D) -> Dictionary:
 	return result
 
 
-## The Spire's four brush patches (BRUSH mirrored), into Game.clouds for
-## vision and drawn like Relay Prime's clouds.
+## `t`'s gate, standing (also how a destroyed one comes back:
+## LaneGate.rebuild).
+static func make_gate(parent: Node, t: int, lane: Lane, inner) -> LaneGate:
+	var gate := LaneGate.new()
+	gate.configure(t, GATE_HP, GATE_ARMOR)
+	gate.prerequisite = inner
+	gate.lane = lane
+	parent.add_child(gate)
+	gate.global_position = _at(Vector2(-GATE_X, 0.0), t)
+	gate.face_point(_at(Vector2(100.0, 0.0), t))
+	return gate
+
+
+## The lane's plating runs on through the bases to the fountains.
+static func _plated(points: PackedVector3Array) -> PackedVector3Array:
+	var out := PackedVector3Array([_at(Vector2(-FOUNTAIN_X, 0.0), Game.TEAM_BLUE)])
+	out.append_array(points)
+	out.append(_at(Vector2(-FOUNTAIN_X, 0.0), Game.TEAM_RED))
+	return out
+
+
+## `poly` (on blue's half) for both teams, wound clockwise as LaneWalls and
+## the brush expect.
+static func _both(poly: PackedVector2Array, out: Array[PackedVector2Array]) -> void:
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var img := PackedVector2Array()
+		for v in poly:
+			img.append(turned(v, t))
+		if not Geometry2D.is_polygon_clockwise(img):
+			img.reverse()
+		out.append(img)
+
+
+static func _corners(r: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+
+
+## The Spire's six brush patches (BRUSH for both teams).
+static func brush_patches() -> Array[PackedVector2Array]:
+	var out: Array[PackedVector2Array] = []
+	for r in BRUSH:
+		_both(_corners(r), out)
+	return out
+
+
+## The brush, into Game.clouds for vision and drawn like Relay Prime's clouds.
 static func _brush(parent: Node3D) -> void:
-	var clouds: Array[PackedVector2Array] = []
-	for sx in [1.0, -1.0]:
-		for sz in [1.0, -1.0]:
-			var x0: float = BRUSH.x * sx
-			var x1: float = BRUSH.y * sx
-			var z0: float = BRUSH.z * sz
-			var z1: float = BRUSH.w * sz
-			# A rough octagon so the patch doesn't read as a box.
-			var cx := (x0 + x1) * 0.5
-			var cz := (z0 + z1) * 0.5
-			var hx := absf(x1 - x0) * 0.5
-			var hz := absf(z1 - z0) * 0.5
-			var poly := PackedVector2Array()
-			for i in 8:
-				var a := TAU * (i + 0.5) / 8.0
-				poly.append(Vector2(cx + cos(a) * hx * 1.08, cz + sin(a) * hz * 1.08))
-			clouds.append(poly)
+	var clouds := brush_patches()
 	Game.clouds = clouds
+	if not Game.presentation:
+		return
 	var root := Node3D.new()
 	root.name = "SpireBrush"
 	parent.add_child(root)
@@ -186,47 +239,75 @@ static func _brush(parent: Node3D) -> void:
 
 
 ## Both base walls: straight across the deck at each inner tower, into the
-## rim on both sides, with the opening round the tower.
+## rim on both sides, with the opening round the tower and the doors.
 static func base_wall_segments() -> PackedVector4Array:
-	var half_z := Game.MAP_HALF_Z + Terrain.RIM_INSET + 0.4
-	var out := BaseWalls.straight(-INNER_X, half_z, BASE_CHOKE_WIDTH)
-	out.append_array(BaseWalls.straight(INNER_X, half_z, BASE_CHOKE_WIDTH))
+	var end := HALF.y + Terrain.RIM_INSET + 0.4
+	var gaps: Array[Vector2] = [Vector2(-BASE_CHOKE_WIDTH, BASE_CHOKE_WIDTH) * 0.5]
+	gaps.append_array(DOORS)
+	gaps.sort()
+	var out := PackedVector4Array()
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		var z := -end
+		for gap in gaps + [Vector2(end, end)]:
+			var a := turned(Vector2(-INNER_X, z), t)
+			var b := turned(Vector2(-INNER_X, gap.x), t)
+			out.append(Vector4(a.x, a.y, b.x, b.y))
+			z = gap.y
 	return out
 
 
-## COVER_BLOCKS in all four quarters (mirrored across the lane and the
-## middle), each wound clockwise as LaneWalls expects.
+## Every team's doors: {"team", "a", "b"}, from wall end to wall end.
+static func doors() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for d in DOORS:
+			out.append({"team": t, "a": turned(Vector2(-INNER_X, d.x), t), "b": turned(Vector2(-INNER_X, d.y), t)})
+	return out
+
+
+## Cover: solid hull blocks (they block walking and sight, and units path
+## round them like Relay Prime's jungle blocks). The big wedge fills the
+## inside of the bend, so each yard is its own room; the small ones give
+## corners to juke round. Every gap is 2 m or more. Plain outlines: each
+## outward corner is a pathing waypoint (map/lane_walls.gd), and every extra
+## corner makes path queries slower. Built here, not in a constant: a typed
+## constant array of PackedVector2Array read back stray corners and froze
+## matches.
 static func cover_blocks() -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
-	for r in COVER_BLOCKS:
-		var poly := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
-		for sx in [1.0, -1.0]:
-			for sz in [1.0, -1.0]:
-				var img := PackedVector2Array()
-				for v in poly:
-					img.append(Vector2(v.x * sx, v.y * sz))
-				if not Geometry2D.is_polygon_clockwise(img):
-					img.reverse()
-				out.append(img)
+	# The wedge between the lane and the home yard.
+	_both(PackedVector2Array([Vector2(-24.5, -1.5), Vector2(-19.0, 5.0), Vector2(-10.5, 5.0),
+		Vector2(-6.5, 0.0), Vector2(-9.5, -3.2), Vector2(-23.0, -3.2)]), out)
+	# The yard's far side, toward the middle.
+	_both(_corners(Rect2(-9.0, -16.5, 3.5, 7.5)), out)
+	# Between the yard's two camps and the door.
+	_both(_corners(Rect2(-25.0, -18.5, 3.5, 3.9)), out)
+	# South of the outer tower, on the way to the south door.
+	_both(_corners(Rect2(-23.0, 17.2, 4.5, 2.4)), out)
+	# Just outside the base opening, north of the lane.
+	_both(_corners(Rect2(-33.0, -7.6, 5.2, 2.0)), out)
 	return out
 
 
-## The two flank camps (CAMP_DATA) at mid, north and south of the lane.
-## Nobody's side (side -1): both teams are the same distance away.
+## Each team's two home camps (HOME_CAMPS, CAMP_DATA). `side` is the team
+## whose yard they stand in; anyone can take them.
 static func _camps(parent: Node3D, result: Dictionary) -> void:
 	var camps: Array = []
-	for z in [-CAMP_Z, CAMP_Z]:
-		var c := JungleCamp.new()
-		c.setup(CAMP_DATA, false)
-		parent.add_child(c)
-		c.global_position = Vector3(0, 0, z)
-		camps.append(c)
+	for t in [Game.TEAM_BLUE, Game.TEAM_RED]:
+		for p in HOME_CAMPS:
+			var c := JungleCamp.new()
+			c.setup(CAMP_DATA, false)
+			c.side = t
+			parent.add_child(c)
+			c.global_position = _at(p, t)
+			camps.append(c)
 	result["camps"] = camps
 
 
 ## The Spire Beacon (Game.mode_rules().reactor, data/spire_beacon.tres): a
-## capture objective at mid-lane, where the waves meet. Main ticks it, since
-## The Spire has no team systems. Also marks it as a pit for the minimap.
+## capture objective at mid-lane, where the waves meet, or where a team's outer
+## tower stood while that team is behind on towers. Main ticks it, since The
+## Spire has no team systems. Also marks it as a pit for the minimap.
 static func _beacon(parent: Node3D, result: Dictionary) -> void:
 	var rules: ReactorRules = Game.mode_rules().reactor
 	if rules == null:
@@ -236,87 +317,39 @@ static func _beacon(parent: Node3D, result: Dictionary) -> void:
 	beacon.setup(rules)
 	parent.add_child(beacon)
 	beacon.global_position = Vector3.ZERO
+	beacon.sites = {-1: Vector3.ZERO, Game.TEAM_BLUE: _at(OUTER, Game.TEAM_BLUE), Game.TEAM_RED: _at(OUTER, Game.TEAM_RED)}
 	result["reactor"] = beacon
 	result["pits"] = {"reactor": Vector3.ZERO, "radius": rules.radius}
 
 
-## The Spire's edge: the same plated rim wall as Relay Prime's (Terrain.rim_wall)
-## round the map_half box, and Game.map_bounds at its inner face, so walks,
+## The Spire's edge: a plated rim wall (SpireLook.rim) round the box of
+## half-extents `half`, and Game.map_bounds at its inner face, so walks,
 ## dashes, blinks, leaps, knockbacks and pulls all end on the deck instead of
 ## out in the nebula (every clamp and each unit's per-frame push out of terrain
 ## honor map_bounds). The box is convex, so the one outline covers it all.
-## Also used by the Practice Range, which plays on the Spire's deck.
-static func edge(parent: Node3D) -> void:
-	Game.map_half = Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z)
-	Game.map_bounds = Terrain.rim_bounds(Game.map_half)
+## Also used by the Practice Range, which plays on a deck like the Spire's
+## with a `straight_lane` down the middle.
+static func edge(parent: Node3D, half := Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z), frost: Texture2D = SpireLook.RANGE_FROST_MAP, straight_lane := true) -> void:
+	Game.map_half = half
+	Game.map_bounds = Terrain.rim_bounds(half)
 	# Only the rim is fog-tinted here; drop the last map's materials.
 	FogOverlay.tinted.clear()
-	_deck(parent, Game.map_half)
-	SpireLook.rim(parent, Game.map_half)
-
-
-## Plates the whole walled area, over a slab with the spire's structure below
-## it, so the ground beside the lane reads as solid floor and the open sky
-## starts only outside the wall. The lane strip draws on top.
-static func _deck(parent: Node3D, half: Vector2) -> void:
-	SpireLook.deck(parent, half, CORE_X, BASE_PLAZA_RADIUS, 3.5)
+	# Plates the whole walled area, over a slab with the spire's structure
+	# below it, so the ground beside the lane reads as solid floor and the open
+	# sky starts only outside the wall. The lane strip draws on top.
+	SpireLook.deck(parent, half, CORE_X, BASE_PLAZA_RADIUS, LANE_WIDTH * 0.5 if straight_lane else -1.0, frost)
+	SpireLook.rim(parent, half, frost != SpireLook.RANGE_FROST_MAP)
 
 
 ## Size of the nebula floor. Bigger than the playable area so the camera
 ## never sees its edge.
 const FLOOR_SIZE := Vector2(170.0 * LENGTH_SCALE, 90)
 
-## Off-lane: open nebula. Near-black space with slow violet haze and a few
-## faint stars.
-const NEBULA_SHADER := """
-shader_type spatial;
-render_mode unshaded, shadows_disabled;
 
-uniform vec3 void_col : source_color;
-uniform vec3 haze_col : source_color;
-varying vec3 world_pos;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-#AA
-float noise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) {
-	float v = 0.0;
-	float a = 0.5;
-	for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
-	return v;
-}
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	vec2 p = world_pos.xz * 0.06;
-	float t = TIME * 0.015;
-	float h = fbm(p + vec2(t, -t * 0.6) + fbm(p * 1.7 - t) * 0.8);
-	float haze = smoothstep(0.38, 0.85, h);
-	vec3 col = mix(void_col, haze_col, haze * 0.55);
-	// Sparse stars that twinkle slowly.
-	vec2 sp = world_pos.xz * 0.8;
-	vec2 cell = floor(sp);
-	float s = hash(cell);
-	vec2 center = vec2(hash(cell + 7.1), hash(cell + 3.3)) * 0.8 + 0.1;
-	// Pixel width from the unbroken coordinate: fract() jumps at cell edges.
-	float pw = max(length(fwidth(sp)), 1e-5);
-	float dot_ = (1.0 - smoothstep(0.04 - max(0.02, pw * 0.7), 0.04 + max(0.02, pw * 0.7), length(fract(sp) - center))) * clamp(0.08 / pw, 0.0, 1.0);
-	float star = step(0.9, s) * dot_ * (0.6 + 0.4 * sin(TIME * (1.0 + s * 3.0) + s * 40.0));
-	col += vec3(0.75, 0.8, 1.0) * star * 0.8;
-	ALBEDO = col;
-}
-"""
-
+## The Practice Range's floor: the lane plating straight along x.
 static func _ground(parent: Node3D) -> void:
-	SpireLook.ground(parent, Vector2(FOUNTAIN_X * 2.0, 7.0))
+	SpireLook.ground(parent, PackedVector3Array([Vector3(-FOUNTAIN_X, 0, 0), Vector3(FOUNTAIN_X, 0, 0)]), LANE_WIDTH,
+		Vector2(Game.MAP_HALF_X, Game.MAP_HALF_Z), SpireLook.RANGE_FROST_MAP)
 
 
 static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
@@ -325,6 +358,8 @@ static func _fountain(parent: Node3D, pos: Vector3, t: int) -> void:
 	turret.configure(t)
 	parent.add_child(turret)
 	turret.global_position = Vector3(pos.x, 0.0, pos.z)
+	if not Game.presentation:
+		return
 	var team_col := Game.team_color(t)
 	var mi := MeshInstance3D.new()
 	var disc := CylinderMesh.new()

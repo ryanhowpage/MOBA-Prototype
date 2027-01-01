@@ -17,6 +17,8 @@ extends Node
 ##    the spawn message, and a client counts a puppet's recall down.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var _events: Array = []
 var _heard: Array = []
@@ -46,6 +48,16 @@ func _frames(n: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+## Waits until `c`'s recall is over (2 s at most), then a few frames for its
+## effects. A fixed number of frames can pass before a 0.05 s recall ends.
+func _recall_over(c: Champion) -> void:
+	for i in 400:
+		if c.recall_left < 0.0:
+			break
+		await _wait(0.005)
+	await _frames(5)
 
 
 func _on_fx(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
@@ -121,6 +133,7 @@ func _start_match() -> Node:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:
@@ -147,12 +160,12 @@ func _test_channel(_main: Node) -> void:
 	_check(r.rec.color == rec.color and r.rec.motif == rec.motif, "Flashpoint recalls in its own colors and %s" % rec.motif)
 	_check(r._pad.get_shader_parameter("edge_color") == Game.team_color(p.team), "the relay pad is rimmed in the team color")
 	_check(r._motes.emitting, "the Voyager's particles rise")
-	_check(r.channel_shown() and r.get_node("ProgressRing").visible, "its own channel (%s) and the progress ring show" % r.style.chan)
+	_check(r._rite.visible and r.get_node("ProgressRing").visible, "its own channel (%s) and the progress ring show" % r.style.chan)
 	var p0: float = r._ring.get_shader_parameter("progress")
-	var b0: float = r.channel_level()
+	var b0: float = r._rite.level
 	await _wait(2.0)
 	var p1: float = r._ring.get_shader_parameter("progress")
-	var b1: float = r.channel_level()
+	var b1: float = r._rite.level
 	_check(p1 > p0 + 0.15 and absf(p1 - r.progress()) < 0.05, "the progress ring fills as the recall charges (%.2f -> %.2f)" % [p0, p1])
 	_check(b1 > b0, "its channel builds up as it charges (%.2f -> %.2f)" % [b0, b1])
 	# Damage cancels the recall; the channel fizzles out.
@@ -161,7 +174,7 @@ func _test_channel(_main: Node) -> void:
 	p.take_damage(10.0, enemy)
 	await _wait(0.6)
 	_check(not p.is_recalling(), "taking damage cancels the recall")
-	_check(not r.showing() and not r.channel_shown() and not r._motes.emitting, "the animation hides after a cancel")
+	_check(not r.showing() and not r._rite.visible and not r._motes.emitting, "the animation hides after a cancel")
 	_check(_made.size() > before, "a canceled recall fizzles out")
 	_check(not _names(before).has("RecallDepart"), "a canceled recall makes no departure flash")
 	# A teleport that starts over a running channel and is canceled at once.
@@ -188,7 +201,7 @@ func _test_finish() -> void:
 	_heard.clear()
 	var before := _made.size()
 	p.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(p)
 	var dep := _event("recall_depart", p)
 	var arr := _event("recall_done", p)
 	_check(Game.flat_dist(p.global_position, p.spawn_point) < 0.5, "the recall takes the Voyager to its fountain")
@@ -219,7 +232,7 @@ func _test_fog() -> void:
 	_check(r.showing() and not r.is_visible_in_tree(), "its recall is hidden from the player")
 	var before := _made.size()
 	enemy.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(enemy)
 	var made := _names(before)
 	_check(not made.has("RecallDepart") and not made.has("RecallArrive"), "its departure and arrival don't show (%s)" % [made])
 	# A visible enemy recalling is seen.
@@ -231,7 +244,7 @@ func _test_fog() -> void:
 	_check(Game.can_see(p.team, enemy) and r.showing() and r.is_visible_in_tree(), "an enemy recalling in sight shows it")
 	before = _made.size()
 	enemy.recall_left = 0.05
-	await _frames(10)
+	await _recall_over(enemy)
 	_check(_names(before).has("RecallDepart"), "and its departure flash shows")
 
 

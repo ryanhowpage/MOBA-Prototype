@@ -30,6 +30,7 @@ var _foot_r: Node3D
 ## 1 on one knee, 0 standing. She starts on her feet (the pose the sculpted
 ## mesh is made in) and goes down as soon as she stands still.
 var _kneel := 0.0
+var _start_thighs := Vector2.ZERO
 ## How much the left hand holds the cannon (it lets go to set the mine).
 var _left_hold := 1.0
 
@@ -63,7 +64,9 @@ func _build() -> void:
 		"atk_recoil": 1.0, "atk_follow": 2.6,
 		"cast_snap": 1.8, "cast_accent": "recoil", "cast_amp": 0.8,
 	})
-	stride = 0.45
+	# Give the shin time to fold and reverse smoothly as the boot lifts.
+	stride = 0.60
+	step_scale = 1.17
 	part(box(0.2, 0.035, 0.05), mat_core, Vector3(0, 0.02, 0.13), Vector3.ZERO, Vector3.ONE, head)
 	part(box(0.41, 0.04, 0.27), mat_team, Vector3(0, 0.28, 0), Vector3.ZERO, Vector3.ONE, torso)
 	# Backpack with an antenna mast.
@@ -103,12 +106,22 @@ func _build() -> void:
 	_foot_r = pivot(Vector3(0, THIGH - LEG, 0), _knee_r)
 
 
+## Blend neighboring phases around toe-off and landing. During the planted
+## part of the step the boot still follows the same nearly linear path.
+func leg_pose(offset := 0.0, leg_len := -1.0) -> Vector2:
+	var pose := super(offset, leg_len)
+	var before := super(offset - 0.32, leg_len)
+	var after := super(offset + 0.32, leg_len)
+	return (before + 2.0 * pose + after) * 0.25
+
+
 func _pose(delta: float) -> void:
 	pose_humanoid()
 	# Down on one knee when still: the left boot planted ahead, the right knee
 	# on the floor with its boot trailing flat. The hips sink just as far as
 	# the folding left leg lets them, so that boot stays on the floor.
-	_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
+	if not dying:
+		_kneel = move_toward(_kneel, 1.0 - smoothstep(0.0, 1.5, gait_speed), delta / KNEEL_TIME)
 	var kneel := ease01(_kneel)
 	if cast_key == "E" and cast_pulse > 0.0:  # Hair Trigger pops up out of it
 		kneel *= 1.0 - ease01(cast_t() / 0.19) * cast_env()
@@ -272,6 +285,12 @@ func _cast_pose() -> float:
 	return 1.2
 
 
+func on_death() -> void:
+	if not dying:
+		_start_thighs = Vector2(leg_l.rotation.x, leg_r.rotation.x)
+	super.on_death()
+
+
 ## Death: the cannon rolls off her shoulder with its bipod kicked open, and
 ## the mine stays put on the floor where it lay, blinking faster and faster
 ## until it goes dark.
@@ -281,9 +300,18 @@ func _death_extra(d: float) -> void:
 	_knee_l.rotation.x *= out
 	_knee_r.rotation.x *= out
 	_foot_r.rotation.x *= out
+	leg_l.rotation.x = lerpf(leg_l.rotation.x, _start_thighs.x, out)
+	leg_r.rotation.x = lerpf(leg_r.rotation.x, _start_thighs.y, out)
+	# As the legs unfold, lift the lowered pelvis just enough to plant
+	# the lower boot. Once the fall lifts both boots, let the body settle.
+	var ankle := Vector3(0, THIGH - LEG, 0)
+	var pelvis := transform * hips.transform
+	var left := pelvis * leg_l.transform * _knee_l.transform * ankle
+	var right := pelvis * leg_r.transform * _knee_r.transform * ankle
+	position.y += maxf(0.0, 0.08 - minf(left.y, right.y))
 	# Let the stock slip outwards before the barrel hits the floor. Express
 	# the landing in the ground frame so the gun stops following her fall.
-	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, 0.0, position.z))
+	var ground := Transform3D(Basis(Vector3.UP, rotation.y), Vector3(position.x, -_floor_lift(d), position.z))
 	var shoulder := transform * hips.transform * torso.transform
 	var slip := ease01((d - 0.16) / 0.48)
 	var bounce := sin(PI * clampf((d - 0.7) / 0.13, 0.0, 1.0))
@@ -292,7 +320,7 @@ func _death_extra(d: float) -> void:
 	var socket := Vector3(-0.12, -0.11, -0.10)
 	var anchor := _gun.transform * socket
 	var rest := Transform3D(Basis.from_euler(Vector3(-0.035 * bounce, -0.5, 1.48)),
-			Vector3(-0.36, 0.145 + 0.05 * bounce, -0.74))
+			Vector3(-0.36, 0.328 + 0.05 * bounce, -0.74))
 	var target := shoulder.affine_inverse() * ground * rest
 	# The inverse shoulder transform carries the inverse model scale.
 	var turn := _gun.basis.get_rotation_quaternion().slerp(target.basis.get_rotation_quaternion(), slip)

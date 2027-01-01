@@ -48,6 +48,13 @@ const R_LIFE := 5.0
 const TEARS := [0.66, 0.33]
 
 
+## Lets the skin Bivouac wears draw `thing` itself (FxKit.dress): the dome, the
+## patch shell, or {"what": "stream", "crust", "panel" or "landing"} with its
+## sizes. True when it did, so the plain one stays away.
+static func _skinned(thing, root: Node3D, rec: Dictionary) -> bool:
+	return rec.has("skin") and FxKit.for_rec(rec) != null and FxKit.for_rec(rec).dress(thing, root, rec)
+
+
 # ------------------------------------------------------------------- Q
 
 ## Burst Seal: foam sprayed from `u` toward `aim` along a `length` m line,
@@ -67,6 +74,8 @@ static func foam_stream(u, aim: Vector3, rec: Dictionary, length := Q_LENGTH, wi
 	root.name = "BurstSeal"
 	# Root's local +Z points along the spray.
 	root.look_at(root.global_position - dir, Vector3.UP)
+	if _skinned({"what": "stream", "length": length, "width": width, "secs": Q_SLOW}, root, rec):
+		return root
 	# The stream: a fat wet jet of foam racing down the line, plus orange specks.
 	Kit.spray(root, length, width)
 	AbilityFx.particles(root, {"tex": "dot", "col": TAPE, "amount": 16, "life": 0.4, "once": true,
@@ -101,7 +110,7 @@ static func foam_stream(u, aim: Vector3, rec: Dictionary, length := Q_LENGTH, wi
 
 
 ## A crust of set foam on the feet of an enemy Burst Seal slowed, for `secs`.
-static func foam_crust(target, secs := Q_SLOW) -> Node3D:
+static func foam_crust(target, secs := Q_SLOW, rec := {}) -> Node3D:
 	if not AbilityFx._ok(target):
 		return null
 	var old: Node = target.get_node_or_null("FoamCrust")
@@ -113,6 +122,9 @@ static func foam_crust(target, secs := Q_SLOW) -> Node3D:
 	root.name = "FoamCrust"
 	root.add_to_group("ability_fx")
 	target.add_child(root)
+	if _skinned({"what": "crust", "sc": sc, "secs": secs}, root, rec):
+		root.create_tween().tween_callback(root.queue_free).set_delay(secs + 0.1)
+		return root
 	for i in 13:
 		var a := i * 2.4 + randf_range(-0.2, 0.2)
 		var r := (0.30 + 0.24 * RiseFx.odd(i)) * sc
@@ -145,9 +157,14 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 	var recipient: WeakRef = weakref(target)
 	var initial = target.get("shield")
 	var peak := [float(initial) if initial != null else 0.0]
-	var panel := hex_panel(0.36, rec.color)
-	panel.name = "PatchPanel"
+	var panel := Node3D.new()
 	root.add_child(panel)
+	if not _skinned({"what": "panel"}, panel, rec):
+		root.remove_child(panel)
+		panel.free()
+		panel = hex_panel(0.36, rec.color)
+		root.add_child(panel)
+	panel.name = "PatchPanel"
 	panel.add_child(AbilityFx.sprite(TAPE, 0.6, "hex", Vector3.ZERO))
 	var tw := root.create_tween().set_parallel()
 	# Online, the shield can first appear and then break during flight.
@@ -173,6 +190,7 @@ static func patch_throw(src, target, rec: Dictionary, secs := W_SHIELD) -> void:
 			shell.target = ally
 			shell.secs = secs
 			shell.color = rec.color
+			shell.rec = rec
 			ally.add_child(shell))
 
 
@@ -241,11 +259,13 @@ static func landing_marker(dest: Vector3, team: int, rec: Dictionary, air := E_A
 
 ## The landing: a crash mat bursts open under him, cushions all around, and the
 ## air goes out of it `land_r` wide.
-static func landing_shock(dest: Vector3, _rec: Dictionary, land_r := E_LAND) -> void:
+static func landing_shock(dest: Vector3, rec: Dictionary, land_r := E_LAND) -> void:
 	var root := AbilityFx.spawn_root(Vector3(dest.x, 0.0, dest.z), 1.4)
 	if root == null:
 		return
 	root.name = "BounceLand"
+	if _skinned({"what": "landing", "radius": land_r}, root, rec):
+		return
 	Kit.cushions(root, 10, land_r * 0.62, Vector3(1.05, 0.62, 0.8), 0.8)
 	Kit.cushions(root, 6, land_r * 0.3, Vector3(0.75, 0.34, 0.65), 0.7, 0.03)
 	Kit.vent(root, 18, land_r * 0.6, 0.95, 3.0, 0.6, 0.05)
@@ -380,6 +400,7 @@ class HexShell extends Node3D:
 	var target: Node3D
 	var secs := 2.5
 	var color := CANVAS
+	var rec := {}
 	var cracks := 0
 	var _t := 0.0
 	var _start := 0.0
@@ -395,6 +416,11 @@ class HexShell extends Node3D:
 		var s = target.get("shield")
 		if s != null:
 			_start = maxf(_start, float(s))
+		var tw := create_tween()
+		scale = Vector3.ONE * 0.6
+		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		if BivouacFx._skinned(self, self, rec):
+			return
 		# Two staggered rings of six quilted hex patches, facing out.
 		var seams := []
 		for row in 2:
@@ -422,9 +448,6 @@ class HexShell extends Node3D:
 		# Every patch is sealed with a line of hot tape.
 		StrandFx.up(self, StrandFx.sign_of("patch", [Vector2(0, 0.5), Vector2(0.43, 0.25), Vector2(0.43, -0.25), Vector2(0, -0.5), Vector2(-0.43, -0.25), Vector2(-0.43, 0.25)]),
 			StrandFx.tint(TAPE), seams, secs + 0.6, {"taper": 0.0, "draw_time": 0.35, "strength": 0.7})
-		var tw := create_tween()
-		scale = Vector3.ONE * 0.6
-		tw.tween_property(self, "scale", Vector3.ONE, 0.15).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
 
 	func _process(delta: float) -> void:
 		if _done:
@@ -623,6 +646,7 @@ class DomeFx extends Node3D:
 
 	func _build() -> void:
 		var hostile := AbilityFx.is_hostile(team)
+		var rec := FxCatalog.recipe("bivouac:R", "", self)
 		_canvas = Node3D.new()
 		_canvas.name = "Canvas"
 		add_child(_canvas)
@@ -651,11 +675,13 @@ class DomeFx extends Node3D:
 		_canvas.add_child(ribs)
 		# Fat canvas bolsters hold the skirt down all the way round.
 		var bolsters := []
-		for i in 32:
+		var own := BivouacFx._skinned(self, _canvas, rec)
+		for i in 0 if own else 32:
 			var a := TAU * i / 32.0
 			var here := Vector3(cos(a), 0, sin(a)) * (radius - 0.18)
 			bolsters.append([Transform3D(Basis(Vector3.UP, -a) * Basis.from_scale(Vector3(0.42, 0.34, 1.05)), here), 0.16 + 0.005 * i])
-		RiseFx.up(_canvas, Kit.cushion(), Kit.FOLD, Kit.CANVAS, bolsters, 1e4, 0.08)
+		if not own:
+			RiseFx.up(_canvas, Kit.cushion(), Kit.FOLD, Kit.CANVAS, bolsters, 1e4, 0.08)
 		# The rim on the ground: thick red for the enemy side, thin cream for allies.
 		var rim := MeshInstance3D.new()
 		rim.name = "Rim"
@@ -672,7 +698,7 @@ class DomeFx extends Node3D:
 		rim.material_override = _rim_mat
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rim)
-		var gm := AbilityFx.ground_decal(self, Vector3.ZERO, FxCatalog.recipe("bivouac:R"), radius, TAPE, "canvas")
+		var gm := AbilityFx.ground_decal(self, Vector3.ZERO, rec, radius, TAPE, "canvas")
 		AbilityFx.mark_zone(gm, team, null)
 		gm.set_shader_parameter("edge_color", TAPE)
 		gm.set_shader_parameter("intensity", 0.35)

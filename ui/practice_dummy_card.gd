@@ -57,7 +57,7 @@ func _ready() -> void:
 	x.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	head.add_child(x)
 
-	var s := _settings()
+	var s: Dictionary = practice.dummy_settings(dummy)
 	for spec in SLIDERS:
 		var key: String = spec[0]
 		var row := slider_row(spec, float(s.get(key, spec[2])), func(v: float) -> void:
@@ -80,12 +80,12 @@ func _ready() -> void:
 	buttons.columns = 3
 	buttons.add_theme_constant_override("h_separation", DarkRelay.SP_1)
 	col.add_child(buttons)
-	buttons.add_child(_button("Refill", func() -> void: _call("refill_dummy", [dummy])))
+	buttons.add_child(_button("Refill", func() -> void: practice.refill_dummy(dummy)))
 	buttons.add_child(_button("Copy To All", func() -> void:
 		_apply_now()
-		_call("copy_settings_to_all", [_settings()])))
+		practice.copy_settings_to_all(practice.dummy_settings(dummy))))
 	var remove := _button("Remove", func() -> void:
-		_call("remove_dummy", [dummy])
+		practice.remove_dummy(dummy)
 		close())
 	remove.add_theme_color_override("font_color", Color("FFB0AB"))
 	buttons.add_child(remove)
@@ -126,35 +126,19 @@ func _show_head() -> void:
 	if dummy == null or not is_instance_valid(dummy):
 		return
 	_title.text = "Dummy: %s" % PracticePanel.dummy_name(dummy.kind)
-	_sub.text = ("Ally" if dummy.team == Game.TEAM_BLUE else "Enemy") + " dummy"
-
-
-## The dummy's settings (PracticeRange.dummy_settings), or what can be read
-## off it when the range has no such method.
-func _settings() -> Dictionary:
-	if practice != null and practice.has_method("dummy_settings") and dummy != null and is_instance_valid(dummy):
-		return practice.dummy_settings(dummy)
-	if dummy == null or not is_instance_valid(dummy):
-		return {}
-	return {"kind": dummy.kind, "team": dummy.team, "level": dummy.level, "hp": dummy.max_hp,
-		"k_res": dummy.armor, "e_res": dummy.energy_resist}
+	_sub.text = ("Ally" if dummy.team == Game.TEAM_BLUE else "Enemy") + " Dummy"
 
 
 func _apply_now() -> void:
 	_pending = -1.0
-	var s := _settings()
+	var s: Dictionary = practice.dummy_settings(dummy)
 	for key in _rows:
 		s[key] = int(_rows[key].slider.value) if key == "level" else _rows[key].slider.value
 	if not _casts.disabled:
 		s["casts"] = _casts.button_pressed
 	s["walks"] = _walks.button_pressed
-	_call("set_dummy_settings", [dummy, s])
+	practice.set_dummy_settings(dummy, s)
 	_show_head()
-
-
-func _call(method: String, args: Array) -> void:
-	if practice != null and practice.has_method(method):
-		practice.callv(method, args)
 
 
 func _check(text: String, on: bool, tip: String) -> CheckBox:

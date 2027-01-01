@@ -217,7 +217,7 @@ extends Resource
 ##                  missing health (full at `full_at` health or less).
 ##   forge_core:    the Forge Core (tier "consumable"): buying it with a full
 ##                  completed build offers two random permanent stats (see
-##                  ForgeRules, data/items/forge_rules.tres).
+##                  ForgeRules, data/forge_rules.tres).
 ##   grounding:     dropping below `hp_threshold` health gives a shield of
 ##                  `shield` + `shield_per_level` x level that absorbs only
 ##                  `damage_type` ("kinetic" or "energy") damage, for
@@ -277,9 +277,6 @@ const TIERS := ["consumable", "starter", "component", "advanced", "completed"]
 @export var purchasable := true
 ## Consumables only: how many one champion can carry.
 @export var max_stack := 1
-## The shop's category tab ("attack", "ability", "defense" or "utility").
-## Empty: Shop.category_of works it out from the item's stats.
-@export var shop_category := ""
 ## The class tabs across the top of the shop this item shows under (any of
 ## Shop.CLASSES; several is fine). Empty: only under All. Consumables show
 ## under every class tab whatever this says. Shop.classes_of reads it.
@@ -394,28 +391,28 @@ func stat_text() -> String:
 			continue
 		match f:
 			"attack_damage": parts.append("+%d KIN" % int(v))
-			"attack_speed_pct": parts.append("+%d%% attack speed" % roundi(v * 100.0))
-			"armor_pen": parts.append("%d%% kinetic pen" % roundi(v * 100.0))
-			"flat_armor_pen": parts.append("+%d kinetic pen" % int(v))
-			"lifesteal": parts.append("+%d%% lifesteal" % roundi(v * 100.0))
+			"attack_speed_pct": parts.append("+%d%% Attack Speed" % roundi(v * 100.0))
+			"armor_pen": parts.append("%d%% Kinetic Pen" % roundi(v * 100.0))
+			"flat_armor_pen": parts.append("+%d Kinetic Pen" % int(v))
+			"lifesteal": parts.append("+%d%% Lifesteal" % roundi(v * 100.0))
 			"ability_power": parts.append("+%d NRG" % int(v))
-			"energy_pen": parts.append("%d%% energy pen" % roundi(v * 100.0))
-			"flat_energy_pen": parts.append("+%d energy pen" % int(v))
-			"ability_haste": parts.append("+%d ability haste" % int(v))
-			"max_hp": parts.append("+%d health" % int(v))
+			"energy_pen": parts.append("%d%% Energy Pen" % roundi(v * 100.0))
+			"flat_energy_pen": parts.append("+%d Energy Pen" % int(v))
+			"ability_haste": parts.append("+%d Ability Haste" % int(v))
+			"max_hp": parts.append("+%d Health" % int(v))
 			"armor": parts.append("+%d Kinetic Resist" % int(v))
 			"energy_resist": parts.append("+%d Energy Resist" % int(v))
-			"max_mana": parts.append("+%d mana" % int(v))
-			"hp_regen": parts.append("+%.1f health/s" % v)
-			"mana_regen": parts.append("+%.1f mana/s" % v)
-			"move_speed": parts.append("+%.2f move speed" % v)
-			"heal_shield_power": parts.append("+%d%% heal and shield power" % roundi(v * 100.0))
-			"crit_chance": parts.append("+%d%% crit chance" % roundi(v * 100.0))
-			"crit_damage": parts.append("+%d%% crit damage" % roundi(v * 100.0))
-			"spell_crit_chance": parts.append("+%d%% spell crit chance" % roundi(v * 100.0))
-			"spell_crit_damage": parts.append("+%d%% spell crit damage" % roundi(v * 100.0))
-			"tenacity": parts.append("+%d%% tenacity" % roundi(v * 100.0))
-			"spell_drain": parts.append("+%d%% spell drain" % roundi(v * 100.0))
+			"max_mana": parts.append("+%d Mana" % int(v))
+			"hp_regen": parts.append("+%.1f Health/s" % v)
+			"mana_regen": parts.append("+%.1f Mana/s" % v)
+			"move_speed": parts.append("+%.2f Move Speed" % v)
+			"heal_shield_power": parts.append("+%d%% Heal And Shield Power" % roundi(v * 100.0))
+			"crit_chance": parts.append("+%d%% Crit Chance" % roundi(v * 100.0))
+			"crit_damage": parts.append("+%d%% Crit Damage" % roundi(v * 100.0))
+			"spell_crit_chance": parts.append("+%d%% Spell Crit Chance" % roundi(v * 100.0))
+			"spell_crit_damage": parts.append("+%d%% Spell Crit Damage" % roundi(v * 100.0))
+			"tenacity": parts.append("+%d%% Tenacity" % roundi(v * 100.0))
+			"spell_drain": parts.append("+%d%% Spell Drain" % roundi(v * 100.0))
 			"ability_power_pct": parts.append("+%d%% NRG" % roundi(v * 100.0))
-			"max_hp_pct": parts.append("+%d%% max health" % roundi(v * 100.0))
+			"max_hp_pct": parts.append("+%d%% Max Health" % roundi(v * 100.0))
 	return ", ".join(parts)

@@ -142,7 +142,7 @@ bot_weight = 1.0
 script = ExtResource("t_opt")
 display_name = "Crushing Weight"
 description = "Enemy Voyagers in Dead Weight have their healing cut by 40% and take 17 more damage per second."
-ability_mods = {"E": {"heal_cut_pct": 0.4, "heal_cut_duration": 1.0, "damage": 17.0}}
+ability_mods = {"E": {"heal_cut_pct": 0.4, "heal_cut_duration": -2.0, "damage": 17.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -175,14 +175,14 @@ display_name = "Ballast"
 champion_class = "Tank"
 color_tint = Color(0.720, 0.638, 0.288, 1)
 color_mark = "stripes"
-title = "Cargo hauler"
+title = "Cargo Hauler"
 faction = "Drifter"
 lore = "Hauls freight between the stations on foot when the shuttles won't fly. Ballast has never dropped a crate, or a grudge."
 backstory = "There is a stretch of corridor past Buoy Five where the nebula is too thick to fly. Cargo still has to get through, so somebody has to walk it. Ballast took the job in a salvaged exo-frame built to lift a full container, and has never once set one down before delivery. Their run tops the Haulers' Tally, and every Drifter hauler measures themselves against it.\n\nBallast has also never forgotten anyone who shot at their cargo. Both stations pay for the record, and both stations know Ballast keeps a second ledger of debts that are not paid in salvage. Rime rides the hold on long runs to keep the medical freight cold, and Ballast carries Bloom's seed crates for free."
 description = "Sticky tank that gets stronger the more resists you build. Heave into a target to slow them, root everyone nearby with Ballast Plating, and cleave through crowds with Second Haul to heal up."
 max_hp = 700.0
 hp_per_level = 112.0
-hp_regen = 2.0
+hp_regen = 3.0
 max_mana = 350.0
 mana_per_level = 25.0
 mana_regen = 3.8

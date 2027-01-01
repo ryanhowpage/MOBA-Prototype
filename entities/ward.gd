@@ -17,10 +17,13 @@ var max_life := 90.0
 ## Seconds the champion who breaks this ward is shown to its team.
 var kill_reveal := 1.5
 var _ring: MeshInstance3D
+var _ring_fade := RingFade.new()
 var _orb_mat: StandardMaterial3D
 ## Seconds between sensor pings (visual only).
 const PING_EVERY := 2.5
 var _ping := 0.0
+## Seconds the sensor head rested out of the camera's view (Offstage).
+var _missed := 0.0
 
 
 func configure(t: int, placer, item: ItemData) -> void:
@@ -173,10 +176,17 @@ func _shape_ring() -> void:
 ## PING_EVERY seconds.
 func _process(delta: float) -> void:
 	super._process(delta)
+	if _ring != null and Game.presentation:
+		_ring_fade.step(_ring, sight_radius, delta)
 	if _ring != null:
 		_ring.visible = reveals_fog()
 	if _orb_mat == null:
 		return
+	if Offstage.away(global_position):
+		_missed += delta
+		return
+	delta += _missed
+	_missed = 0.0
 	_ping = fmod(_ping + delta, PING_EVERY)
 	var flash := maxf(0.0, 1.0 - _ping / 0.35)
 	_orb_mat.emission_energy_multiplier = LENS_REST + (ArtDirection.GLOW_CAP - LENS_REST) * flash

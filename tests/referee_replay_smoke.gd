@@ -25,21 +25,35 @@ func _run() -> void:
 	frame.fill(Color.RED)
 	var red := frame.save_jpg_to_buffer()
 	frame.fill(Color.BLUE)
-	var blue := frame.save_jpg_to_buffer()
 	panel._remember(0, 0.0, red)
 	panel._remember(1000, 1.0, red)
-	panel._remember(11000, 11.0, blue)
+	panel._encode(frame, 11000, 11.0)
 	panel.open_clip()
 	check(panel._clip.size() == 2 and panel._index == 0, "rewind starts on the oldest retained frame")
 	panel._scrub(11000)
 	check(not panel._playing and panel._index == 1 and panel._clock.text == "0:11", "scrubbing pauses on the chosen match time")
-	panel._remember(22000, 22.0, blue)
+	panel._encode(frame, 22000, 22.0)
+	panel._finish_encode()
 	check(panel._history.size() == 1 and panel._clip.size() == 2, "new live samples leave the playing clip intact")
 	panel._toggle_play()
 	panel._process(1.0)
 	check(panel._playing and panel._cursor_ms == 2000 and not Game.paused, "playback advances locally")
 	panel.close_clip()
 	check(panel._clip.is_empty() and panel._picture.texture == null and not panel._panel.visible, "return to live releases the clip")
+
+	panel._encode(frame, 23000, 23.0)
+	panel._discard()
+	panel._finish_encode()
+	check(panel._history.is_empty(), "a pending frame cannot survive losing referee access")
+
+	var lobby_server := DedicatedServer.new()
+	var row := PauseBanner.make_delay_control(lobby_server)
+	add_child(row)
+	MatchLoading._cut_outside_signals(row)
+	row.get_child(1).free()
+	check(lobby_server.lobby_received.get_connections().is_empty(), "the delay control disconnects before its row is freed")
+	row.free()
+	lobby_server.free()
 
 	if DisplayServer.get_name() != "headless":
 		var camera := Camera3D.new()
@@ -228,7 +242,7 @@ func _check_transport(server: DedicatedServer, client: DedicatedServer) -> void:
 		server._rec = null
 		hud.full_button.pressed.emit()
 		await get_tree().create_timer(0.4).timeout
-		check(hud._full._failed and hud._full._toggle.text == "Retry" and hud._full._status.text == "Recording unavailable", "missing recording reaches the retry state")
+		check(hud._full._failed and hud._full._toggle.text == "Retry" and hud._full._status.text == "Recording Unavailable", "missing recording reaches the retry state")
 		server._rec = recording
 		hud._full._toggle.pressed.emit()
 		await get_tree().create_timer(0.4).timeout

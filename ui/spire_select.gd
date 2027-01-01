@@ -43,27 +43,35 @@ func display(state: Dictionary, team: int, seat: int) -> void:
 	var mine := ""
 	if team >= 0 and team < state.teams.size() and seat >= 0 and seat < state.teams[team].size():
 		mine = state.teams[team][seat].pick
+	var selected := DedicatedServer.load_champion(mine)
 	var locked: bool = state.confirmed or state.phase != Draft.PHASE_PICK
 	_heading.text = "Your team's pool for The Spire. Confirm your Voyager." if state.shared else "Your personal pool for The Spire. The other Voyagers are hidden this match."
 	if state.phase in [Draft.PHASE_FINAL, Draft.PHASE_DONE]:
-		_heading.text = "Draft complete"
+		_heading.text = "Draft Complete"
 	elif team < 0:
 		_heading.text = "Team Pool" if state.shared else "Personal Pools"
-	elif mine != "":
-		_heading.text += "\nSelected: " + load(mine).display_name
+	elif selected != null:
+		_heading.text += "\nSelected: " + selected.display_name
 	if _options == state.options and _mine == mine and _locked == locked:
 		return
 	_options = state.options.duplicate()
 	_mine = mine
 	_locked = locked
-	_detail.visible = mine != "" or not _options.is_empty()
-	if _detail.visible:
-		_detail.display(load(mine if mine != "" else _options[0]))
+	_detail.visible = selected != null
+	if selected != null:
+		_detail.display(selected)
 	for child in _choices.get_children():
 		_choices.remove_child(child)
 		child.queue_free()
 	for path in _options:
-		var voyager: ChampionData = load(path)
+		if not path is String:
+			continue
+		var voyager := DedicatedServer.load_champion(path)
+		if voyager == null:
+			continue
+		if not _detail.visible:
+			_detail.show()
+			_detail.display(voyager)
 		var button := _pool_card(voyager, path == mine)
 		button.tooltip_text = "%s, %s" % [voyager.champion_class, voyager.attack_style()]
 		button.toggle_mode = true
@@ -100,7 +108,10 @@ func _pool_card(voyager: ChampionData, picked: bool) -> Button:
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
 	button.add_child(col)
 	var portrait := TextureRect.new()
-	portrait.texture = AbilityIcons.portrait(voyager)
+	# These cards are far bigger than a headshot, so they show the splash art
+	# (its middle square).
+	portrait.texture = AbilityIcons.splash(voyager)
+	portrait.material = AbilityIcons.sharp_material()
 	portrait.custom_minimum_size = Vector2(CARD_W - 4, CARD_W - 4)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

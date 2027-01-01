@@ -48,6 +48,7 @@ var _next := 0
 var _time := 0.0
 var _speed_i := 2
 var _paused := false
+var _paused_at_end := false
 var _bar: ReplayBar
 var _veil: ColorRect
 var _length := 0.0
@@ -95,6 +96,7 @@ static func play(tree: SceneTree, path: String, at := -1.0) -> String:
 		old.free()
 	var net := DedicatedServer.instance(tree)
 	net.leave()
+	net.match_name = ""
 	net.replaying = true
 	var p := ReplayPlayer.new()
 	p.name = NODE_NAME
@@ -173,6 +175,9 @@ func _process(delta: float) -> void:
 	_feed_until(_time)
 	if _landing >= 0.0 and _time >= _landing:
 		_set_landing(-1.0)
+	if is_done() and not _paused:
+		set_paused(true)
+		_paused_at_end = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -201,6 +206,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func set_paused(on: bool) -> void:
+	_paused_at_end = false
 	# Play at the end starts over.
 	if not on and is_done() and _landing < 0.0:
 		seek(_start)
@@ -248,11 +254,22 @@ func seek(t: float) -> void:
 		_open_at = t
 		return
 	t = clampf(t, _start, _length)
+	if _paused_at_end and t < _length:
+		_paused_at_end = false
+		_paused = false
+		_apply_speed()
 	var from := maxf(_start, t - PRE_ROLL)
 	var state := _index.state_at(from)
 	net.load_replay_state(state)
 	world.rewind_to(state)
 	_next = first_after(messages, from)
+	# Rewind clears the results. A post-match picture has already passed
+	# the event that supplied the winner, stats and results screen.
+	if state.over:
+		for i in range(_next - 1, -1, -1):
+			if messages[i][1] == "_match_over":
+				net.callv("_match_over", messages[i][2])
+				break
 	_time = from
 	_set_landing(t if t > from else -1.0)
 
@@ -302,6 +319,41 @@ func _feed_start() -> void:
 			_feed_until(float(message[0]))
 			return
 	_feed_until(0.0)
+
+
+## The Voyagers in the replay being opened, a row per team, for the loading
+## screen to prepare. The recording's first scoreboard comes after the match
+## has opened, so a live match's way of finding them has nothing yet.
+static func lineups(tree: SceneTree) -> Array:
+	var rows := []
+	for entry in scoreboard(tree):
+		var team := clampi(int(entry[1]), 0, Game.TEAMS.size() - 1)
+		while rows.size() <= team:
+			rows.append([])
+		rows[team].append(DedicatedServer.load_champion(entry[2]))
+	return rows
+
+
+## The first scoreboard in the replay being opened, or [].
+static func scoreboard(tree: SceneTree) -> Array:
+	var p := tree.root.get_node_or_null(NODE_NAME) as ReplayPlayer
+	return [] if p == null else scoreboard_in(p.messages)
+
+
+static func scoreboard_in(list: Array) -> Array:
+	for m in list:
+		if String(m[1]) != "_roster" or not (m[2] is Array) or m[2].is_empty() or not (m[2][0] is Dictionary):
+			continue
+		var full = m[2][0].get("full")
+		if not (full is Array):
+			continue
+		# A damaged recording can hold anything, and an exported game closes
+		# when a loop is given what a failed function returns.
+		var roster: Array = full.filter(func(r) -> bool:
+			return r is Array and r.size() > 2 and r[1] is int and r[2] is String)
+		if not roster.is_empty():
+			return roster
+	return []
 
 
 func _first_picture() -> float:

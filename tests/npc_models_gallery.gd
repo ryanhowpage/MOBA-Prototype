@@ -200,7 +200,7 @@ func _build_gallery() -> void:
 		_place(NpcModels.jungle(camps[i]), Vector3(cx - 1.4, 0, 12.8), 0.5, "", 40.0, "minor")
 		_place(NpcModels.jungle(camps[i]), Vector3(cx + 1.4, 0, 12.8), 0.5, "", -20.0, "minor")
 	_place(NpcModels.jungle("major"), Vector3(7, 0, 14), 1.1, "major", 25.0, "major")
-	# Row 3 (z = 30): Salvage drones, then the Relay gate with its beast.
+	# Row 3 (z = 30): Salvage drones, then the Relay Gate with its beast.
 	_place(NpcModels.salvage_drone(false), Vector3(-9, 0, 30), 1.0, "salvage", 20.0, "salvage")
 	_place(NpcModels.salvage_drone(false), Vector3(-6, 0, 28), 1.0, "salvage", -15.0, "salvage")
 	_place(NpcModels.salvage_drone(true), Vector3(-3, 0, 30.5), 1.0, "salvage (last, gold)", 10.0, "salvage")

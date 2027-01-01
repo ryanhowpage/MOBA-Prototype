@@ -9,6 +9,10 @@ extends RefCounted
 const SHADER := preload("res://visuals/shaders/fx_flame.gdshader")
 ## Light on the deck. It stays inside the fire, so it never looks like a wider hit.
 const GLOW := 0.38
+## A fire at least this tall also lights the ground around it (FxLights).
+const LIT_TALL := 0.9
+
+static var _quad: QuadMesh
 
 
 ## One fire: any number of tongues in one draw. `power` scales the whole fire.
@@ -48,13 +52,15 @@ class Fire extends MultiMeshInstance3D:
 ## Without `embers` it is the tongues alone, for a shape that isn't round (a
 ## trail, a blade) and throws its own.
 static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed := Vector2.ZERO, embers := true) -> Fire:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(1, 1)
-	quad.center_offset = Vector3(0, 0.5, 0)
+	colors = SkinKit.toned_all(colors)
+	if _quad == null:
+		_quad = QuadMesh.new()
+		_quad.size = Vector2(1, 1)
+		_quad.center_offset = Vector3(0, 0.5, 0)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
-	mm.mesh = quad
+	mm.mesh = _quad
 	mm.instance_count = tongues.size()
 	var reach := AABB()
 	var ends := 0.0
@@ -85,6 +91,9 @@ static func light(root: Node3D, colors: Array, tongues: Array, life: float, bed 
 	fire.mat.set_shader_parameter("hot", Color(colors[2]))
 	fire.material_override = fire.mat
 	root.add_child(fire)
+	if fire.tall >= LIT_TALL:
+		var wide := maxf(reach.size.x, reach.size.z) * 0.5
+		FxLights.flash(fire, Vector3(reach.get_center().x, 0, reach.get_center().z), Color(colors[1]), wide, life, 0.8)
 	if embers:
 		_embers(fire, colors, tongues, life, bed)
 	return fire

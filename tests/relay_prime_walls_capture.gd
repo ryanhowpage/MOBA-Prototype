@@ -1,11 +1,11 @@
 extends Node
-## Takes screenshots of Relay Prime's boundary wall and the Relay gate arena
+## Takes screenshots of Relay Prime's boundary wall and the Relay Gate pit
 ## for review (needs a display, not --headless):
 ##   godot --path . res://tests/relay_prime_walls_capture.tscn -- C:/shots
 ## Saves overview.png (the whole deck from high up), edge.png (a corner of the
 ## map edge), rim_closeup.png (the rim wall up close, with a Voyager pressed
-## against it), relay_pit.png (the Relay gate pit on the map) and arena.png
-## (the Relay gate arena's floor and edge) into the folder given.
+## against it), relay_pit.png (the Relay Gate pit on the map) and leviathan.png
+## (the pit once the gate opens) into the folder given.
 
 var _dir := "user://"
 

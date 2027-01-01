@@ -105,7 +105,7 @@ type social struct {
 	invites  map[string]map[string]lobbyInvite // to, from
 	cards    map[string]card
 	tries    map[string]int64 // last Discord sync, successful or not
-	syncing  [64]sync.Mutex
+	syncing  accountLocks
 	discord  bool
 }
 
@@ -130,8 +130,10 @@ func count(q queryOne, query string, args ...any) (n int, e error) {
 }
 
 func dropFriend(tx *sql.Tx, a, b string) error {
-	_, e := tx.Exec("DELETE FROM friends WHERE (account_id=? AND friend_id=?) OR (account_id=? AND friend_id=?)", a, b, b, a)
-	return e
+	if _, e := tx.Exec("DELETE FROM friends WHERE (account_id=? AND friend_id=?) OR (account_id=? AND friend_id=?)", a, b, b, a); e != nil {
+		return e
+	}
+	return endChat(tx, a, b)
 }
 
 func dropRequests(tx *sql.Tx, a, b string) error {
@@ -194,31 +196,72 @@ type socialInvite struct {
 	Protocol int    `json:"protocol"`
 }
 
-// addCard fills in the level and badge, which change rarely.
-func (s *service) addCard(p *socialPerson, channel string) error {
+// addCards loads all cold cards together, without fetching Voyager inventories.
+func (s *service) addCards(q queryAll, people []socialPerson, channel string) error {
 	now := s.now().Unix()
-	key := channel + " " + p.ID
+	cards := map[string]card{}
+	missing := []string{}
 	s.social.mu.Lock()
-	c, ok := s.social.cards[key]
+	for _, p := range people {
+		if c, ok := s.social.cards[channel+" "+p.ID]; ok && c.until > now {
+			cards[p.ID] = c
+		} else {
+			missing = append(missing, p.ID)
+		}
+	}
 	s.social.mu.Unlock()
-	if !ok || c.until <= now {
-		a, e := s.getAccount(s.db, p.ID)
+	if len(missing) > 0 {
+		ids, e := json.Marshal(missing)
 		if e != nil {
 			return e
 		}
-		st, e := s.progress(s.db, a, channel)
+		type profile struct {
+			a       account
+			st      progressState
+			granted map[string]string
+		}
+		loaded := map[string]*profile{}
+		e = rowsOf(q, func(r *sql.Rows) error {
+			var a account
+			var st progressState
+			var id, note string
+			if err := r.Scan(&a.ID, &a.did, &a.Created, &a.Dev, &st.XP, &st.AsNew, &st.Choice, &id, &note); err != nil {
+				return err
+			}
+			if loaded[a.ID] == nil {
+				loaded[a.ID] = &profile{a, st, map[string]string{}}
+			}
+			loaded[a.ID].granted[id] = note
+			return nil
+		}, `SELECT a.id,a.discord_id,a.created_at,
+            (a.dev_override='always' OR (a.dev_override='auto' AND (a.dev_role OR (?1<>'' AND a.discord_id=?1)))),
+            COALESCE(p.xp,0),COALESCE(p.as_new,0),COALESCE(c.badge,''),COALESCE(b.badge,''),COALESCE(b.note,'')
+            FROM json_each(?2) j JOIN accounts a ON a.id=j.value
+            LEFT JOIN progress p ON p.account_id=a.id AND p.channel=?3
+            LEFT JOIN badge_choice c ON c.account_id=a.id
+            LEFT JOIN account_badges b ON b.account_id=a.id`, s.cfg.creator, string(ids), channel)
 		if e != nil {
 			return e
 		}
-		c = card{badge: st.worn(), until: now + cardSeconds}
-		if !st.noLevel(channel) {
-			c.level, _, _ = s.prog.level(st.XP)
+		for id, v := range loaded {
+			s.fillBadges(&v.st, v.a, v.granted)
+			c := card{badge: v.st.worn(), until: now + cardSeconds}
+			if !v.st.noLevel(channel) {
+				c.level, _, _ = s.prog.level(v.st.XP)
+			}
+			cards[id] = c
 		}
 		s.social.mu.Lock()
-		s.social.cards[key] = c
+		for id := range loaded {
+			s.social.cards[channel+" "+id] = cards[id]
+		}
 		s.social.mu.Unlock()
 	}
-	p.Level, p.Badge, p.Note = c.level, c.badge.ID, c.badge.Note
+	for i := range people {
+		p := &people[i]
+		c := cards[p.ID]
+		p.Level, p.Badge, p.Note = c.level, c.badge.ID, c.badge.Note
+	}
 	return nil
 }
 
@@ -230,10 +273,8 @@ func (s *service) people(channel, query string, args ...any) ([]socialPerson, er
 		out = append(out, p)
 		return e
 	}, query, args...)
-	for i := range out {
-		if e == nil {
-			e = s.addCard(&out[i], channel)
-		}
+	if e == nil {
+		e = s.addCards(s.db, out, channel)
 	}
 	return out, e
 }
@@ -325,7 +366,7 @@ func (s *service) socialReply(a account, channel string, full bool) (map[string]
 			}
 		}
 	}
-	out["friends"], out["invites"] = friends, invites
+	out["friends"], out["invites"], out["drafts"] = friends, invites, s.draftInvites(a.ID, list)
 	return out, nil
 }
 
@@ -379,7 +420,7 @@ func (s *service) socialSync(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	s.syncLater(a.ID)
 	return nil
 }
@@ -482,7 +523,7 @@ func (s *service) socialAction(w http.ResponseWriter, r *http.Request) error {
 	if link != "" {
 		out["url"] = link
 	}
-	respond(w, 200, out)
+	respondZipped(w, r, out)
 	return nil
 }
 
@@ -676,7 +717,7 @@ func (s *service) discordAllowed(w http.ResponseWriter, r *http.Request, id stri
 	if e != nil {
 		return friendsPage(w, 502, failed)
 	}
-	lock := s.social.lockFor(id)
+	lock := s.social.syncing.of(id)
 	lock.Lock()
 	defer lock.Unlock()
 	added := 0
@@ -699,12 +740,15 @@ func (s *service) discordAllowed(w http.ResponseWriter, r *http.Request, id stri
 	return friendsPage(w, 200, found+" You can close this tab and go back to the game.")
 }
 
-func (c *social) lockFor(id string) *sync.Mutex {
+// accountLocks shares 64 locks among all accounts.
+type accountLocks [64]sync.Mutex
+
+func (l *accountLocks) of(id string) *sync.Mutex {
 	var shard uint32
 	for _, b := range []byte(id) {
 		shard = shard*31 + uint32(b)
 	}
-	return &c.syncing[shard%64]
+	return &l[shard%64]
 }
 
 func (s *service) sealFriends(id, refresh string) []byte {
@@ -818,7 +862,7 @@ func (s *service) syncLater(id string) {
 }
 
 func (s *service) syncDiscord(ctx context.Context, id string) error {
-	lock := s.social.lockFor(id)
+	lock := s.social.syncing.of(id)
 	lock.Lock()
 	defer lock.Unlock()
 	var sealed []byte

@@ -12,6 +12,48 @@ var require_dev := false
 var channel := "main"
 
 
+## Match netip.Addr.String for IPv6 literals. Never resolve DNS names.
+static func audience_host(value: String) -> String:
+	var host := value.strip_edges().to_lower()
+	if host.begins_with("[") and host.ends_with("]"):
+		host = host.substr(1, host.length() - 2)
+	if ":" not in host:
+		return host.trim_suffix(".")
+	if not host.is_valid_ip_address() or "%" in host:
+		return ""
+	var expanded := IP.resolve_hostname(host, IP.TYPE_IPV6)
+	if expanded.is_empty():
+		return ""
+	if ":" not in expanded:
+		return "::ffff:" + expanded
+	# Compress the first longest run of at least two zero groups.
+	var parts := expanded.split(":")
+	var start := -1
+	var longest := 1
+	var run := 0
+	for i in parts.size():
+		run = run + 1 if parts[i] == "0" else 0
+		if run > longest:
+			longest = run
+			start = i + 1 - run
+	if start < 0:
+		return expanded
+	return ":".join(parts.slice(0, start)) + "::" + ":".join(parts.slice(start + longest))
+
+
+func accepts_address(address: String) -> bool:
+	var suffix := ":%d" % port
+	if not address.ends_with(suffix):
+		return false
+	var host := audience_host(address.trim_suffix(suffix))
+	if host.is_empty():
+		return false
+	for allowed in audiences:
+		if host == audience_host(allowed):
+			return true
+	return false
+
+
 func add_keys(document: Dictionary) -> void:
 	if not document.get("keys") is Array:
 		return
@@ -78,9 +120,7 @@ func verify(ticket: String, now: int) -> Dictionary:
 		return invalid
 	if expires <= now - 60:
 		return {"error": "expired"}
-	var address: String = claims.aud
-	var suffix := ":%d" % port
-	if not address.ends_with(suffix) or not audiences.has(address.trim_suffix(suffix)):
+	if not accepts_address(claims.aud):
 		return invalid
 	if banned.has(claims.sub):
 		return {"error": "banned"}
@@ -94,7 +134,8 @@ func verify(ticket: String, now: int) -> Dictionary:
 	if used.has(claims.jti):
 		return invalid
 	used[claims.jti] = expires + 60
-	return {"account": claims.sub, "name": claims.name, "issued": issued, "progress": _progress(claims)}
+	return {"account": claims.sub, "name": claims.name, "issued": issued, "progress": _progress(claims),
+		"caster": is_same(claims.get("caster"), true)}
 
 
 ## The player's level, unlocked Voyagers and badge (tools/accounts/progression.go).

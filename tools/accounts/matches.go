@@ -16,9 +16,10 @@ var uuid4 = regexp.MustCompile("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab]
 type playerResult struct {
 	Account, Name          string
 	Kills, Deaths, Assists int
-	Champion               string // resource path of the Voyager
-	Human                  *bool  // a person was still playing it at the end
-	Left                   bool   // the person had left by the end
+	Champion               string  // resource path of the Voyager
+	Skin                   *string // the skin's id, "" for the default look
+	Human                  *bool   // a person was still playing it at the end
+	Left                   bool    // the person had left by the end
 	CS, Monsters           int
 	Towers, Objectives     int
 	WardsPlaced            int `json:"wards_placed"`
@@ -53,10 +54,12 @@ type report struct {
 		Account, Name string
 		Team          int
 	}
+	// CaptainDraft is set when the match played a captain draft's game.
+	CaptainDraft *draftResult `json:"captain_draft"`
 }
 
 func (s *service) match(w http.ResponseWriter, r *http.Request) error {
-	if !s.cfg.servers[remote(r)] {
+	if !s.matchServer(remote(r)) {
 		return fail(403, "forbidden", "A registered game server is required.")
 	}
 	raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 512<<10))
@@ -113,6 +116,9 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 				}
 				_, e = tx.Exec("INSERT INTO match_players SELECT ?,id,?,?,?,?,?,? FROM accounts WHERE id=? ON CONFLICT(match_id,account_id) DO NOTHING", m.ID, t.Team, p.Name, t.Team == m.Winner, p.Kills, p.Deaths, p.Assists, p.Account)
 				if e == nil {
+					e = s.woreSkin(tx, instanceChannel(m.Instance), p)
+				}
+				if e == nil {
 					e = s.awardMatch(tx, m, t.Team, p, rewardAt.Unix())
 				}
 				if e != nil {
@@ -125,6 +131,10 @@ func (s *service) match(w http.ResponseWriter, r *http.Request) error {
 		}
 		return s.rateMatch(tx, m)
 	})
+	if e == nil {
+		// After an error here the server sends the report again.
+		e = s.settleDraft(m)
+	}
 	if e == nil {
 		status := 200
 		if created {
@@ -157,9 +167,18 @@ func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 	}
 	// The game's Match History asks for details; the launcher's short list doesn't.
 	details := r.URL.Query().Get("details") == "1"
-	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=?"+historyChannel+" ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, a.ID, channel, channel, limit)
+	out, e := s.matchRows(a.ID, channel, limit, details)
+	if e == nil {
+		respond(w, 200, out)
+	}
+	return e
+}
+
+// matchRows lists an account's newest matches on a channel ("" for all).
+func (s *service) matchRows(account, channel string, limit int, details bool) ([]map[string]any, error) {
+	rows, e := s.db.Query("SELECT m.id,finished_at,map,team_size,duration_seconds,won,voyager,kills,deaths,assists,protocol,CASE WHEN ? THEN result_json ELSE '' END FROM matches m JOIN match_players p ON p.match_id=m.id WHERE p.account_id=?"+historyChannel+" ORDER BY finished_at DESC,m.id DESC LIMIT ?", details, account, channel, channel, limit)
 	if e != nil {
-		return e
+		return nil, e
 	}
 	defer rows.Close()
 	out := []map[string]any{}
@@ -170,19 +189,16 @@ func (s *service) history(w http.ResponseWriter, r *http.Request) error {
 		var duration float64
 		var won bool
 		if e = rows.Scan(&id, &finished, &world, &size, &duration, &won, &v, &k, &d, &assists, &protocol, &raw); e != nil {
-			return e
+			return nil, e
 		}
 		row := map[string]any{"match_id": id, "finished_at": finished, "map": world, "team_size": size, "duration_seconds": duration, "won": won, "voyager": v, "kills": k, "deaths": d, "assists": assists}
 		if details {
 			row["protocol"] = protocol
-			addOwnRow(row, raw, a.ID)
+			addOwnRow(row, raw, account)
 		}
 		out = append(out, row)
 	}
-	if e = rows.Err(); e == nil {
-		respond(w, 200, out)
-	}
-	return e
+	return out, rows.Err()
 }
 
 // savedMatch is the part of a stored report that Match History shows. Every

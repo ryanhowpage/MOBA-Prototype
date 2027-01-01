@@ -29,6 +29,8 @@ var push_every := 0.0
 var damage := 0.0
 var fx_style := ""
 var visual_only := false
+## Set by a skin's effects that draw the gusts too (FxKit.dress).
+var own_gusts := false
 var _time := 0.0
 var _next_tick := 0.0
 var _next_push := 0.0
@@ -69,7 +71,7 @@ func _follow() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	if not _target_ok() and not visual_only:
+	if not _target_ok() and (not visual_only or is_instance_valid(target)):
 		queue_free()
 		return
 	_follow()
@@ -127,6 +129,8 @@ func _shove(e, c: Vector3, to: float, src) -> void:
 	if away.length() < 0.05:
 		away = Vector3(1, 0, 0)
 	e.knock_to(c + away.normalized() * to, 16.0)
+	if not e.knocked:
+		return
 	e.mark_cc(src, 0.25, false)
 	if ability != null and push_every <= 0.0:
 		Game.emit_fx("ability_hit", e, null, {"ability": ability, "source": src})
@@ -142,7 +146,7 @@ func _animate() -> void:
 	if push_every <= 0.0 or _time < _next_gust:
 		return
 	_next_gust += push_every
-	if visible and _time < duration - 0.1:
+	if visible and _time < duration - 0.1 and not own_gusts:
 		_gust()
 
 
@@ -151,17 +155,22 @@ func _animate() -> void:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "storm")
+	var rec := FxCatalog.recipe(fx_style, "storm", self)
 	var spot := push_every > 0.0
 	_root = Node3D.new()
 	add_child(_root)
 	_mat = AbilityFx.ground_decal(_root, Vector3.ZERO, rec, radius, AbilityFx.STUN_EDGE, rec.ground)
+	FxLights.glow(_root, rec.color, radius, 0.6)
 	AbilityFx.mark_zone(_mat, team, null)
 	_mat.set_shader_parameter("edge_color", AbilityFx.STUN_EDGE)
 	_mat.set_shader_parameter("rim_style", 1)
 	_mat.set_shader_parameter("edge_width", 0.12 / radius)
 	_tones = Gyre.AMBER if spot else Gyre.CREAM
 	_mat.set_shader_parameter("color", Color(_tones[1]))
+	# A skin may put something else round them (FxKit.dress).
+	var kit := FxKit.for_rec(rec)
+	if kit != null and kit.dress(self, _root, rec):
+		return
 	if spot:
 		VeilFx.raise(_root, Gyre.AMBER, radius * 0.93, 2.5, duration, {"spin": 1.3, "climb": 0.9, "cover": 0.78, "thick": 0.95, "flare": 0.10})
 		VeilFx.raise(_root, Gyre.CREAM, radius * 0.84, 1.7, duration, {"spin": 2.0, "climb": 1.2, "cover": 0.30, "thick": 0.6, "flare": 0.06, "seed": 4.0})

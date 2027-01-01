@@ -25,7 +25,7 @@ const TRUE_TEXT := Color("F4F6FA")    ## True damage numbers.
 const HURT_TEXT := Color("FF5A52")    ## Damage your own Voyager takes.
 const HEAL_TEXT := Color("6BF08A")    ## Heals.
 const SHIELD_TEXT := Color("BFE6FF")  ## Shields.
-const GOLD_TEXT := Color("FFD54F")    ## "+N gold" on a last hit.
+const GOLD_TEXT := Color("FFD54F")    ## "+N Gold" on a last hit.
 
 ## Background of every UI panel.
 const UI_BG := Color(0.043, 0.059, 0.102, 0.9)
@@ -59,7 +59,6 @@ const SP_3 := 12
 const SP_4 := 16
 const SP_5 := 24
 const SP_6 := 32
-const SP_7 := 48
 
 ## Chamfer sizes (corner_detail 1, so corners are cut, not rounded).
 const R_CHIP := 3
@@ -92,14 +91,19 @@ static func ui_font(weight := 500) -> Font:
 	return _fonts[key]
 
 
-## Chakra Petch (OFL, art/fonts): titles and numbers you glance at (timer,
-## gold, cooldowns, level). SemiBold by default, Bold with `bold`.
+## Relay Gate, our own font (drawn by tools/game_font/relayfont.py): titles,
+## buttons and numbers you glance at (timer, gold, cooldowns, level, damage).
+## SemiBold by default, Bold with `bold`. Digits are all one width. Inter fills
+## in the characters it doesn't have, such as accented letters in names.
 static func display_font(bold := false) -> Font:
 	var key := "display_bold" if bold else "display"
 	if not _fonts.has(key):
-		var f: Font = load("res://art/fonts/ChakraPetch-Bold.ttf" if bold else "res://art/fonts/ChakraPetch-SemiBold.ttf")
-		if f == null:
+		var base: Font = load("res://art/fonts/RelayGate-Bold.ttf" if bold else "res://art/fonts/RelayGate-SemiBold.ttf")
+		if base == null:
 			return ui_font(700)
+		var f := FontVariation.new()
+		f.base_font = base
+		f.fallbacks = [ui_font(700 if bold else 600)]
 		_fonts[key] = f
 	return _fonts[key]
 
@@ -141,24 +145,18 @@ static func inset_style(chamfer := R_CTL) -> StyleBoxFlat:
 
 ## Makes `b` the screen's one primary action: cyan fill, dark text.
 static func make_primary(b: Button) -> void:
-	_style_button(b, Color("4FC3F7"), Color("9BE2FF"), Color("7FD6FF"), Color("3BA9E0"), Color("06121E"))
-
-
-static func _style_button(b: Button, fill: Color, border: Color, hover: Color, pressed: Color, text: Color) -> void:
-	b.add_theme_stylebox_override("normal", _button_box(fill, border))
-	b.add_theme_stylebox_override("hover", _button_box(hover, Color(UI_LINE, 0.8) if fill.a < 0.1 else border.lightened(0.2)))
+	var border := Color("9BE2FF")
+	var pressed := Color("3BA9E0")
+	b.add_theme_stylebox_override("normal", _button_box(Color("4FC3F7"), border))
+	b.add_theme_stylebox_override("hover", _button_box(Color("7FD6FF"), border.lightened(0.2)))
 	b.add_theme_stylebox_override("pressed", _button_box(pressed, border))
 	b.add_theme_stylebox_override("hover_pressed", _button_box(pressed, border))
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(c, text if c != "font_hover_color" or fill.a >= 0.1 else Color.WHITE)
+		b.add_theme_color_override(c, Color("06121E"))
 
-## Relay Prime's lighter map palette (MapLayout.light_palette): a pale steel
-## deck and lane plating so units, towers and ability circles read clearly for
-## spectators, with darker jungle blocks and walls for contrast.
-const LIGHT_DECK := Color("4C5872")       ## Deck plating (the shader brightens it).
-const LIGHT_RIVER := Color("5A4C92")      ## River depth.
-const LIGHT_RIVER_FLOW := Color("9C88E0") ## River current.
-const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95)
+
+const LIGHT_DECK := Color("4C5872")       ## Floor under the model previews (tools, tests).
+const LIGHT_AMBIENT := Color(0.72, 0.75, 0.95) ## Ambient light on the menus' 3D models.
 
 
 ## Dark matte body. `tint` shades it a little so shapes still differ.
@@ -296,6 +294,9 @@ static func ui_theme() -> Theme:
 	var t := Theme.new()
 	# Inter everywhere by default; screens that set their own size keep it.
 	t.default_font = ui_font()
+	# Buttons and dropdowns are in the display face; a dropdown's list isn't.
+	for type in ["Button", "OptionButton"]:
+		t.set_font("font", type, display_font())
 	t.default_font_size = FS_BODY
 	t.set_font("bold_font", "RichTextLabel", ui_font(700))
 	t.set_font("normal_font", "RichTextLabel", ui_font(450))
@@ -420,11 +421,10 @@ static func ui_theme() -> Theme:
 	t.set_constant("arrow_margin", "OptionButton", SP_3)
 	# Check boxes: the engine's unchecked box is nearly invisible on the dark
 	# panels, so both states get an outlined box in the HUD line color.
-	for type in ["CheckBox"]:
-		t.set_icon("unchecked", type, _check_icon(false, false))
-		t.set_icon("checked", type, _check_icon(true, false))
-		t.set_icon("unchecked_disabled", type, _check_icon(false, true))
-		t.set_icon("checked_disabled", type, _check_icon(true, true))
+	t.set_icon("unchecked", "CheckBox", _check_icon(false, false))
+	t.set_icon("checked", "CheckBox", _check_icon(true, false))
+	t.set_icon("unchecked_disabled", "CheckBox", _check_icon(false, true))
+	t.set_icon("checked_disabled", "CheckBox", _check_icon(true, true))
 	return t
 
 
@@ -447,12 +447,13 @@ static func _check_icon(on: bool, disabled: bool) -> Texture2D:
 
 
 ## A 14 px line glyph for small icon buttons: "up", "down" (chevrons),
-## "close" (a cross) or "lock" (a padlock), drawn in the button text color. Buttons dim it when disabled.
+## "close" (a cross), "lock" (a padlock) or "chat" (a speech bubble), drawn in the button text color. Buttons dim it when disabled.
 static func glyph_icon(kind: String) -> Texture2D:
 	var paths := {
 		"up": "M3 9.5 L7 5 L11 9.5",
 		"down": "M3 4.5 L7 9 L11 4.5",
 		"close": "M3.5 3.5 L10.5 10.5 M10.5 3.5 L3.5 10.5",
+		"chat": "M1.5 2.5 H12.5 V9.5 H6.5 L4 12 V9.5 H1.5 Z",
 		"lock": "M3 6.5 H11 V12 H3 Z M4.8 6.5 V4.4 A2.2 2.2 0 0 1 9.2 4.4 V6.5",
 	}
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14">'

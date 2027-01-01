@@ -110,6 +110,39 @@ func _jammer_materials() -> void:
 	jammer.free()
 
 
+## The skins the loading screen prepares effects for come from the scoreboard.
+func _skins_on_the_scoreboard() -> void:
+	var net := DedicatedServer.new()
+	var plain := []
+	plain.resize(19)
+	plain.fill("")
+	var dressed := plain.duplicate()
+	dressed[18] = "gyre_eye_of_the_storm"
+	net.last_roster = [plain, dressed, dressed.duplicate(), plain.slice(0, 18)]
+	var screen := MatchLoading.new()
+	add_child(screen)
+	screen.connection = net
+	var worn := screen._skins_worn()
+	_check(worn == PackedStringArray(["gyre_eye_of_the_storm"]), "Each skin on the scoreboard is prepared once %s" % [worn])
+	var stage := Node3D.new()
+	add_child(stage)
+	ShaderWarm.skin(stage, worn[0] if not worn.is_empty() else "")
+	var paths := stage.get_children().map(func(mi): return mi.material_override.shader.resource_path)
+	_check("res://visuals/fx_kits/skins/weather_rain.gdshader" in paths and "res://visuals/skins/cloud.gdshader" in paths,
+		"With the effects it shares with other skins")
+	stage.free()
+	screen.free()
+	net.free()
+	var good := [1, 0, "res://data/comet.tres"]
+	var broken := []
+	for full in [null, 5, [5], ["abc"], [null], [[]], [[1]], [[1, 0, 7]], [[1, null, "x"]]]:
+		if not ReplayPlayer.scoreboard_in([[0.0, "_roster", [{"full": full}]]]).is_empty():
+			broken.append(full)
+	_check(broken.is_empty(), "A damaged recording's scoreboard has no broken rows %s" % [broken])
+	_check(ReplayPlayer.scoreboard_in([[0.0, "_roster", [{"diff": [[1, 2, 3]]}]], [1.0, "_roster", [{"full": [5, good]}]]]) == [good],
+		"and keeps the good ones")
+
+
 func _utility_effects() -> void:
 	var paths := MatchPrefetch.paths([], MatchSetup.MAP_PRIME)
 	for id in ["spell", "item"]:
@@ -140,8 +173,23 @@ func _utility_effects() -> void:
 	_check(get_tree().get_node_count_in_group("ability_fx") == before, "No utility effects survive the preview")
 
 
+## The menu asks for every shared effect shader, one a frame, then stops.
+func _asked_in_the_menu() -> void:
+	ShaderWarm.ahead(get_tree(), true)
+	ShaderWarm.ahead(get_tree(), true)
+	_check(ShaderWarm._kept.is_empty(), "Nothing is loaded in the menu's own frame")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(ShaderWarm._kept.size() in [1, 2], "The menu asks for one shader a frame (%d)" % ShaderWarm._kept.size())
+	for i in ShaderWarm.SHARED.size() + 2:
+		await get_tree().process_frame
+	_check(ShaderWarm._kept.size() == ShaderWarm.SHARED.size() + 1, "Every shared shader is asked for")
+	_check(not get_tree().process_frame.is_connected(ShaderWarm._ask_next), "Asking ends with the last one")
+
 func _run() -> void:
+	await _asked_in_the_menu()
 	_utility_effects()
+	_skins_on_the_scoreboard()
 	var previews := Node3D.new()
 	add_child(previews)
 	var seen := {}

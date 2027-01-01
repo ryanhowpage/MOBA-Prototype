@@ -37,6 +37,7 @@ func _ready() -> void:
 	_was_linked = Social.discord.get("linked", false)
 	_build()
 	Social.changed.connect(_refresh)
+	Social.messages.changed.connect(_refresh)
 	_refresh()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.14)
@@ -44,6 +45,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Social.changed.disconnect(_refresh)
+	Social.messages.changed.disconnect(_refresh)
 
 
 func close() -> void:
@@ -215,7 +217,8 @@ func _refresh() -> void:
 	# Redrawing under the mouse loses a press, so only when something changed.
 	var why: String = Social.invite_problem()
 	var now := var_to_str([Social.loaded, Social.unreachable, Social.friends, Social.incoming, Social.outgoing, Social.blocked,
-		Social.recent, Social.invites, _open, why, Social.doing().get("server", ""), Social.friends.map(Social.can_party)])
+		Social.recent, Social.invites, Social.draft_invites, _open, why, Social.doing().get("server", ""), Social.friends.map(Social.can_party),
+		Social.messages.available, Social.messages.unread, Social.messages.open_id])
 	if now == _drawn:
 		return
 	_drawn = now
@@ -231,6 +234,10 @@ func _refresh() -> void:
 		for p in Social.invites:
 			_row(p, "%s · %d/%d" % [Social.game_name(p), int(p.players), int(p.seats)], DarkRelay.GOOD,
 				[_small("Join", _join.bind(p), true), _small("Dismiss", _do.bind("dismiss", {"id": p.id}, ""))])
+	if _section("Captain Draft Invites", Social.draft_invites):
+		for p in Social.draft_invites:
+			_row(p, "Wants To Draft Against You", DarkRelay.GOOD,
+				[_small("Join", _join_draft.bind(p), true), _small("Dismiss", Social.dismiss_draft.bind(p))])
 	if _section("Friend Requests", Social.incoming):
 		for p in Social.incoming:
 			_row(p, "Wants To Be Friends", DarkRelay.TEXT_2,
@@ -312,6 +319,8 @@ func _friend(f: Dictionary, no_invite: String) -> void:
 		var ask := _small("Invite", _invite_to_party.bind(f), true)
 		ask.tooltip_text = "Ask Them Into Your Party For The Queue"
 		actions.append(ask)
+	if Social.messages.available:
+		actions.append(_talk(f))
 	actions.append(_more(f, true))
 	_row(f, "In This Lobby With You" if here else Social.status_text(f), FriendFace.status_color(f.status), actions, f.status)
 
@@ -320,6 +329,9 @@ func _row(p: Dictionary, text: String, color: Color, actions: Array, status := "
 	var plate := PanelContainer.new()
 	var style := DarkRelay.inset_style()
 	style.set_content_margin_all(DarkRelay.SP_2)
+	if status != "" and Social.messages.open_id == p.id:
+		style.border_color = DarkRelay.UI_LINE
+		style.set_border_width_all(1)
 	plate.add_theme_stylebox_override("panel", style)
 	_list.add_child(plate)
 	var row := HBoxContainer.new()
@@ -351,17 +363,43 @@ func _row(p: Dictionary, text: String, color: Color, actions: Array, status := "
 		row.add_child(b)
 
 
-## The "…" button: remove, block and report.
+## Opens the chat with a friend, with a gold count of unread messages.
+func _talk(f: Dictionary) -> Button:
+	var b := Button.new()
+	b.theme_type_variation = DarkRelay.ICON_BUTTON
+	b.icon = DarkRelay.glyph_icon("chat")
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.custom_minimum_size = Vector2(DarkRelay.H_SM, DarkRelay.H_SM)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.tooltip_text = "Message %s" % f.name
+	b.pressed.connect(Social.open_chat.bind(f.id))
+	var waiting := int(Social.messages.unread.get(f.id, 0))
+	if waiting > 0:
+		var count := FriendsButton.count_label()
+		count.text = str(mini(waiting, 99))
+		b.add_child(count)
+		# On the button's corner, over the "…" button beside it.
+		count.z_index = 1
+		count.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		count.offset_left = -12.0
+		count.offset_top = -8.0
+		count.offset_right = 8.0
+		count.offset_bottom = 12.0
+	return b
+
+
+## The "…" button: view profile, remove, block and report.
 func _more(p: Dictionary, friend: bool) -> Button:
 	var b := Button.new()
 	b.theme_type_variation = DarkRelay.ICON_BUTTON
 	b.text = "…"
 	b.custom_minimum_size = Vector2(DarkRelay.H_SM, DarkRelay.H_SM)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.tooltip_text = "Remove, Block Or Report" if friend else "Block Or Report"
+	b.tooltip_text = "View Profile, Remove, Block Or Report" if friend else "View Profile, Block Or Report"
 	b.pressed.connect(func() -> void:
 		_menu_for = p
 		_menu.clear()
+		_menu.add_item("View Profile", 3)
 		if friend:
 			_menu.add_item("Remove Friend", 0)
 		_menu.add_item("Block Player", 1)
@@ -378,7 +416,9 @@ func _on_menu(id: int) -> void:
 	if id == 0:
 		_do("remove", {"id": _menu_for.id}, "%s Is No Longer Your Friend." % _menu_for.name)
 	elif id == 2:
-		Social.open_report({"id": _menu_for.id, "name": _menu_for.name})
+		Social.open_report({"id": _menu_for.id, "name": _menu_for.name, "messages": Social.messages.shared_with(_menu_for.id)})
+	elif id == 3:
+		Social.open_profile({"id": _menu_for.id, "name": _menu_for.name})
 	else:
 		_do("block", {"id": _menu_for.id}, "%s Is Blocked. Their Requests And Chat Stay Hidden." % _menu_for.name)
 
@@ -415,6 +455,12 @@ func _on_hide(on: bool) -> void:
 
 func _join(p: Dictionary) -> void:
 	var why: String = Social.join(p)
+	if why != "":
+		_say(why, true)
+
+
+func _join_draft(p: Dictionary) -> void:
+	var why: String = Social.join_draft(p)
 	if why != "":
 		_say(why, true)
 

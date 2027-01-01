@@ -8,7 +8,8 @@ render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shado
 #include "res://visuals/shaders/model_fx.gdshaderinc"
 
 void vertex() {
-	seed = INSTANCE_CUSTOM.x;
+	// Each strip shares the emitter but has its own phase in ModelFx._pieces.
+	seed = fract(INSTANCE_CUSTOM.x + UV2.x);
 	power = INSTANCE_CUSTOM.y;
 	extra = INSTANCE_CUSTOM.w;
 	vec3 at = along(VERTEX, MODEL_MATRIX, INSTANCE_CUSTOM, COLOR.xyz, CAMERA_POSITION_WORLD, INV_VIEW_MATRIX[1].xyz, 1.0, 0.0);

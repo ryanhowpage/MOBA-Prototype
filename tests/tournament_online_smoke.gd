@@ -4,6 +4,8 @@ extends Node
 ## The referee attempts to start before the second player joins, then tests
 ## disconnect, rejoin, pause, remake and the final JSON decision.
 
+const PAUSE_BUDGET := 10.0  # --pause-seconds in tools/ci/run_tests.py
+
 var _failures := 0
 var _net: DedicatedServer
 var _port := DedicatedServer.DEFAULT_PORT
@@ -51,8 +53,8 @@ func _partner() -> void:
 	pilot.press_start = false
 	add_child(pilot)
 	_net.start_client("127.0.0.1", _port)
-	var long_pause := await _until(func(): return _net.lobby.get("comp", {}).get("pause_elapsed", 0.0) > 300.0, 350.0)
-	_check(long_pause and Game.paused, "official team pause stays frozen past 300 seconds")
+	var long_pause := await _until(func(): return _net.lobby.get("comp", {}).get("pause_elapsed", 0.0) > PAUSE_BUDGET, 90.0)
+	_check(long_pause and Game.paused and _net.lobby.comp.pause_budget == PAUSE_BUDGET, "official team pause stays frozen past the configured budget")
 	_net.send_pause(false)
 	_check(await _until(func(): return _notices.has("Only the pausing team or a referee can resume an official match."), 4.0), "opponent cannot resume an official pause")
 	var held := await _until(func():
@@ -162,8 +164,8 @@ func _run() -> void:
 	_check(moved == 0, "nothing moves while paused (%d of %d units moved)" % [moved, before.size()])
 	var t1: float = _net._private_whole.get("match_time", 0.0)
 	_check(absf(t1 - t0) < 0.2, "the match clock stops (%.1f -> %.1f)" % [t0, t1])
-	var past_budget := await _until(func(): return _net.lobby.comp.pause_elapsed >= 305.0, 340.0)
-	_check(past_budget and Game.paused and _net.lobby.comp.resume_left < 0.0, "official pause has no automatic resume")
+	var past_budget := await _until(func(): return _net.lobby.comp.pause_elapsed >= PAUSE_BUDGET + 5.0, 45.0)
+	_check(past_budget and _net.lobby.comp.pause_budget == PAUSE_BUDGET and Game.paused and _net.lobby.comp.resume_left < 0.0, "official pause has no automatic resume")
 	_net.send_pause(false)
 	var resumed := await _until(func(): return not _net.lobby.get("comp", {}).get("paused", true), 8.0)
 	_check(resumed and not Game.paused, "resume counts down and play starts again")
@@ -241,7 +243,9 @@ func _check_orders() -> void:
 			continue
 		var rows := FileAccess.get_file_as_string(_orders_dir.path_join(file)).strip_edges().split("\n")
 		var header = JSON.parse_string(rows[0])
-		paired = header is Dictionary and header.get("type") == "header" and FileAccess.file_exists(_orders_dir.path_join(header.replay))
+		# The replay keeps its .part name until the server closes it (ReplayRecorder.publish).
+		paired = header is Dictionary and header.get("type") == "header" and (FileAccess.file_exists(_orders_dir.path_join(header.replay))
+			or FileAccess.file_exists(_orders_dir.path_join(header.replay + ".part")))
 		for i in range(1, rows.size()):
 			var row = JSON.parse_string(rows[i])
 			if row is Dictionary and int(row.get("seq", -1)) == i:

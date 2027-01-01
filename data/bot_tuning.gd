@@ -2,7 +2,7 @@ class_name BotTuning
 extends Resource
 ## How the bots play: how brave they are in fights, when they back off, how
 ## they farm the jungle and how they group as a team for the neutral
-## objectives (Salvage drones, the Relay gate, major camps). Edit
+## objectives (Salvage drones, the Relay Gate, major camps). Edit
 ## data/bot_tuning.tres to retune them; nothing here needs a code change.
 ## The numbers were tuned with headless bot-vs-bot matches
 ## (tests/bot_sim.tscn), which can also try other values: --tune=name=value.
@@ -320,7 +320,7 @@ static var _by_team := {}
 @export var route_slack := 6.0
 ## Relay Prime's typed camps count as this many seconds closer, keyed by
 ## their CampData file name: the Overclock Sentinel (attack speed and haste
-## buff), the Raider pack and the Scrap scouts. Camps not listed get 0.
+## buff), the Raider Pack and the Scrap Scouts. Camps not listed get 0.
 @export var camp_bonus := {
 	"overclock_sentinel_camp": 7.0,
 	"raider_pack_camp": 3.0,
@@ -358,6 +358,8 @@ static var _by_team := {}
 @export var objective_stall_cooldown := 75.0
 ## Seconds a bot will hold at the edge of a fight before giving up with no help on the way.
 @export var edge_hold_seconds := 8.0
+## Seconds to wait for an opening under a tower before returning to lane.
+@export var tower_hold_seconds := 6.0
 ## Send available bots to unattended waves during quiet calls.
 @export var lane_cover := true
 ## Maximum simultaneous wave covers per team.
@@ -396,10 +398,6 @@ static var _by_team := {}
 ## It starts on the drones once this many of its group stand at the pit
 ## (fewer if that is all the group it has).
 @export var start_drones_with := 2
-## The Relay gate: a team starts a fight when its pool holds this many
-## entries (the rest of the group pays from their own gold, as players can),
-## and goes in as a group.
-@export var gate_pool_entries := 1
 
 
 @export_group("Bounties")

@@ -47,7 +47,8 @@ void fragment() {
 		alpha = edge * dash * edge_alpha + glow + chev * 0.85;
 	}
 	ALBEDO = col.rgb;
-	ALPHA = clamp(alpha, 0.0, 1.0) * col.a;
+	// *= keeps the node's own transparency, which RingFade and Tower fade.
+	ALPHA *= clamp(alpha, 0.0, 1.0) * col.a;
 }
 """
 

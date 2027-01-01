@@ -27,7 +27,7 @@ func _ready() -> void:
 		var inside := card.get_child(0) as Control
 		check(card.size.y > 250.0 and card.size.y >= inside.get_combined_minimum_size().y, "%s holds its picture and text" % card.name)
 	picker.pick_voyager("rime")
-	check(picker.faces.filter(func(f: VoyagerCard) -> bool: return f.is_picked()).map(func(f: VoyagerCard) -> String: return f.voyager.display_name) == ["Rime"],
+	check(picker.faces.filter(func(f: VoyagerCard) -> bool: return f._picked).map(func(f: VoyagerCard) -> String: return f.voyager.display_name) == ["Rime"],
 		"one Voyager is picked at a time")
 	var esc := InputEventAction.new()
 	esc.action = "main_menu"
@@ -61,7 +61,11 @@ func _ready() -> void:
 		var old := ConfigFile.new()
 		var existed := old.load(PlayerProfile.CONFIG_PATH) == OK
 		for i in 11:
-			if scene.trigger == "purchase":
+			if scene.trigger == "ultimate":
+				scene.player.start_dash(Vector3.RIGHT, 20.0)
+				scene.lesson.skip.pressed.emit()
+				check(not scene.player.dashing and scene.player.can_shop(), "the shop lesson stops an ultimate dash at the fountain")
+			elif scene.trigger == "purchase":
 				var me := scene.player
 				scene.shop.visible = true
 				var before := me.gold
@@ -87,8 +91,11 @@ func _ready() -> void:
 				check(Game.flat_dist(scene.rival.position, post) < 0.2 and not scene.rival.is_recalling(), "the rival waits at its post instead of healing at the fountain")
 				scene.lesson.skip.pressed.emit()
 			elif scene.trigger == "dummy":
+				scene.player.attack_target = scene.dummy
 				scene.dummy.defeated.emit(scene.player, "double_shot")
 				scene._process(0.0)
+				check(scene.dummy.position == Tutorial.DUMMY_ASIDE and scene.player.attack_target == null,
+					"E103 parking the training dummy stops the attack order")
 			else:
 				scene.lesson.skip.pressed.emit()
 			await get_tree().process_frame

@@ -11,8 +11,11 @@ extends Control
 ## value in each column is gold. Hover a row for its full breakdown. Hold Tab
 ## for the classic scoreboard (items and spells). Read-only.
 ##
+## The Gold tab shows where everyone's gold came from, and pointing at a
+## player's gold opens a card with each source (ui/gold_sources.gd).
+##
 ## Online, a match the server recorded opens on the Top Plays tab instead
-## (ui/top_plays_view.gd), with this table one tab away.
+## (ui/top_plays_view.gd), which then draws the tabs.
 ##
 ## Rows come from MatchStats.summary_rows(): built locally offline, sent by
 ## the server online (DedicatedServer.final_stats), so everyone sees the same.
@@ -70,15 +73,17 @@ const COLUMNS := [
 
 ## Readable names for MVP reasons (MvpRules metric names).
 const REASONS := {
-	"kda": "KDA", "kill_participation": "Kill participation", "damage": "Damage to Voyagers",
-	"frontline": "Damage soaked", "support": "Healing and shielding allies",
-	"objectives": "Towers and objectives", "gold": "Gold earned", "farm": "Farm",
-	"crowd_control": "Crowd control", "vision": "Vision",
+	"kda": "KDA", "kill_participation": "Kill Participation", "damage": "Damage To Voyagers",
+	"frontline": "Damage Soaked", "support": "Healing And Shielding Allies",
+	"objectives": "Towers And Objectives", "gold": "Gold Earned", "farm": "Farm",
+	"crowd_control": "Crowd Control", "vision": "Vision",
 }
+
+static var _voyagers := {}  # resource path -> ChampionData or null
 
 var rows: Array = []
 var winner_team := -1
-## The viewer's champion id (net id online, instance id offline), for "(you)".
+## The viewer's champion id (net id online, instance id offline), for "(You)".
 var me_id := -1
 var my_team := 0
 var map_name := ""
@@ -86,6 +91,7 @@ var match_seconds := 0.0
 var online := false
 ## Online: seconds until the server goes back to the lobby (counts down).
 var next_draft_in := -1.0
+var _replaying := false
 
 ## "" (no strip), "wait", "none" or "done": the XP this match paid.
 var _xp_phase := ""
@@ -107,10 +113,16 @@ var reporting := false
 
 var _flag_rects := []  ## [Rect2 in pixels, row]
 var _row_rects := []  ## [Rect2, row] for hover tooltips
+var _gold_rects := []  ## [Rect2 in design units, row]: pointing there opens the gold card
+var _mouse := Vector2(-1, -1)
+## Without the Top Plays: the Gold tab is open instead of the scoreboard.
+var _gold_tab := false
+var _panel: StyleBoxFlat
 ## WIDTH, and the flag column when there is one.
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).
 var _buttons: HBoxContainer
+var _key_version := Keybinds.version
 ## The Top Plays tab, or null when the match has none to show.
 var plays: TopPlaysView = null
 ## The dark layer behind the screen.
@@ -122,6 +134,11 @@ var _notice := ["", Color.WHITE, 0]
 ## Single player: show the Change Voyager button (off in the Practice Range).
 var can_change_voyager := true
 
+## A new player's next match (core/first_matches.gd), 0 outside the plan. From
+## 2 on, a short summary opens in the table's place.
+var next_match := 0
+var _summary: FirstMatchResults = null
+
 ## Single player footer buttons (the restart and champion_select keys and
 ## Esc still work).
 signal play_again_pressed
@@ -131,10 +148,31 @@ signal main_menu_pressed
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
+	mouse_exited.connect(func() -> void: _mouse = Vector2(-1, -1))
+	_panel = DarkRelay.window_style()
+	_panel.bg_color.a = 0.97
 	_compute_best()
 	if not online:
 		_build_buttons()
+	if next_match > 1:
+		_build_summary()
 	fit_screen()
+
+
+func _build_summary() -> void:
+	var mine := rows.filter(func(r: Dictionary) -> bool: return int(r.id) == me_id)
+	_summary = FirstMatchResults.make(mine[0] if not mine.is_empty() else {}, next_match)
+	add_child(_summary)
+	var back := _button(_buttons, "Show Summary", "PostGameSummary", "Back to how you did and what your next match adds.")
+	_buttons.move_child(back, 0)
+	back.hide()
+	var swap := func(table: bool) -> void:
+		_summary.visible = not table
+		back.visible = table
+		fit_screen()
+		queue_redraw()
+	_summary.table_pressed.connect(swap.bind(true))
+	back.pressed.connect(swap.bind(false))
 
 
 func _build_buttons() -> void:
@@ -144,12 +182,16 @@ func _build_buttons() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 8)
 	add_child(row)
-	var again := _button(row, "Play Again", "PostGamePlayAgain", "Same Voyager, new match. Key: %s" % Keybinds.label("restart"))
+	var again := _button(row, "Play Again", "PostGamePlayAgain", "")
 	DarkRelay.make_primary(again)
+	if next_match > 1:
+		again.text = "Play Match %d" % next_match
+		again.custom_minimum_size.x = 240
 	again.pressed.connect(func() -> void: play_again_pressed.emit())
 	if can_change_voyager:
-		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "Back to Voyager select. Key: %s" % Keybinds.label("champion_select"))
+		var change := _button(row, "Change Voyager", "PostGameChangeVoyager", "")
 		change.pressed.connect(func() -> void: change_voyager_pressed.emit())
+	_refresh_shortcuts()
 	var menu := _button(row, "Main Menu", "PostGameMainMenu", "Back to the main menu.")
 	menu.pressed.connect(func() -> void: main_menu_pressed.emit())
 
@@ -188,6 +230,10 @@ func fit_screen() -> void:
 	position = ((view - size) * 0.5).round()
 	if plays != null:
 		plays.fit(_s)
+	if _summary != null:
+		_summary.scale = Vector2.ONE * _s
+		_summary.position = Vector2(FirstMatchResults.SIDE, HERO_H + 16.0) * _s
+		_summary.size = Vector2(_w - FirstMatchResults.SIDE * 2.0, h - HERO_H - FOOT_H - 24.0)
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
@@ -201,7 +247,37 @@ func height() -> float:
 	var body := HEAD_H + _team_ids().size() * TEAM_H + rows.size() * ROW_H
 	if plays != null:
 		body = TopPlaysView.TAB_H + maxf(body, TopPlaysView.BODY_H)
+	elif has_tabs():
+		body += TopPlaysView.TAB_H
 	return HERO_H + body + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
+
+
+## The tabs over the table, in order. Gold only when the match recorded it.
+func tab_names() -> Array:
+	var out := ["Scoreboard"]
+	if plays != null:
+		out.push_front("Top Plays")
+	if GoldSources.known(rows):
+		out.append("Gold")
+	return out
+
+
+## True while there is a choice of tabs (never over a new player's summary).
+func has_tabs() -> bool:
+	return tab_names().size() > 1 and (_summary == null or not _summary.visible)
+
+
+func showing_gold() -> bool:
+	return plays.tab == TopPlaysView.GOLD if plays != null else _gold_tab and has_tabs()
+
+
+## Opens the Gold tab, or goes back to the scoreboard.
+func show_gold(on: bool) -> void:
+	_gold_tab = on
+	if plays != null:
+		plays.show_tab(TopPlaysView.GOLD if on else TopPlaysView.SCOREBOARD)
+	fit_screen()
+	queue_redraw()
 
 
 ## Opens on the Top Plays, which the server is still cutting. Without any, or
@@ -250,6 +326,7 @@ func _on_plays_late() -> void:
 
 
 func _drop_plays() -> void:
+	_gold_tab = plays.tab == TopPlaysView.GOLD
 	material = null
 	if dimmer != null:
 		dimmer.material = null
@@ -291,6 +368,9 @@ func show_ranked(last: Dictionary) -> void:
 
 ## A delayed viewer leaving can shorten the wait after the screen opens.
 func follow_results(net: DedicatedServer) -> void:
+	_replaying = net.replaying
+	if _replaying:
+		return
 	next_draft_in = net.results_time
 	net.lobby_received.connect(_sync_results)
 
@@ -300,7 +380,19 @@ func _sync_results(info: Dictionary) -> void:
 		next_draft_in = minf(next_draft_in, info.results_left)
 
 
+func _refresh_shortcuts() -> void:
+	_key_version = Keybinds.version
+	var again: Button = _buttons.get_node("PostGamePlayAgain")
+	var tip := "Opens Voyager select with your new choices." if next_match > 2 else "Same Voyager, new match."
+	again.tooltip_text = "%s Key: %s" % [tip, Keybinds.label("restart")]
+	var change: Button = _buttons.get_node_or_null("PostGameChangeVoyager")
+	if change != null:
+		change.tooltip_text = "Back to Voyager select. Key: %s" % Keybinds.label("champion_select")
+
+
 func _process(delta: float) -> void:
+	if _buttons != null and _key_version != Keybinds.version:
+		_refresh_shortcuts()
 	# The Top Plays speed time up and stop it; the countdown isn't part of them.
 	var now := Time.get_ticks_usec()
 	if plays != null and _last_usec > 0:
@@ -362,10 +454,6 @@ func _compute_best() -> void:
 		_best[key] = b
 
 
-static func team_color(t: int) -> Color:
-	return Game.team_color(t)
-
-
 static func team_name(t: int) -> String:
 	if Game.is_team(t):
 		return "%s Team" % Game.team_name(t)
@@ -400,36 +488,61 @@ static func _text_w(font: Font, text: String, fs: int) -> float:
 
 func _scoreboard_hint() -> String:
 	var action := "spectate_scoreboard" if my_team < 0 else "scoreboard"
-	return "Hold %s: items and spells   " % Keybinds.label(action)
+	return "Hold %s: Items And Spells   " % Keybinds.label(action)
 
 
 func _draw() -> void:
 	_row_rects.clear()
 	_flag_rects.clear()
+	_gold_rects.clear()
 	if plays != null and plays.full:
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
-	var box := DarkRelay.window_style()
-	box.bg_color.a = 0.97
-	draw_style_box(box, Rect2(0, 0, _w, h))
+	draw_style_box(_panel, Rect2(0, 0, _w, h))
 	var font := get_theme_default_font()
 	_draw_hero(font)
-	if plays == null or plays.tab == TopPlaysView.SCOREBOARD:
-		_draw_table(font, HERO_H + (TopPlaysView.TAB_H if plays != null else 0.0))
+	if plays == null and has_tabs():
+		TopPlaysView.draw_tabs(self, Vector2(0, HERO_H), tab_names(), 1 if _gold_tab else 0, _mouse)
+	var table_y := HERO_H + (TopPlaysView.TAB_H if has_tabs() else 0.0)
+	if showing_gold():
+		GoldSources.draw_table(self, font, table_y)
+	elif (plays == null or plays.tab == TopPlaysView.SCOREBOARD) and (_summary == null or not _summary.visible):
+		_draw_table(font, table_y)
 	if _xp_phase != "":
 		_draw_xp(font, h - FOOT_H - XP_H)
 	var hint := _scoreboard_hint().strip_edges()
 	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
-		hint = "Space: next play      " + hint
+		hint = "Space: Next Play      " + hint
+	elif not _gold_rects.is_empty() and ranked_text == "":
+		hint += "      Point At Gold To See Where It Came From"
 	if online:
-		hint += "      " + ("Back to the main menu soon" if from_queue else "Next draft in %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back to the lobby soon") + "      Esc opens the menu"
+		if not _replaying:
+			hint += "      " + ("Back To The Main Menu Soon" if from_queue else "Next Draft In %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back To The Lobby Soon")
+		hint += "      Esc Opens The Menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var noticed: bool = Time.get_ticks_msec() < _notice[2]
 	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
 	if ranked_text != "":
 		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
+	var pointed := _gold_at(_mouse)
+	if not pointed.is_empty():
+		GoldSources.draw_card(self, font, pointed[0], pointed[1])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A row's gold, where pointing opens its card.
+func _note_gold(rect: Rect2, r: Dictionary) -> void:
+	if not r.get("gold_by_source", {}).is_empty():
+		_gold_rects.append([rect, r])
+
+
+## [rect, row] of the gold at `at` (design units), or [].
+func _gold_at(at: Vector2) -> Array:
+	for g in _gold_rects:
+		if (g[0] as Rect2).has_point(at):
+			return g
+	return []
 
 
 ## Every Voyager's numbers, by team, from `y` down.
@@ -453,7 +566,7 @@ func _draw_table(font: Font, y: float) -> void:
 			_draw_row(font, team_rows[i], y, i)
 			y += ROW_H
 		# The team's color is an edge down its rows, never a fill.
-		draw_rect(Rect2(8, top + 4, 3, y - top - 6), team_color(t))
+		draw_rect(Rect2(8, top + 4, 3, y - top - 6), Game.team_color(t))
 
 
 ## Your account level, its bar filling up, and what the match paid.
@@ -493,7 +606,7 @@ func _draw_xp(font: Font, y: float) -> void:
 	x += _text_w(bold, gain, 18) + 14.0
 	var won := PackedStringArray()
 	if up:
-		won.append("Level up!")
+		won.append("Level Up!")
 	var season: Dictionary = _xp.get("season", {})
 	if season.get("tier", 0) > season.get("tier_before", 0):
 		won.append("Season Tier %d" % season.tier)
@@ -502,10 +615,10 @@ func _draw_xp(font: Font, y: float) -> void:
 	var chapters = _xp.get("chapters")
 	if chapters is Array:
 		for chapter: Dictionary in chapters:
-			won.append("Chapter done: %s" % chapter.name)
+			won.append("Chapter Done: %s" % chapter.name)
 	var missions: int = _xp.get("missions", []).size()
 	if missions > 0:
-		won.append("%d Mission%s done" % [missions, "" if missions == 1 else "s"])
+		won.append("%d Mission%s Done" % [missions, "" if missions == 1 else "s"])
 	var mastery: Dictionary = _xp.get("mastery", {})
 	if mastery.get("rank", 0) > mastery.get("rank_before", 0):
 		won.append("Mastery %d" % mastery.rank)
@@ -550,12 +663,12 @@ func _draw_hero(font: Font) -> void:
 		for r in rows:
 			if int(r.team) == t:
 				kills += int(r.kills)
-		var col := team_color(t).lightened(0.25)
+		var col := Game.team_color(t).lightened(0.25)
 		var n := str(kills)
 		_text(big, Vector2(x, 144), n, 34, col)
 		x += _text_w(big, n, 34) + 10
 		_text(DarkRelay.ui_font(700), Vector2(x, 131), team_name(t), 13, col)
-		var under := "kills  ·  winner" if t == winner_team else "kills"
+		var under := "Kills  ·  Winner" if t == winner_team else "Kills"
 		_text(font, Vector2(x, 146), under, 12, COL_DIM)
 		x += maxf(_text_w(DarkRelay.ui_font(700), team_name(t), 13), _text_w(font, under, 12)) + (18 if _team_ids().size() > 2 else 26)
 	_draw_mvp(font, mvp)
@@ -565,8 +678,8 @@ func _draw_hero(font: Font) -> void:
 ## panel on the left and at the bottom so the text over it stays readable.
 func _draw_hero_art(r: Dictionary) -> void:
 	var path: String = r.get("champion", "")
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	var tex: Texture2D = AbilityIcons.splash(d) if d is ChampionData else null
+	var d := _voyager(path)
+	var tex: Texture2D = AbilityIcons.splash(d) if d != null else null
 	if tex == null:
 		return
 	var left := MVP_X + 60.0
@@ -593,14 +706,14 @@ func _draw_hero_art(r: Dictionary) -> void:
 func _draw_mvp(font: Font, r: Dictionary) -> void:
 	var x := MVP_X
 	if r.is_empty():
-		_text(font, Vector2(x, 92), "No MVP this match", DarkRelay.FS_SUB, COL_DIM)
+		_text(font, Vector2(x, 92), "No MVP This Match", DarkRelay.FS_SUB, COL_DIM)
 		return
 	var bold := DarkRelay.ui_font(700)
 	draw_rect(Rect2(x, 23, 42, 19), COL_GOLD)
 	_text(bold, Vector2(x, 37), "MVP", 12, DarkRelay.VOID, HORIZONTAL_ALIGNMENT_CENTER, 42)
-	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, team_color(int(r.team)).lightened(0.3))
+	_text(font, Vector2(x + 52, 37), "%s   ·   %s" % [r.get("class", ""), team_name(int(r.team))], 13, Game.team_color(int(r.team)).lightened(0.3))
 	var head := DarkRelay.display_font(true)
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var name_fs := 34
 	while name_fs > 14 and _text_w(head, name_text, name_fs) > _w - 20.0 - x:
 		name_fs -= 2
@@ -620,13 +733,13 @@ func _draw_mvp(font: Font, r: Dictionary) -> void:
 		cx += w + 8
 	for other in rows:
 		if other.get("ace", false):
-			var ace: String = "%s%s" % [other.name, "  (you)" if _is_me(other) else ""]
+			var ace: String = "%s%s" % [other.name, "  (You)" if _is_me(other) else ""]
 			var aw := _text_w(bold, ace, 13)
 			var chip := Rect2(_w - 20 - aw - 58, 22, aw + 58, 24)
 			draw_rect(chip, Color(DarkRelay.VOID, 0.82))
 			draw_rect(chip, Color(COL_ACE, 0.5), false, 1.0)
 			_text(bold, chip.position + Vector2(10, 17), "ACE", 12, COL_ACE)
-			_text(bold, chip.position + Vector2(46, 17), ace, 13, team_color(int(other.team)).lightened(0.3))
+			_text(bold, chip.position + Vector2(46, 17), ace, 13, Game.team_color(int(other.team)).lightened(0.3))
 			break
 
 
@@ -664,16 +777,19 @@ func _is_me(r: Dictionary) -> bool:
 	return int(r.id) == me_id
 
 
-## Row `r`'s Voyager portrait (AbilityIcons.portrait, from the row's
-## "champion" resource path).
-func _draw_portrait(r: Dictionary, rect: Rect2) -> void:
-	draw_voyager(self, r.get("champion", ""), rect)
+## The Voyager at a resource path, or null. Kept, so the screen doesn't look
+## the file up again each time it draws.
+static func _voyager(path: String) -> ChampionData:
+	if not _voyagers.has(path):
+		_voyagers[path] = load(path) as ChampionData if path != "" and ResourceLoader.exists(path) else null
+	return _voyagers[path]
 
 
+## A Voyager's portrait (AbilityIcons.portrait), from its resource path.
 static func draw_voyager(on: CanvasItem, path: String, rect: Rect2) -> void:
 	on.draw_rect(rect, DarkRelay.HULL)
-	var d = load(path) if path != "" and ResourceLoader.exists(path) else null
-	if d is ChampionData:
+	var d := _voyager(path)
+	if d != null:
 		on.draw_texture_rect(AbilityIcons.portrait(d), rect, false)
 	on.draw_rect(rect, Color(DarkRelay.HULL_EDGE, 1.0), false, 1.0)
 
@@ -688,12 +804,13 @@ func _draw_team_head(font: Font, t: int, team_rows: Array, y: float) -> void:
 		dmg += column_value(r, "damage")
 		towers += int(r.towers)
 	var bold := DarkRelay.ui_font(700)
-	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, team_color(t).lightened(0.3))
+	_text(bold, Vector2(20, y + 21), team_name(t), DarkRelay.FS_BODY, Game.team_color(t).lightened(0.3))
 	_text(font, Vector2(20 + _text_w(bold, team_name(t), DarkRelay.FS_BODY) + 16, y + 21),
-		"%s gold   ·   %s damage   ·   %d tower takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
+		"%s Gold   ·   %s Damage   ·   %d Tower Takedowns" % [fmt(gold), fmt(dmg), towers], 12, COL_DIM)
 
 
-func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
+## A row's background, portrait, name, badges and report flag.
+func _draw_who(font: Font, r: Dictionary, y: float, i: int) -> void:
 	var player: String = r.get("player", "")
 	var rect := Rect2(12, y, _w - 24, ROW_H)
 	_row_rects.append([Rect2(rect.position * _s, rect.size * _s), r])
@@ -705,18 +822,18 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		draw_rect(rect, Color(COL_GOLD, 0.10))
 	var base := y + 22
 	var c0: Array = COLUMNS[0]
-	_draw_portrait(r, Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
+	draw_voyager(self, r.get("champion", ""), Rect2(c0[1], y + 3, ROW_H - 6, ROW_H - 6))
 	var badge := "MVP" if r.get("mvp", false) else ("ACE" if r.get("ace", false) else "")
-	var name_text: String = r.name + ("  (you)" if _is_me(r) else "")
+	var name_text: String = r.name + ("  (You)" if _is_me(r) else "")
 	var card: Array = r.get("card", [])
 	var account: String = card[0] if card.size() >= 3 and BadgeIcon.known(card[0]) else ""
 	var room: float = c0[2] - 38.0 - (36.0 if badge != "" else 0.0) - (24.0 if account != "" else 0.0)
 	var name_font := DarkRelay.ui_font(600)
-	# The row is highlighted too, so a long name goes without "(you)".
+	# The row is highlighted too, so a long name goes without "(You)".
 	if _text_w(name_font, name_text, 15) > room:
 		name_text = r.name
 	if player != "":
-		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
+		_text(font, Vector2(c0[1] + 38, y + 29), player + (" (Left)" if r.get("left", false) else ""), DarkRelay.FS_MICRO, COL_DIM, HORIZONTAL_ALIGNMENT_LEFT, room)
 		var person: Dictionary = r.get("person", {})
 		if reporting and not _is_me(r) and not person.is_empty():
 			var flag := Rect2(_w - 40, y + 5, 24, 24)
@@ -730,6 +847,12 @@ func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
 		nw += 24.0
 	if badge != "":
 		_text(DarkRelay.ui_font(700), Vector2(c0[1] + 45 + nw, base), badge, DarkRelay.FS_MICRO, COL_GOLD if badge == "MVP" else COL_ACE)
+
+
+func _draw_row(font: Font, r: Dictionary, y: float, i: int) -> void:
+	_draw_who(font, r, y, i)
+	_note_gold(Rect2(COLUMNS[5][1], y, COLUMNS[5][2] + 6.0, ROW_H), r)
+	var base := y + 22
 	_cell(font, 1, base, str(r.level), "level", r)
 	_cell(font, 2, base, "%d / %d / %d" % [r.kills, r.deaths, r.assists], "", r)
 	_cell(font, 3, base, "%.1f" % column_value(r, "kda"), "kda", r)
@@ -788,8 +911,17 @@ func _flag_at(at: Vector2) -> Dictionary:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_mouse = event.position / _s
+		return
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
+	if plays == null and has_tabs():
+		for i in tab_names().size():
+			if TopPlaysView.tab_rect(i).has_point(event.position / _s - Vector2(0, HERO_H)):
+				accept_event()
+				show_gold(i == 1)
+				return
 	var r := _flag_at(event.position)
 	if r.is_empty():
 		return
@@ -803,6 +935,9 @@ func _get_tooltip(at: Vector2) -> String:
 	var flagged := _flag_at(at)
 	if not flagged.is_empty():
 		return Reports.tooltip(flagged.person)
+	# The gold card says it better, and the Gold tab has its own numbers.
+	if showing_gold() or not _gold_at(at / _s).is_empty():
+		return ""
 	for e in _row_rects:
 		if (e[0] as Rect2).has_point(at):
 			return breakdown(e[1])
@@ -817,30 +952,30 @@ static func breakdown(r: Dictionary) -> String:
 	if card.size() >= 3:
 		var title := BadgeIcon.title(card[0], card[1])
 		if card[2] > 0:
-			lines.append("Account level %d" % card[2])
+			lines.append("Account Level %d" % card[2])
 		if title != "":
 			lines.append(title)
 		if card.size() > 3 and Cosmetics.item_name("title", card[3]) != "":
 			lines.append(Cosmetics.item_name("title", card[3]))
-	lines.append("Damage to Voyagers: %s  (%s kinetic, %s energy, %s true)" % [
+	lines.append("Damage To Voyagers: %s  (%s Kinetic, %s Energy, %s True)" % [
 		fmt(column_value(r, "damage")), fmt(r.damage_to_champions[0]), fmt(r.damage_to_champions[1]), fmt(r.damage_to_champions[2])])
-	lines.append("Total damage: %s   To structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])
-	lines.append("Damage taken: %s  (%s kinetic, %s energy, %s true)   Mitigated: %s" % [
+	lines.append("Total Damage: %s   To Structures: %s" % [fmt(r.damage_total), fmt(r.damage_to_structures)])
+	lines.append("Damage Taken: %s  (%s Kinetic, %s Energy, %s True)   Mitigated: %s" % [
 		fmt(column_value(r, "taken")), fmt(r.damage_taken[0]), fmt(r.damage_taken[1]), fmt(r.damage_taken[2]), fmt(r.damage_mitigated)])
-	lines.append("Healing: %s (%s on allies)   Shielding: %s (%s on allies)" % [
+	lines.append("Healing: %s (%s On Allies)   Shielding: %s (%s On Allies)" % [
 		fmt(r.healing), fmt(r.healing_allies), fmt(r.shielding), fmt(r.shielding_allies)])
-	lines.append("Minions: %d   Monsters: %d   Gold earned: %s" % [r.cs, r.monsters, fmt(r.gold_earned)])
-	lines.append("Towers: %d   Objectives: %d   Wards placed: %d   Wards destroyed: %d" % [
+	lines.append("Minions: %d   Monsters: %d   Gold Earned: %s" % [r.cs, r.monsters, fmt(r.gold_earned)])
+	lines.append("Towers: %d   Objectives: %d   Wards Placed: %d   Wards Destroyed: %d" % [
 		r.towers, r.objectives, r.wards_placed, r.wards_destroyed])
-	var extras := "Largest spree: %d   Largest multi-kill: %d   Time dead: %s" % [
+	var extras := "Largest Spree: %d   Largest Multi-Kill: %d   Time Dead: %s" % [
 		r.largest_spree, r.largest_multi_kill, clock(r.time_dead)]
 	if r.get("first_blood", false):
-		extras += "   First blood"
+		extras += "   First Blood"
 	lines.append(extras)
 	var parts: Dictionary = r.get("parts", {})
 	var bits := []
 	for m in parts:
 		if parts[m] > 0.0:
 			bits.append("%s %.1f" % [REASONS.get(m, m), parts[m]])
-	lines.append("MVP score %.1f: %s" % [r.get("score", 0.0), ", ".join(bits)])
+	lines.append("MVP Score %.1f: %s" % [r.get("score", 0.0), ", ".join(bits)])
 	return "\n".join(lines)

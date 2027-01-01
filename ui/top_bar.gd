@@ -42,6 +42,15 @@ var _tower_peak := [0, 0, 0]
 ## Any team has a tournament name, so the name tabs show.
 var _named := false
 var _rate := RedrawRate.new(20.0)
+## The bar is drawn again only when _state() differs, and twice a second in
+## case something else about it changed.
+var _drawn := []
+var _safety := RedrawRate.new(2.0)
+## Counted by _count, each by team.
+var _kills := [0, 0, 0]
+var _towers := [0, 0, 0]
+var _gold := [0, 0, 0]
+var _rosters := [[], [], []]
 
 
 ## The bar's size for the teams in play.
@@ -50,13 +59,33 @@ static func bar_size() -> Vector2:
 
 
 func _ready() -> void:
+	# A reconnect only receives surviving towers. Count the same starting
+	# positions as LaneMap, TriangleMap and ThreeLaneMap before the first draw.
+	var starting := 0
+	if Game.practice == null:
+		match Game.map_id:
+			MatchSetup.MAP_SPIRE:
+				starting = 4 # two on the lane and two at the core
+			MatchSetup.MAP_DELTA:
+				starting = 4 + preload("res://data/map/triangle.tres").core_towers.size()
+			MatchSetup.MAP_PRIME:
+				var layout := preload("res://data/map/three_lane.tres")
+				starting = layout.core_towers.size()
+				for i in layout.lane_paths.size():
+					starting += layout.lane_tower_distances[i].size() if i < layout.lane_tower_distances.size() else 2
+	for team in Game.teams():
+		_tower_peak[team] = starting
 	custom_minimum_size = bar_size()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(_delta: float) -> void:
-	if _rate.due():
+	if not _rate.due():
+		return
+	var state := _state()
+	if state != _drawn or _safety.due():
+		_drawn = state
 		queue_redraw()
 
 
@@ -67,20 +96,46 @@ func _clock_text() -> String:
 	return "%02d:%02d" % [floori(t / 60.0), t % 60]
 
 
+## Everything the bar shows that can change during a match.
+func _state() -> Array:
+	_count()
+	var out := [size, get_viewport_rect().size, roster, Game.team_count, Game.player, _clock_text()]
+	out.append_array(_kills)
+	out.append_array(_towers)
+	# The lead as it is written: "+1.2k" stays the same for a while.
+	for a in Game.teams():
+		out.append_array([Game.team_color(a), Game.team_name(a), Game.is_eliminated(a)])
+		for b in Game.teams():
+			var lead := int(_gold[a]) - int(_gold[b])
+			out.append(Scoreboard.fmt_gold(lead) if lead >= Scoreboard.EVEN_GOLD else "")
+	for list in _rosters:
+		for c in list:
+			out.append_array([c, c.data, c.alive, ceili(c.respawn_left)])
+	return out
+
+
+## Adds up what the bar shows.
+func _count() -> void:
+	_kills = [0, 0, 0]
+	_towers = [0, 0, 0]
+	_gold = [0, 0, 0]
+	_rosters = [[], [], []]
+	for u in Game.voyagers:
+		if is_instance_valid(u) and Game.is_team(u.team):
+			_rosters[u.team].append(u)
+			_kills[u.team] += u.kills
+			_gold[u.team] += Scoreboard.net_worth(u)
+	for tower in Game.towers:
+		if is_instance_valid(tower) and Game.is_team(tower.team) and tower.alive and not tower.is_recaptured:
+			_towers[tower.team] += 1
+
+
 func _draw() -> void:
-	var kills := [0, 0, 0]
-	var towers := [0, 0, 0]
-	var gold := [0, 0, 0]
-	var teams := [[], [], []]
-	for u in Game.units:
-		if not is_instance_valid(u) or not Game.is_team(u.team):
-			continue
-		if u.is_champion:
-			teams[u.team].append(u)
-			kills[u.team] += u.kills
-			gold[u.team] += Scoreboard.net_worth(u)
-		elif u is Tower and u.alive and not u.is_recaptured:
-			towers[u.team] += 1
+	_count()
+	var kills := _kills
+	var towers := _towers
+	var gold := _gold
+	var teams := _rosters
 	# Destroyed towers are freed, so remember the most each team has had.
 	_named = false
 	for team in Game.teams():
@@ -129,16 +184,16 @@ func _draw_gold_lead(cx: float, gold: Array) -> void:
 	var font := DarkRelay.ui_font(600)
 	var lead := int(gold[Game.TEAM_BLUE]) - int(gold[Game.TEAM_RED])
 	if absi(lead) < Scoreboard.EVEN_GOLD:
-		draw_string(font, Vector2(cx - KEEL_HALF, 48), "Gold even", HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, DarkRelay.TEXT_2)
+		draw_string(font, Vector2(cx - KEEL_HALF, 48), "Gold Even", HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, DarkRelay.TEXT_2)
 		return
 	var blue_leads := lead > 0
 	var col := _bright(Game.TEAM_BLUE if blue_leads else Game.TEAM_RED)
-	var text := "+%s gold" % Scoreboard.fmt_gold(absi(lead))
+	var text := "+%s Gold" % Scoreboard.fmt_gold(absi(lead))
 	draw_string(font, Vector2(cx - KEEL_HALF, 48), text, HORIZONTAL_ALIGNMENT_CENTER, KEEL_HALF * 2.0, 12, col)
 	var half := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x / 2.0
 	var d := -1.0 if blue_leads else 1.0
 	var ax := cx + d * (half + 7.0)
-	draw_colored_polygon(PackedVector2Array([Vector2(ax + d * 5, 44), Vector2(ax - d, 40), Vector2(ax - d, 48)]), col)
+	DrawShapes.corners(self, PackedVector2Array([Vector2(ax + d * 5, 44), Vector2(ax - d, 40), Vector2(ax - d, 48)]), col)
 
 
 ## 3v3v3 layout: the clock on top between the richest team's name and its lead
@@ -155,7 +210,7 @@ func _draw_three(teams: Array, kills: Array, towers: Array, gold: Array) -> void
 	var col := DarkRelay.TEXT_2
 	if lead[0] >= 0:
 		leader = Game.team_name(lead[0])
-		margin = "+%s gold" % Scoreboard.fmt_gold(lead[1])
+		margin = "+%s Gold" % Scoreboard.fmt_gold(lead[1])
 		col = _bright(lead[0])
 	_fit_text(Rect2(cx - 38.0 - side, 0, side, 19), leader, 12, col, HORIZONTAL_ALIGNMENT_CENTER)
 	_fit_text(Rect2(cx + 38.0, 0, side, 19), margin, 12, col, HORIZONTAL_ALIGNMENT_CENTER)
@@ -200,9 +255,9 @@ func _draw_faces(list: Array, at: Vector2) -> void:
 			draw_string_outline(f, at_text, left, HORIZONTAL_ALIGNMENT_CENTER, FACE, 17, 4, DarkRelay.VOID)
 			draw_string(f, at_text, left, HORIZONTAL_ALIGNMENT_CENTER, FACE, 17, DarkRelay.SIGNAL)
 		if c == Game.player:
-			draw_rect(r, DarkRelay.SIGNAL, false, 2.0)
+			DrawShapes.frame(self, r, DarkRelay.SIGNAL, 2.0)
 		else:
-			draw_rect(r, DarkRelay.HULL_EDGE, false, 1.0)
+			DrawShapes.frame(self, r, DarkRelay.HULL_EDGE, 1.0)
 
 
 ## A pip per tower the team has had, filling `r` from the clock side (`d` -1:

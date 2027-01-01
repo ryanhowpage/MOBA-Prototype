@@ -24,6 +24,9 @@ func _run() -> void:
 	await get_tree().process_frame
 	var map := panel.map
 	_check(map.spots.size() == 5 and panel.spot_names.size() == 5, "five Jammer spots with names")
+	panel.set_time_left(30.0)
+	panel.set_time_left(15.0)
+	_check(is_equal_approx(panel._timer_bar.value, 0.5), "the timer bar follows a clock longer than the usual one")
 	for i in map.spots.size():
 		var b := map.spot_world(0, i)
 		var r := map.spot_world(1, i)
@@ -65,7 +68,7 @@ func _run() -> void:
 	map.ring_clicked.emit(1)
 	_check(chosen.back() == 0, "after placing, clicks don't change the spot")
 	_check(panel._cards[1].button.disabled, "after placing, the cards are locked")
-	_check(map.shown_teams == [0] and map.half_labels[1] == "Enemy half", "players never see the enemy's half")
+	_check(map.shown_teams == [0] and map.half_labels[1] == "Enemy Half", "players never see the enemy's half")
 	panel.set_placed(false)
 
 	# Teammate: clicks ping instead of picking.
@@ -81,7 +84,7 @@ func _run() -> void:
 	_check(map.pings[1] == 3, "the ping flashes on the map")
 	panel.set_team_state(1, -1, 2)
 	_check(map.hovers[1] == 2, "teammates see the captain's hover")
-	_check(map.shown_teams == [1] and map.half_labels[1] == "Your half", "red players see their own half")
+	_check(map.shown_teams == [1] and map.half_labels[1] == "Your Half", "red players see their own half")
 
 	# Spectator: both teams at once, Fog Of War per team.
 	panel.setup(JammerPickPanel.Role.SPECTATOR, 0)
@@ -95,8 +98,9 @@ func _run() -> void:
 	panel.fog_changed.connect(func(): fog_events[0] += 1)
 	panel._fog_buttons[2][0].pressed.emit()
 	_check(panel.fog == 1 and map.shown_teams == [1], "Red View shows only red's spot")
+	_check(panel._col_status[0].text == "Hidden" and panel._col_status[1].text != "Hidden", "fog hides only the other side's status")
 	_check(Game.spectate_team == -1, "the panel's fog leaves the match vision alone")
-	_check(map.half_labels[0] == "Hidden from Red", "Red View labels blue's half hidden")
+	_check(map.half_labels[0] == "Hidden From Red", "Red View labels blue's half hidden")
 	_check(panel._cols[0].is_empty() and panel._cols[1].size() == 5, "Red View hides blue's list")
 	panel._fog_buttons[0][0].pressed.emit()
 	_check(panel.fog == -1 and map.shown_teams.size() == 2, "Off shows both again")

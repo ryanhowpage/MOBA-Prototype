@@ -2,8 +2,9 @@ class_name ObjectiveTimersPanel
 extends Control
 ## Top left: when the neutral objectives your team knows about come back
 ## (core/objective_timers.gd), one row each, soonest first: major camps,
-## Salvage drones and the Relay gate. Hidden when nothing is counting down.
-## A camp's timer only shows if your team saw it cleared. Read-only.
+## Salvage drones and the Relay Gate. Hidden when nothing is counting down.
+## A camp's timer only shows if your team saw it cleared. The header also counts
+## the relay cells your team has stored (core/team_cells.gd). Read-only.
 
 const ROW_H := 18.0
 const WIDTH := 270.0
@@ -46,18 +47,48 @@ func label_at(at: Vector2) -> String:
 	return ObjectiveTimers.label(list[i], champ.team)
 
 
+## How tall the drawn panel is, 0 when there is nothing to show.
+func height() -> float:
+	return _height_of(entries().size())
+
+
+func _height_of(rows: int) -> float:
+	if rows == 0 and not _has_cells():
+		return 0.0
+	return 22.0 + rows * ROW_H + 4.0
+
+
+func _has_cells() -> bool:
+	return champ != null and is_instance_valid(champ) \
+			and TeamCells.KINDS.any(func(kind: String) -> bool: return TeamCells.stored(champ.team, kind) > 0)
+
+
+## The team's stored cells, right-aligned in the header: "Power 1  Signal 2".
+func _draw_cells(font: Font) -> void:
+	var right := WIDTH - 10.0
+	for kind in ["signal", "power"]:
+		var n := TeamCells.stored(champ.team, kind)
+		if n == 0:
+			continue
+		var s := "%s %d" % [kind.capitalize(), n]
+		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		_text(font, Vector2(right - w, 16), s, 13, TeamCells.color(kind), HORIZONTAL_ALIGNMENT_LEFT)
+		right -= w + 10.0
+
+
 func _draw() -> void:
 	var list := entries()
-	if list.is_empty():
+	var h := _height_of(list.size())
+	if h == 0.0:
 		return
 	var font := get_theme_default_font()
-	var h := 22.0 + list.size() * ROW_H + 4.0
 	draw_style_box(_panel, Rect2(0, 0, WIDTH, h))
-	_text(font, Vector2(10, 16), "Objective Respawns", 13, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT)
+	_draw_cells(font)
+	_text(font, Vector2(10, 16), "Stored Cells" if list.is_empty() else "Objective Respawns", 13, DarkRelay.SIGNAL, HORIZONTAL_ALIGNMENT_LEFT)
 	for i in list.size():
 		var e: Dictionary = list[i]
 		var y := 22.0 + i * ROW_H + 13.0
-		var col := Game.team_color(int(e["side"])).lightened(0.25) if str(e.get("kind")) == "camp" and Game.is_team(int(e.get("side", -1))) \
+		var col := Game.team_color(int(e["side"])).lightened(0.25) if str(e.get("kind")) in ["camp", "lane_gate"] and Game.is_team(int(e.get("side", -1))) \
 			else ThreeLaneMap.PIT_GLOW.lightened(0.3)
 		_text(font, Vector2(10, y), ObjectiveTimers.label(e, champ.team), 13, col, HORIZONTAL_ALIGNMENT_LEFT)
 		var left := float(e["at"]) - Game.match_time

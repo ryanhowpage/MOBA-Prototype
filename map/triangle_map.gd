@@ -6,7 +6,7 @@ extends RefCounted
 ## at its ends, two towers and a gate per team on each of its two lanes, two
 ## core towers and a core per base, one jungle zone per team between its two
 ## lanes (three minor camps and a major camp) shaped by solid hull blocks and
-## brush clouds like Relay Prime's jungle, the Relay gate pit at the center
+## brush clouds like Relay Prime's jungle, the Relay Gate pit at the center
 ## and, on modes with Salvage drones, three drone pockets, one between each
 ## pair of jungles. A low rim runs round the deck and Game.map_bounds keeps
 ## everyone on it.
@@ -69,8 +69,14 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 	BaseWalls.build(parent, base_walls, func(p: Vector3) -> Color: return Game.team_color(BaseWalls.nearest_team(p, centers)))
 	DeltaLook.base_walls(parent)
 	DeltaLook.light(parent)
+	var strips: Array = []
 	for i in lanes.size():
-		_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i))
+		strips.append(_lane_strip(parent, lanes[i], i, BaseWalls.strip_points(lanes[i], layout, i)))
+	if Game.presentation:
+		var side_strip := SideLaneStrip.new()
+		side_strip.name = "SideLaneStrip"
+		side_strip.strips = strips
+		parent.add_child(side_strip)
 
 	var result := {"layout": layout, "lanes": lanes}
 	for t in Game.TEAMS:
@@ -135,16 +141,17 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 			"lanes": own_lanes,
 		}
 
-	# The Relay gate at the center, the same distance from every base, and the
+	# The Relay Gate at the center, the same distance from every base, and the
 	# three drone pockets between the jungles.
 	var relay := layout.world(layout.relay_pit, Game.TEAM_BLUE)
 	var gate_on: bool = Game.mode_rules().relay_gate
 	if gate_on:
 		_pit(parent, relay, layout.pit_radius, "RELAY GATE")
-		var portal := NpcModels.relay_gate()
-		parent.add_child(portal)
-		portal.global_position = relay
-		portal.scale = Vector3.ONE * 0.8
+		if Game.presentation:
+			var portal := NpcModels.relay_gate()
+			parent.add_child(portal)
+			portal.global_position = relay
+			portal.scale = Vector3.ONE * 0.8
 	var pockets: Array = []
 	for i in 3:
 		pockets.append(layout.pocket(i))
@@ -158,7 +165,7 @@ static func build(parent: Node3D, layout: TriangleLayout) -> Dictionary:
 		# No drones on this mode: the pockets are open ground (with brush)
 		# between the jungles, not objectives.
 		result["pits"] = {"relay": relay, "radius": layout.pit_radius}
-	# No Relay gate on this mode: the center is open ground ("center" marks it),
+	# No Relay Gate on this mode: the center is open ground ("center" marks it),
 	# with the capture reactor on it when the mode has one.
 	if not gate_on:
 		result["pits"].erase("relay")
@@ -210,7 +217,7 @@ static func _terrain(parent: Node3D, layout: TriangleLayout, base_walls := Packe
 	if not blocks.is_empty():
 		Game.walls = LaneWalls.new(base_walls, layout.wall_thickness, PackedVector3Array(), layout.corner_cut, blocks)
 		DeltaLook.blocks(root, layout, blocks)
-	var clouds := layout.all_images(layout.clouds)
+	var clouds := layout.all_clouds()
 	Game.clouds = clouds
 	DeltaLook.clouds(root, clouds)
 
@@ -341,9 +348,9 @@ const DECK_PLAZA_RADIUS := 19.2
 ## Lane plating as on the 5v5 map: one unbroken ribbon per lane with round
 ## bends (map/lane_ribbon.gd). The edge strips take the color of the end of
 ## the lane they are nearer, with the signal-white line at the midpoint.
-static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> void:
+static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVector3Array) -> MeshInstance3D:
 	if not Game.presentation:
-		return  # The dedicated server draws nothing.
+		return null  # The dedicated server draws nothing.
 	var mi := MeshInstance3D.new()
 	mi.name = "LaneStrip%d" % index
 	mi.mesh = LaneRibbon.mesh(pts, lane.width, lane.width * 0.5)
@@ -351,6 +358,7 @@ static func _lane_strip(parent: Node3D, lane: Lane, index: int, pts: PackedVecto
 	mi.material_override = DeltaLook.lane_material(lane)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
+	return mi
 
 
 static func _pit(parent: Node3D, pos: Vector3, r: float, label: String) -> void:

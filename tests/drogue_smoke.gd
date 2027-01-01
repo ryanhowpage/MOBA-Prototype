@@ -80,6 +80,19 @@ func _ready() -> void:
 	var hit1 := hp0 - t.hp
 	await get_tree().create_timer(0.3).timeout
 	check(absf((hp0 - t.hp) - hit1 * 1.5) < 3.0, "from behind, Pod Spike hits again for 50%% (%.1f vs %.1f)" % [hp0 - t.hp, hit1 * 1.5])
+	var blocker := voyager("glass", Game.TEAM_RED)
+	blocker.position = t.position
+	blocker.set_process(false)
+	face(blocker, Vector3.RIGHT)
+	blocker.parry_time = 1.0
+	var blocked_hp := blocker.hp
+	hp0 = t.hp
+	DrogueKit.pod_spike(c, c.abilities.Q, Vector3.RIGHT)
+	hit1 = hp0 - t.hp
+	await get_tree().create_timer(0.3).timeout
+	check(blocker.parry_time == 0 and blocker.hp == blocked_hp, "Parry cancels both Pod Spike hits")
+	check(hit1 > 0 and absf(hp0 - t.hp - hit1 * 1.5) < 3.0, "another target still takes both hits")
+	blocker.free()
 	t.position = Vector3.RIGHT * 4.5
 	c.cooldowns.Q = 0.0
 	hp0 = t.hp
@@ -90,6 +103,13 @@ func _ready() -> void:
 	t.position = Vector3.RIGHT * 1.2
 	check(c.cast("W", c.position), "Radar Blackout casts")
 	check(c.stealthed and c.drogue_blackout, "Radar Blackout hides Drogue and readies the slow")
+	var shot := Projectile.new()
+	shot.setup(c, t, 10.0, 20.0, Color.WHITE)
+	add_child(shot)
+	t.enter_stasis(0.1)
+	shot._process(1.0)
+	check(c.drogue_blackout, "a projectile blocked by stasis keeps the next-hit slow ready")
+	t._tick_status(0.1)
 	c._release_attack(t)
 	check(not c.stealthed, "attacking ends the stealth")
 	c._on_attack_landed(t, 10.0)

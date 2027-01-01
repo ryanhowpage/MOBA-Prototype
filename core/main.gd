@@ -51,13 +51,28 @@ var _surrender: SurrenderVote = null
 func _ready() -> void:
 	Game.reset()
 	LeavePrompt.preload_menu()
+	if FirstMatches.current > 0:
+		FirstMatches.current = FirstMatches.stage()
 	if Game.picked_champion == null:
-		var select := ChampionSelect.new()
-		select.setup = SETUP
-		select.confirmed.connect(_on_champion_confirmed.bind(select))
-		add_child(select)
+		_open_select()
 		return
 	_start_match()
+
+
+## Voyager select: the short one for a new player's first match, else the full
+## one. `marked` is the Voyager picked when it opens.
+func _open_select(marked := FirstMatches.take_mark()) -> void:
+	var short := FirstMatches.hides("voyagers")
+	var select: Node = FirstMatchSelect.new() if short else ChampionSelect.new()
+	select.marked = marked
+	if not short:
+		select.setup = SETUP
+	select.confirmed.connect(_on_champion_confirmed.bind(select))
+	select.all_options_pressed.connect(func(voyager: String) -> void:
+		FirstMatches.skip()
+		select.queue_free()
+		_open_select(voyager))
+	add_child(select)
 
 
 func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) -> void:
@@ -73,7 +88,8 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	var picked_map = select.get("picked_map")
 	Game.picked_map = picked_map if picked_map is String else ""
 	Game.picked_bot_champions = select.bot_champions.duplicate(true)
-	Game.picked_random_bots = select.get("random_bots") == true
+	# The Delta has no usual teams: bots you didn't pick play random Voyagers.
+	Game.picked_random_bots = select.get("random_bots") == true or SETUP.team_count() == 3
 	var prime := SETUP.team_count() == 2 and MatchSetup.two_team_map(team_size, Game.picked_map) == MatchSetup.MAP_PRIME
 	Game.picked_bot_lanes = select.bot_lanes.duplicate(true) if prime else [[], [], []]
 	var ids = select.get("relic_ids")
@@ -137,7 +153,7 @@ func _start_match() -> void:
 	player.player_name = PlayerProfile.player_name()
 	player.set_meta("ward_look", AccountProgress.worn_style("ward"))
 	Game.player = player
-	# Relay gate relic loadouts: yours from champion select, bots by class.
+	# Relay Gate relic loadouts: yours from champion select, bots by class.
 	for team_list in rosters:
 		for c in team_list:
 			c.relic_loadout = Relics.default_loadout(c.data.champion_class)
@@ -174,7 +190,6 @@ func _start_match() -> void:
 
 	var hud := Hud.new()
 	hud.champ = player
-	hud.enemy = red[0] if red.size() > 0 else null
 	add_child(hud)
 	controller.hud = hud
 	_match_hud = hud
@@ -254,6 +269,10 @@ func change_voyager() -> void:
 ## The post-game Play Again button and the restart key: the same match again
 ## with the same pick.
 func play_again() -> void:
+	# The plan's later matches open new choices on Voyager select.
+	if FirstMatches.current > 0 and FirstMatches.stage() > maxi(2, FirstMatches.current):
+		change_voyager()
+		return
 	_reload_match()
 
 
@@ -344,6 +363,8 @@ func _physics_process(delta: float) -> void:
 	# The Spire's Beacon: no team systems there to tick it.
 	if Game.team_systems == null and Game.reactor() != null:
 		Game.reactor().tick(delta)
+	if Game.mode_rules().gate_rebuild_seconds > 0.0:
+		LaneGate.tick_rebuilds(self)
 	_wave_timer -= delta
 	if _wave_timer <= 0.0:
 		_wave_timer = WAVE_INTERVAL
@@ -387,6 +408,7 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	MapAtmosphere.attach(self, Game.map_id, map_info,
 		THREE_LANE.river_width * 0.5 if Game.map_id == MatchSetup.MAP_PRIME else 0.0)
 	MapSkin.apply(self, AccountProgress.worn_style("map"))
+	FxLights.mark_ground(self)
 
 
 func _team_size() -> int:
@@ -518,13 +540,15 @@ func _spawn_wave() -> void:
 			Game.reactor().take_wave(team, mults)
 		for li in Game.lanes.size():
 			# Triangle: each base sends waves down its own two lanes only.
-			if not Game.lanes[li].has_team(team):
+			# (The side lane fills two slots; each team spawns at its own end.)
+			if not Game.lanes[li].has_team(team) or map_info[team]["minion_spawns"][li] == null:
 				continue
-			# Last team standing: nothing left to push toward a knocked-out team.
+			# Last team standing without a side lane (ModeRules.final_duel_side_lane):
+			# nothing left to push toward a knocked-out team.
 			if Game.is_eliminated(Game.lanes[li].enemy_of(team)):
 				continue
 			for i in kinds.size():
-				var timer := get_tree().create_timer(i * SPAWN_STAGGER, false, _physics_wave_timers)
+				var timer := Game.match_timer(i * SPAWN_STAGGER, _physics_wave_timers)
 				timer.timeout.connect(_spawn_minion.bind(kinds[i], team, li, mults))
 
 
@@ -536,6 +560,9 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# team or the one down this lane was knocked out since the wave began.
 	if Game.is_eliminated(team) or Game.is_eliminated(lane.enemy_of(team)):
 		return
+	var spawn = map_info[team]["minion_spawns"][lane_index]
+	if spawn == null:
+		return
 	var m := Minion.new()
 	m.configure(kind, team)
 	m.lane_z = randf_range(-1.2, 1.2)
@@ -543,18 +570,17 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 	# Behind a fallen enemy gate, this team's minions come out as super minions.
 	var enemy := lane.enemy_of(team)
 	var layout: MapLayout = TRIANGLE if Game.team_count == 3 else THREE_LANE
-	var final_duel: bool = Game.mode_rules().final_duel_super_minions and Game.in_final_duel()
+	var rules := Game.mode_rules()
+	var final_duel: bool = Game.in_final_duel() and (rules.final_duel_super_minions if lane.parts.is_empty() else rules.final_duel_side_super_minions)
 	if lane.gate_down[enemy] or final_duel or Game.in_overtime():
 		m.make_super(layout.super_minion_hp_mult, layout.super_minion_damage_mult)
 	if not mults.is_empty():
 		m.reinforce(mults["hp"], mults["damage"])
 	# Per-mode lane gold (ModeRules.minion_gold_mult; The Delta pays more).
-	var gold_mult: float = Game.mode_rules().minion_gold_mult
+	var gold_mult: float = rules.minion_gold_mult
 	if gold_mult != 1.0:
 		m.gold_value = int(round(m.gold_value * gold_mult))
 	add_child(m)
-	var spawns: Array = map_info[team]["minion_spawns"]
-	var spawn: Vector3 = spawns[lane_index]
 	m.global_position = spawn + lane.normal_at(lane.progress(spawn)) * m.lane_z
 
 
@@ -567,28 +593,19 @@ func _spawn_minion(kind: String, team: int, lane_index := 0, mults := {}) -> voi
 ## the whole picture on top.
 func _build_environment() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -30, 0)
+	sun.rotation_degrees = MapLook.KEY_ANGLES
 	sun.shadow_enabled = Display.shadow_quality != 0
 	Display.shadows_enabled_changed.connect(sun.set_shadow)
-	# The camera never sees more than ~60 m of ground, so spend the shadow
-	# map there: sharper shadow edges with less stair-stepping.
-	sun.directional_shadow_max_distance = 70.0
-	sun.light_color = Color(0.78, 0.84, 1.0)
-	sun.light_energy = 1.05
+	if Game.presentation:
+		SunShadow.fit(sun)
 	add_child(sun)
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = DarkRelay.VOID
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.55, 0.55, 0.85)
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
 	env.glow_strength = 1.0
 	env.glow_bloom = 0.0
-	env.glow_hdr_threshold = 1.0
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
 	env.adjustment_enabled = true
 	env.adjustment_brightness = Display.brightness
@@ -605,12 +622,10 @@ func _build_environment() -> void:
 			PostFx.apply_grade(env, "")
 		_post_outline = PostFx.outline_pass(self)
 		PostFx.sync(env, _post_outline, Display.post_quality)
-		if not Display.post_quality_changed.is_connected(_on_post_quality_changed):
-			Display.post_quality_changed.connect(_on_post_quality_changed)
+		Display.post_quality_changed.connect(_on_post_quality_changed)
 	else:
 		env.ssao_enabled = false
-	if not Display.brightness_changed.is_connected(_on_brightness_changed):
-		Display.brightness_changed.connect(_on_brightness_changed)
+	Display.brightness_changed.connect(_on_brightness_changed)
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -627,10 +642,14 @@ func _on_post_quality_changed(level: int) -> void:
 
 ## Leaving the match: stop following the Display settings at once, so a
 ## change in the frame before this node is freed doesn't reach it.
-func _exit_tree() -> void:
+func retire_match_state() -> void:
 	if _loading:  # left while it was still loading
 		_loading = false
 		Game.offline_loading = false
+
+
+func _exit_tree() -> void:
+	retire_match_state()
 	if Display.post_quality_changed.is_connected(_on_post_quality_changed):
 		Display.post_quality_changed.disconnect(_on_post_quality_changed)
 	if Display.brightness_changed.is_connected(_on_brightness_changed):

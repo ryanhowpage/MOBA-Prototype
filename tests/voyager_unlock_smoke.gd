@@ -180,8 +180,16 @@ func _test_skins() -> void:
 	wrong.append_array(known.keys())
 	_check(wrong.is_empty(), "progression.json and voyager_skins.json list the same skins (%s)" % ", ".join(wrong))
 	for kind: String in Cosmetics.KINDS:
-		_check(catalog.styles[kind] == Cosmetics.catalog()[kind].keys(), "progression.json and cosmetics.json list the same %ss" % kind)
-		for style_id: String in catalog.styles[kind]:
+		var ids: Array = Cosmetics.catalog()[kind].keys()
+		_check(catalog.styles[kind] == ids.filter(func(s: String) -> bool: return not Cosmetics.with_skin(kind, s)), "progression.json and cosmetics.json list the same %ss" % kind)
+		var due := VoyagerSkins.catalog().keys().filter(func(s: String) -> bool: return kind in Cosmetics.WITH_SKIN and int(VoyagerSkins.catalog()[s].tier) >= Cosmetics.WITH_SKIN[kind])
+		var got := ids.filter(func(s: String) -> bool: return Cosmetics.with_skin(kind, s))
+		due.sort()
+		got.sort()
+		_check(due == got, "every skin that brings a %s has one, and no other (%d)" % [kind, got.size()])
+		if kind == "ward":
+			_check(got.all(func(s: String) -> bool: return s in SharedGear.WARD_SKINS), "a skin's ward is a model of its own")
+		for style_id: String in ids:
 			_check(Cosmetics.item_name(kind, style_id) != "" and (kind != "banner" or Cosmetics.banner(style_id) != null) and (kind != "map" or Cosmetics.map_art(style_id) != null), "%s %s has a name and its art" % [kind, style_id])
 	_check(Cosmetics.item_name("title", "later") == "" and Cosmetics.banner("later") == null and Cosmetics.ward_colors("later").is_empty() and Cosmetics.map_art("later") == null, "an unknown title, banner, ward look or map look shows nothing")
 	_check(Cosmetics.item_name("title", "ace:rivet") == "Rivet Ace" and Cosmetics.item_name("title", "adept:keel") == "Keel Adept" and ["ace:nobody", "king:rivet", "ace:../x", "ace:"].all(func(t: String) -> bool: return Cosmetics.item_name("title", t) == ""), "Voyager titles read as names, and a made-up one shows nothing")
@@ -228,9 +236,9 @@ func _ward_head(ward: Ward) -> Color:
 
 func _test_mastery() -> void:
 	var state := {"mastery": {"xp": {"vesper": 1900.0}, "ranks": [200.0, 800.0, 1800.0, 4000.0, 8000.0], "skin_rank": 3.0}}
-	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
+	_check(ProfileScreen.mastery_text(state, "vesper") == "Mastery 3 Of 5  ·  1,900 / 4,000 XP" and ProfileScreen.mastery_text(state, "rime").begins_with("Mastery 0"), "mastery line")
 	state.mastery.rewards = [{"rank": 1.0, "credits": 50.0}, {"rank": 3.0, "title": "", "credits": 0.0}, {"rank": 5.0, "title": "ace", "credits": 300.0}]
-	_check(ProfileScreen.mastery_text(state, "rime").ends_with("Next: 50 Credits") and ProfileScreen.mastery_reward(state.mastery, 3, "rime") == "their skin" and ProfileScreen.mastery_reward(state.mastery, 5, "rivet") == "the title Rivet Ace and 300 Credits", "what the next mastery rank gives")
+	_check(ProfileScreen.mastery_text(state, "rime").ends_with("Next: 50 Credits") and ProfileScreen.mastery_reward(state.mastery, 3, "rime") == "Their Skin" and ProfileScreen.mastery_reward(state.mastery, 5, "rivet") == "The Title Rivet Ace And 300 Credits", "what the next mastery rank gives")
 	_check(ProfileScreen.mastery_text({}, "vesper") == "" and ProfileScreen.time_left(90000) == "1 day" and ProfileScreen.time_left(7300) == "2 hours" and ProfileScreen.time_left(5) == "1 minute", "no mastery without an answer, and time left")
 
 

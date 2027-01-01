@@ -25,6 +25,8 @@ extends CanvasLayer
 ## step through them).
 
 signal confirmed(pick: ChampionData, team_size: int)
+## A new player wants every option, with `voyager` (its id) picked.
+signal all_options_pressed(voyager: String)
 
 const FACTION_COLORS := {"Halcyon": DarkRelay.UI_LINE, "Kestrel": Color(1.0, 0.66, 0.3), "Drifter": Color(0.62, 0.5, 0.85), "Home": Color(1.0, 0.9, 0.62)}
 const DATA_DIR := "res://data/"
@@ -35,8 +37,6 @@ const CARD_PORTRAIT := 38
 ## including when UI scaling leaves fewer than 1280x720 logical pixels.
 const DESIGN_SIZE := Vector2(1600, 900)
 const GRID_COLUMNS := 8
-## Rows of cards the champion window shows before it scrolls.
-const GRID_VISIBLE_ROWS := 2
 ## Icon size in the dropdowns and their lists.
 const ICON := 24
 ## Portrait size in the bot Voyager dropdowns.
@@ -45,8 +45,6 @@ const BOT_PORTRAIT := 28
 const MODE_DELTA := -3
 ## Mode dropdown metadata for 5v5 on The Spire (5v5 is Relay Prime otherwise).
 const MODE_SPIRE_FIVE := -4
-const COL_BG := DarkRelay.VOID
-const COL_BORDER := Color(0.24, 0.29, 0.4, 0.9)
 const COL_DIM := Color(0.72, 0.74, 0.8)
 
 ## Set by main.gd before the screen is added.
@@ -84,9 +82,6 @@ var _grid_scroll: ScrollContainer
 var _filter := preload("res://ui/voyager_filter.gd").new()
 var _grid: GridContainer
 var _col: VBoxContainer
-## Rows of cards the champion window shows (GRID_VISIBLE_ROWS, or 1 in a
-## short window).
-var _visible_rows := GRID_VISIBLE_ROWS
 var _root: VBoxContainer
 ## The open bot Voyager picker window, if any (ui/bot_voyager_picker.gd).
 var _bot_picker: Control = null
@@ -108,8 +103,6 @@ var _header := preload("res://ui/voyager_select_header.gd").new()
 var jammer_spots: Array = [-1, -1]
 ## The offline Jammer pick (you are your team's captain; red's bots pick at random).
 var _jammer := JammerPickPanel.new()
-## Tests: run the Jammer pick even before data/jammer_rules.tres exists.
-var jammer_forced := false
 var _jammer_on := false
 var _jammer_left := 0.0
 ## [team][slot] -> {"champ": OptionButton, "lane": OptionButton} (null for you).
@@ -136,6 +129,13 @@ var reactor_page := {}
 var reactor_slot := -1
 ## Off in tests: the Reactor reads and writes no saved pages.
 var reactor_saves := true
+## Voyager id picked when the screen opens ("" for the match setup's).
+var marked := ""
+## Matches 2 and 3 of a new player's plan (core/first_matches.gd): what the
+## game sets for them stays off this screen. The link on the bottom bar ends
+## the plan and brings every option back.
+var _guided := false
+var _all_options: LinkButton
 var _reactor_tile: Button
 var _reactor_panel: ReactorPanel = null
 ## Card under the mouse (-1 for none) and the floating card beside it.
@@ -157,6 +157,12 @@ func _ready() -> void:
 		_team_size = clampi(setup.team_size, 1, setup.max_team_size())
 		if setup.blue_team.size() > 0:
 			_selected = maxi(0, _index_of(setup.blue_team[0]))
+	for i in _champions.size():
+		if marked != "" and _champions[i].resource_path.get_file().get_basename() == marked:
+			_selected = i
+	_guided = not online and FirstMatches.hides("bots")
+	if _guided:
+		reactor_saves = false
 	if Game.picked_team_size > 0 and setup != null:
 		_team_size = clampi(Game.picked_team_size, 1, setup.max_team_size())
 	if not online:
@@ -184,6 +190,14 @@ func _ready() -> void:
 	_refresh()
 	_layout.call_deferred()
 	get_viewport().size_changed.connect(_layout)
+	add_to_group("voyager_select")
+	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_layout)
+	if _guided and marked != "":
+		# The rows have their heights a frame later: bring the marked card up.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if is_inside_tree():
+			_grid_scroll.ensure_control_visible(_cards[_selected])
 
 
 ## Every ChampionData resource in res://data/, sorted by name.
@@ -236,7 +250,7 @@ func _build() -> void:
 
 	col.add_child(_header)
 	_mode_status = _header.status
-	_header.mode_label.text = "Online Match on %s" % server_name if online else "Offline vs Bots"
+	_header.mode_label.text = "Online Match On %s" % server_name if online else "Offline vs Bots"
 	_mode_status.text = "Pick your Voyager. Click a bot seat to set its Voyager and lane."
 
 	col.add_child(_board)
@@ -277,7 +291,7 @@ func _build() -> void:
 	options.add_theme_constant_override("separation", 8)
 	bar.add_child(options)
 	var mode_box := HBoxContainer.new()
-	mode_box.visible = not online
+	mode_box.visible = not online and not _guided
 	mode_box.add_theme_constant_override("separation", 8)
 	options.add_child(mode_box)
 	_mode_pick = _dropdown(152.0, "Team size and map")
@@ -307,8 +321,9 @@ func _build() -> void:
 		var settings := ConfigFile.new()
 		random_bots = Game.picked_random_bots
 		if DisplayServer.get_name() != "headless":
+			# Not the last match's flag: The Delta always sets that one.
 			settings.load(BOT_SETUP_CONFIG)
-			random_bots = settings.get_value("bots", "random_voyagers", random_bots) == true
+			random_bots = settings.get_value("bots", "random_voyagers", false) == true
 		_random_box = CheckBox.new()
 		_random_box.focus_mode = Control.FOCUS_NONE
 		_random_box.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
@@ -324,13 +339,11 @@ func _build() -> void:
 	# Utility spells: two of the pool, on D and F.
 	_spell_picker = SpellPicker.new()
 	_spell_picker.button_width = 124.0
-	_spell_picker.show_suggested = false
-	_spell_picker.show_heading = false
 	_spell_picker.ids = spell_ids.duplicate()
 	_spell_picker.changed.connect(_on_spells_changed)
 	_spell_picker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	options.add_child(_spell_picker)
-	# Relay gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
+	# Relay Gate relic loadout (5v5 only): 3 of the 8, one dropdown each.
 	_relic_row = HBoxContainer.new()
 	_relic_row.add_theme_constant_override("separation", 8)
 	options.add_child(_relic_row)
@@ -380,6 +393,8 @@ func _build() -> void:
 	_filler.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	options.add_child(_filler)
 	_show_lineup(false)
+	if _guided:
+		_add_guide(options)
 
 	_start.text = "Join Match  (Enter)" if online else "Start Match  (Enter)"
 	_start.focus_mode = Control.FOCUS_NONE
@@ -398,12 +413,38 @@ func _build() -> void:
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_build_bots()
 	_hover_card = ChampionHoverCard.new()
-	_hover_card.hint = "Shift + scroll to see each ability"
+	_hover_card.hint = "Shift + Scroll To See Each Ability"
 	# Its own unscaled layer: it places itself in window pixels.
 	var hover_layer := CanvasLayer.new()
 	hover_layer.layer = layer + 1
 	add_child(hover_layer)
 	hover_layer.add_child(_hover_card)
+
+
+## What the game sets for a new player, and the link to every option, before
+## the Start button.
+func _add_guide(options: HBoxContainer) -> void:
+	var rest := DarkRelay.label(FirstMatches.set_for_you(), DarkRelay.FS_BODY, DarkRelay.TEXT_2)
+	options.add_child(rest)
+	options.move_child(rest, _lineup.get_index())
+	var note := DarkRelay.label("✓ Set For You", DarkRelay.FS_SUB - 1, DarkRelay.GOOD)
+	options.add_child(note)
+	options.move_child(note, rest.get_index())
+	_all_options = LinkButton.new()
+	_all_options.name = "AllOptions"
+	_all_options.text = "Show All Options"
+	_all_options.tooltip_text = "Ends the first matches plan and opens the normal Voyager select. Settings can bring it back."
+	_all_options.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	_all_options.focus_mode = Control.FOCUS_NONE
+	_all_options.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_all_options.add_theme_font_size_override("font_size", 16)
+	_all_options.add_theme_color_override("font_color", DarkRelay.UI_LINE)
+	_all_options.pressed.connect(func() -> void:
+		all_options_pressed.emit(_champions[_selected].resource_path.get_file().get_basename()))
+	options.add_child(_all_options)
+	_board.allies.hide()
+	_board.opponents.hide()
+	_reactor_tile.hide()
 
 
 ## Fits the screen to the window (1280x720 and up). The screen is laid out
@@ -415,6 +456,8 @@ func _layout() -> void:
 	if _root == null:
 		return
 	var win: Vector2 = get_viewport().get_visible_rect().size
+	offset.y = RankedClient.instance(get_tree()).overlay.menu_room()
+	win.y -= offset.y
 	var k := maxf(0.01, minf(win.x / DESIGN_SIZE.x, win.y / DESIGN_SIZE.y))
 	scale = Vector2(k, k)
 	_fit_root()
@@ -436,7 +479,7 @@ func _fit_root() -> void:
 	if _root == null:
 		return
 	_root.position = Vector2.ZERO
-	_root.size = get_viewport().get_visible_rect().size / scale.x
+	_root.size = (get_viewport().get_visible_rect().size - offset) / scale.x
 	if _bot_picker != null:
 		_bot_picker.position = Vector2.ZERO
 		_bot_picker.size = _root.size
@@ -450,7 +493,7 @@ func _fit_root() -> void:
 
 ## Mouse position in the layer's own (unscaled) coordinates.
 func _local_mouse() -> Vector2:
-	return get_viewport().get_mouse_position() / scale
+	return (get_viewport().get_mouse_position() - offset) / scale
 
 
 func _make_card(i: int, d: ChampionData) -> PanelContainer:
@@ -460,12 +503,10 @@ func _make_card(i: int, d: ChampionData) -> PanelContainer:
 
 
 func _on_card_input(event: InputEvent, i: int) -> void:
-	if event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_select(i)
 		if event.double_click:
-			_select(i)
 			_confirm()
-		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_select(i)
 
 
 func _apply_filter() -> void:
@@ -475,7 +516,7 @@ func _apply_filter() -> void:
 		if first < 0 and _cards[i].visible:
 			first = i
 	_filter.empty.visible = first < 0
-	_start.disabled = first < 0 and not _is_spire_mode()
+	_start.disabled = first < 0
 	if first >= 0 and not _cards[_selected].visible:
 		_select(first)
 
@@ -494,7 +535,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _spire != null:
 		if event.is_action_pressed("ui_cancel"):
-			_close_spire()
+			_back_pressed()
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey and event.pressed and not event.echo):
@@ -531,7 +572,8 @@ func _process(delta: float) -> void:
 		return
 	if _spire != null:
 		_header.show_time(_spire.time_left, true)
-		_spire.tick(delta)
+		if not get_tree().has_group("match_loading"):
+			_spire.tick(delta)
 		return
 	var at := -1
 	var mouse := _local_mouse()
@@ -554,7 +596,7 @@ func _set_hover(i: int) -> void:
 		_hover_card.show_for(null, Rect2())
 	else:
 		var r: Rect2 = _cards[i].get_global_rect()
-		_hover_card.show_for(_champions[i], Rect2(r.position * scale, r.size * scale))
+		_hover_card.show_for(_champions[i], Rect2(offset + r.position * scale, r.size * scale))
 
 
 ## Shift + mouse wheel over a card steps through its passive and abilities
@@ -569,7 +611,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	var r: Rect2 = _cards[_hover].get_global_rect()
-	_hover_card.show_for(_champions[_hover], Rect2(r.position * scale, r.size * scale))
+	_hover_card.show_for(_champions[_hover], Rect2(offset + r.position * scale, r.size * scale))
 	get_viewport().set_input_as_handled()
 
 
@@ -643,6 +685,12 @@ func _set_team_size(n: int) -> void:
 	if setup != null:
 		setup.mode = MatchSetup.Mode.CLASSIC
 	_team_size = n
+	_rebuild_mode()
+
+
+func _rebuild_mode() -> void:
+	if _spire != null:
+		_close_spire()
 	_build_bots()
 	_refresh()
 	_layout()
@@ -673,15 +721,14 @@ func _set_three_teams() -> void:
 		return
 	setup.mode = MatchSetup.Mode.THREE_TEAMS
 	_team_size = MatchSetup.THREE_TEAM_SIZE
-	_build_bots()
-	_refresh()
-	_layout()
+	_rebuild_mode()
 
 
 ## The team panels: your team on the left, the others stacked on the right.
 ## Each seat shows a round portrait; each bot seat has a Voyager dropdown
 ## and, on the 5v5 map, a lane dropdown (Top, Mid, Bottom or Jungle).
-## "Auto" keeps the roster's Voyager and the map's usual lane.
+## "Auto" keeps the roster's Voyager (a random one on The Delta) and the map's
+## usual lane.
 func _build_bots() -> void:
 	if _random_box != null and _random_box.get_parent() != null:
 		_random_box.get_parent().remove_child(_random_box)
@@ -690,6 +737,11 @@ func _build_bots() -> void:
 			column.remove_child(child)
 			child.queue_free()
 	_bot_controls = [[], [], []]
+	if _is_spire_mode():
+		# The pool draws its own teams. Keep the toggle for a later switch to Prime.
+		_random_box.hide()
+		add_child(_random_box)
+		return
 	var lanes := _map_id() == MatchSetup.MAP_PRIME
 	for team in _teams():
 		var team_box := VoyagerSelectLayout.team_panel(team, "%s Team" % Game.team_name(team))
@@ -717,6 +769,7 @@ func _build_bots() -> void:
 			champ_pick.add_theme_font_size_override("font_size", DarkRelay.FS_MICRO)
 			# The button shows the name only; the list shows portraits.
 			champ_pick.add_theme_constant_override("icon_max_width", 16)
+			champ_pick.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			champ_pick.get_popup().add_theme_constant_override("icon_max_width", BOT_PORTRAIT)
 			champ_pick.add_item("Auto")
 			for d in _champions:
@@ -774,7 +827,7 @@ func _on_bot_champion(index: int, team: int, slot: int) -> void:
 ## stays the seat's record of its pick, so picking selects an item on it.
 func _open_bot_picker(button: OptionButton, team: int, slot: int) -> void:
 	button.get_popup().hide.call_deferred()
-	if _bot_picker != null or random_bots:
+	if _bot_picker != null or _all_random():
 		return
 	var taken := []
 	for d in _champions:
@@ -811,6 +864,12 @@ func _three() -> bool:
 	return setup != null and setup.mode == MatchSetup.Mode.THREE_TEAMS and not online
 
 
+## True when "Random Bot Voyagers" fills every bot seat. The Delta has no such
+## box: each seat there is random until you pick its Voyager.
+func _all_random() -> bool:
+	return random_bots and not _three()
+
+
 ## Teams in the match this screen sets up.
 func _teams() -> Array:
 	return Game.TEAMS.slice(0, 3 if _three() else 2)
@@ -843,8 +902,6 @@ func _confirm() -> void:
 		_open_jammer()
 		return
 	if _is_spire_mode():
-		if _spire == null:
-			_open_spire()
 		return
 	if _champions.is_empty() or not _cards[_selected].visible:
 		return
@@ -852,11 +909,9 @@ func _confirm() -> void:
 	confirmed.emit(_champions[_selected], _team_size)
 
 
-## The Jammer pick runs before an offline 5v5 match on Relay Prime, once the
-## Jammer objective exists (its rules, data/jammer_rules.tres).
+## The Jammer pick runs before an offline 5v5 match on Relay Prime.
 func _jammer_applies() -> bool:
-	return not online and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME \
-		and (jammer_forced or ResourceLoader.exists(JammerPickPanel.RULES_PATH))
+	return not online and not FirstMatches.hides("jammer") and _team_size == 5 and _map_id() == MatchSetup.MAP_PRIME
 
 
 func _lock_jammer_setup(locked: bool) -> void:
@@ -865,7 +920,7 @@ func _lock_jammer_setup(locked: bool) -> void:
 	for team in _bot_controls:
 		for bot in team:
 			if bot != null:
-				bot.champ.disabled = locked or random_bots
+				bot.champ.disabled = locked or _all_random()
 				bot.lane.disabled = locked
 
 
@@ -914,8 +969,6 @@ func _draw_jammer_bar() -> void:
 func _back_pressed() -> void:
 	if _jammer_on:
 		_close_jammer()
-	elif _spire != null:
-		_close_spire()
 	else:
 		LeavePrompt.go_to_menu(get_tree())
 
@@ -929,27 +982,33 @@ func _open_spire() -> void:
 	_set_hover(-1)
 	for child in _board.selection.get_children():
 		child.hide()
-	_mode_pick.disabled = true
 	_start.hide()
 	_show_lineup(false)
 	_board.allies.show()
 	_board.opponents.show()
 	_spire_panel = SpirePanel.new()
 	_board.selection.add_child(_spire_panel)
-	_spire_panel.chosen.connect(func(path: String): _spire.lock(0, 0, load(path)))
+	_spire_panel.chosen.connect(func(path: String):
+		var pick := DedicatedServer.load_champion(path)
+		if pick != null:
+			_spire.lock(0, 0, pick))
 	_spire.changed.connect(_display_spire)
 	_spire.finished.connect(func():
 		var picks := _spire.picks()
 		Game.picked_spire_lineup = picks.duplicate(true)
 		var chosen: ChampionData = picks[0][0]
-		if not _spells_custom:
-			spell_ids = Spells.default_ids(chosen.champion_class)
+		_sync_spells(chosen)
 		_sync_reactor(chosen)
 		confirmed.emit(chosen, _team_size))
-	# Keep the hidden toggle on the select screen while the draft replaces
-	# the team panels. Cancel reuses it and completing the draft frees it.
-	_random_box.reparent(self, false)
 	_spire.start()
+	_header.show_time(_spire.time_left, true)
+
+
+func _sync_spells(pick: ChampionData) -> void:
+	if not _spells_custom:
+		spell_ids = Spells.default_ids(pick.champion_class)
+	_spell_picker.set_class(pick.champion_class)
+	_spell_picker.show_ids(spell_ids)
 
 
 func _display_spire() -> void:
@@ -958,9 +1017,10 @@ func _display_spire() -> void:
 	_reactor_tile.disabled = picked == null
 	if picked != null:
 		_sync_reactor(picked)
+		_sync_spells(picked)
 	_spire_panel.display(state, 0, 0)
 	_mode_status.text = "Confirm your Voyager from the team pool" if state.shared else "Choose from your three Voyagers"
-	_header.mode_label.text = "The Spire · Team pool" if state.shared else "The Spire · Personal pools"
+	_header.mode_label.text = "The Spire · Team Pool" if state.shared else "The Spire · Personal Pools"
 	for t in state.teams.size():
 		var column := _board.allies if t == 0 else _board.opponents
 		for old in column.get_children():
@@ -974,29 +1034,28 @@ func _display_spire() -> void:
 			var st := VoyagerSelectLayout.seat(mine)
 			team_box.seats.add_child(st.box)
 			var pick := str(seat.get("pick", ""))
-			st.portrait.voyager = load(pick) if pick != "" else null
+			st.portrait.voyager = DedicatedServer.load_champion(pick) if pick != "" else null
 			st.name.text = "You" if mine else "Bot"
-			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing from 3" if mine else "Choosing")
+			st.sub.text = st.portrait.voyager.display_name if st.portrait.voyager != null else ("Choosing From 3" if mine else "Choosing")
 
 
 func _close_spire() -> void:
 	_spire = null
 	_reactor_tile.disabled = false
+	_spire_panel.hide()
 	_spire_panel.queue_free()
 	_spire_panel = null
 	_header.show_time(0, false)
-	_mode_pick.disabled = false
 	_start.show()
-	_header.mode_label.text = "Offline vs Bots"
 	for child in _board.selection.get_children():
-		if not child.is_queued_for_deletion():
+		if child != _jammer and not child.is_queued_for_deletion():
 			child.show()
-	_build_bots()
-	_refresh()
-	_layout.call_deferred()
 
 
 func _refresh() -> void:
+	# Refreshing a loadout must never redeal the pool or replace the draft pick.
+	if _spire != null:
+		return
 	for i in _cards.size():
 		_cards[i].add_theme_stylebox_override("panel", CARD.style(i == _selected or i == _hover))
 	var map_id := _map_id()
@@ -1015,11 +1074,9 @@ func _refresh() -> void:
 	var pick: ChampionData = _champions[_selected]
 	if not _relics_custom:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
-	if not _spells_custom:
-		spell_ids = Spells.default_ids(pick.champion_class)
-	_spell_picker.set_class(pick.champion_class)
-	_spell_picker.show_ids(spell_ids)
-	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online
+	_sync_spells(pick)
+	_relic_row.visible = _map_id() == MatchSetup.MAP_PRIME and not online and not FirstMatches.hides("relics")
+	_spell_picker.visible = not FirstMatches.hides("spells")
 	_sync_relic_picks()
 	_sync_reactor(pick)
 	_detail.display(pick)
@@ -1035,18 +1092,23 @@ func _refresh() -> void:
 	if _jammer_on:
 		_draw_jammer_bar()
 		return
-	var spire_mode := _is_spire_mode()
-	_start.disabled = not spire_mode and _filter.empty.visible
-	_board.allies.visible = not spire_mode
-	_board.opponents.visible = not spire_mode
-	_random_box.visible = not spire_mode
-	_start.text = "Open Spire Draft  (Enter)" if spire_mode else "Start Match  (Enter)"
-	_mode_status.text = "Pick a mode, then open the Spire draft." if spire_mode else ("Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane.")
-	_header.mode_label.text = "Offline vs Bots · Three teams" if _three() else "Offline vs Bots"
-	if spire_mode:
-		_lineup.text = "[center]Choose your Voyager in the Spire draft.[/center]"
-		_show_lineup(true)
+	if _is_spire_mode():
+		_open_spire()
 		return
+	_start.disabled = _filter.empty.visible
+	_board.allies.visible = not _guided
+	_board.opponents.visible = not _guided
+	_random_box.visible = not _three()
+	_start.text = "Start Match  (Enter)"
+	_mode_status.text = "Pick your Voyager. Click a bot seat to set its Voyager." if _map_id() != MatchSetup.MAP_PRIME else "Pick your Voyager. Click a bot seat to set its Voyager and lane."
+	if _three():
+		_mode_status.text = "Pick your Voyager. Bots play random Voyagers unless you click a seat and pick one."
+	_header.mode_label.text = "Offline vs Bots · Three Teams" if _three() else "Offline vs Bots"
+	if _guided:
+		_header.title.text = "Match %d Of %d  ·  5v5  ·  %s" % [FirstMatches.current, FirstMatches.LAST, MatchSetup.map_title(map_id)]
+		_mode_status.text = "Pick any Voyager. The rest is set for you."
+		if marked != "" and pick.resource_path.get_file().get_basename() == marked:
+			_mode_status.text = "%s is marked from last time. Pick any Voyager you like." % pick.display_name
 	# Your champion can't also be a bot (on any team): such a bot pick goes back to Auto.
 	for t in bot_champions.size():
 		for i in bot_champions[t].size():
@@ -1054,7 +1116,11 @@ func _refresh() -> void:
 			if d != null and (d == pick or d.resource_path == pick.resource_path):
 				bot_champions[t][i] = null
 	# Each champion once per match: the same resolution main.gd spawns.
-	var lineups := setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
+	# On The Delta only your picks are known; null seats are random.
+	var lineups := bot_champions.map(func(row): return row.slice(0, _team_size)) if _three() \
+		else setup.match_lineups(_teams(), pick, _team_size, bot_champions, _champions)
+	if _three():
+		lineups[Game.TEAM_BLUE][0] = pick
 	var blue: Array = lineups[Game.TEAM_BLUE]
 	var red: Array = lineups[Game.TEAM_RED]
 	_sync_bot_controls(Game.TEAM_BLUE, blue)
@@ -1062,7 +1128,7 @@ func _refresh() -> void:
 	if _three():
 		_sync_bot_controls(Game.TEAM_GREEN, lineups[Game.TEAM_GREEN])
 	var assigned := {}
-	if not random_bots:
+	if not _all_random():
 		for team in _teams():
 			for chosen in bot_champions[team].slice(0, _team_size):
 				if chosen != null:
@@ -1070,7 +1136,8 @@ func _refresh() -> void:
 	for i in _cards.size():
 		var taken := assigned.has(_champions[i].resource_path)
 		_cards[i].modulate.a = 0.35 if taken else 1.0
-		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else ""))
+		var last: bool = _guided and marked != "" and _champions[i].resource_path.get_file().get_basename() == marked
+		CARD.set_tag(_cards[i], _champions[i].champion_class + (" · Taken" if taken else (" · Last Played" if last else "")))
 	var opponents := red.duplicate()
 	if _three():
 		opponents.append_array(lineups[Game.TEAM_GREEN])
@@ -1080,7 +1147,7 @@ func _refresh() -> void:
 		names.append(syn.display_name)
 		var members: String = syn.faction if syn.trigger == "squad" else "%s + %s" % [syn.champion_a.display_name, syn.champion_b.display_name]
 		bonds.append("%s (%s)" % [syn.display_name, members])
-	_show_lineup(not random_bots and not bonds.is_empty())
+	_show_lineup(not _all_random() and not bonds.is_empty() and not _guided)
 	_lineup.text = "[center][color=#%s]Bonded: %s[/color][/center]" % [DarkRelay.GOLD.to_html(false), ", ".join(names)]
 	_lineup.tooltip_text = "Bonded: " + ", ".join(bonds)
 
@@ -1161,17 +1228,15 @@ func _sync_relic_picks() -> void:
 
 
 ## Shows each bot slot's resolved champion (the seat title says "Auto" when left on Auto).
-## Champions you or another bot slot (either team) picked are grayed out and
-## marked "(taken)", since each champion plays once per match.
 func _sync_bot_controls(team: int, list: Array) -> void:
 	for slot in mini(_bot_controls[team].size(), list.size()):
 		var c = _bot_controls[team][slot]
 		if c == null:
 			continue
-		c.portrait.voyager = null if random_bots else list[slot]
+		c.portrait.voyager = null if _all_random() else list[slot]
 		var b: OptionButton = c["champ"]
-		b.disabled = random_bots
-		if random_bots:
+		b.disabled = _all_random()
+		if _all_random():
 			c.name.text = "Bot %d" % (c.slot + 1)
 			b.set_item_text(0, "Random")
 			b.set_item_icon(0, null)
@@ -1179,15 +1244,12 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 			continue
 		# The button is narrow, so it shows the name alone ("Auto: Lum" was cut
 		# off) and the seat title says whether the bot is on Auto.
-		b.set_item_text(0, list[slot].display_name)
-		b.set_item_metadata(0, list[slot].display_name)
-		b.set_item_icon(0, AbilityIcons.portrait(list[slot]))
+		var auto_name: String = list[slot].display_name if list[slot] != null else "Random"
+		b.set_item_text(0, auto_name)
+		b.set_item_metadata(0, auto_name)
+		b.set_item_icon(0, AbilityIcons.portrait(list[slot]) if list[slot] != null else null)
 		var on_auto = bot_champions[team][slot] == null
 		c.name.text = "Bot %d%s" % [c.slot + 1, "  ·  Auto" if on_auto else ""]
-		for j in _champions.size():
-			var taken := _taken_elsewhere(_champions[j], team, slot)
-			b.set_item_text(j + 1, _champions[j].display_name + (" (Taken)" if taken else ""))
-			b.set_item_disabled(j + 1, taken)
 		var cur = bot_champions[team][slot]
 		b.select(_index_of(cur) + 1 if cur != null else 0)
 
@@ -1196,7 +1258,7 @@ func _sync_bot_controls(team: int, list: Array) -> void:
 func _taken_elsewhere(d: ChampionData, team: int, slot: int) -> bool:
 	if _index_of(d) == _selected:
 		return true
-	for t in bot_champions.size():
+	for t in _teams():
 		for i in mini(bot_champions[t].size(), _team_size):
 			var o = bot_champions[t][i]
 			if (t != team or i != slot) and o != null and (o == d or o.resource_path == d.resource_path):

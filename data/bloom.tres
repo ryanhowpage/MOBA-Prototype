@@ -105,7 +105,7 @@ options = [SubResource("talent_10_1"), SubResource("talent_10_2")]
 script = ExtResource("t_opt")
 display_name = "Choking Spores"
 description = "Enemy Voyagers in Spore Cloud have their healing cut by 50% and take 12 more damage per second."
-ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": 1.0, "damage": 12.0}}
+ability_mods = {"W": {"heal_cut_pct": 0.5, "heal_cut_duration": -2.0, "damage": 12.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_15_2"]
@@ -164,7 +164,7 @@ display_name = "Bloom"
 champion_class = "Enchanter"
 color_tint = Color(0.582, 0.850, 0.382, 1)
 color_mark = "stripes"
-title = "Hydroponics botanist"
+title = "Hydroponics Botanist"
 faction = "Kestrel"
 lore = "Keeps Kestrel fed from a greenhouse ring that should have died years ago. Bloom's spores heal friends and choke everyone else."
 backstory = "Kestrel is a mining station, and nothing grows on an ore rock. Bloom built the hydroponic ring anyway, out of salvaged cargo pods and stolen grow lamps, and kept it alive through the Long Shutdown when the lights went out for nine days. Half the station eats because of that greenhouse ring, which by every engineering estimate should have died years ago.\n\nWhen the war reached the farm decks, Bloom stopped arguing with the people trampling the beds and started breeding spores. Some close wounds. Some make the people trampling the beds very, very slow. Bloom keeps a cutting of every plant aboard in the dome on their back, in case the station ever has to be abandoned, and hopes it will not be needed."

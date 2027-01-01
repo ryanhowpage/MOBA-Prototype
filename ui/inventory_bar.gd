@@ -6,10 +6,11 @@ extends GridContainer
 ## reported through signals and the HUD decides what they do (left-click
 ## opens the item in the shop; right-click sells it while the shop is open
 ## and does nothing otherwise, so it never opens the shop mid-fight).
-## Each slot shows its number key (1-6, 7 for the ward slot) in the top-left
-## corner; items with an active darken with a countdown
-## while the active recharges. A consumable shows its stack count, its
-## cooldown, and a strip that drains while it restores.
+## Each slot is three bands that never overlap: a row for its numbers (the key,
+## 1-6 or 7 for the ward slot, on the left; a stack count, ward charges or
+## relic tier on the right), the item's picture, and a thin progress strip
+## (utility quest, restore or next ward charge). Only a recharging active
+## counts down on its picture, which darkens while it does.
 ##
 ## While the shop is open (sell_enabled), hovering a slot whose item can be
 ## sold shows a Sell button with its price along the slot's bottom edge
@@ -18,7 +19,7 @@ extends GridContainer
 ## Drag an item onto another item slot to swap them (slot_dropped); the HUD
 ## turns that into Champion.order_swap_slots, so it works online too.
 ##
-## 5v5 (modes with a Relay gate): the cell under the ward slot is the relic
+## 5v5 (modes with a Relay Gate): the cell under the ward slot is the relic
 ## slot. It shows your relic's icon with a rim in its color, its tier (I-III)
 ## and, for an active relic, its key and cooldown. Before your first Relay
 ## gate win it is a dim outline whose tooltip lists your loadout; it pulses
@@ -31,7 +32,12 @@ signal slot_sell_pressed(slot: int)
 ## An item was dragged from item slot `from` onto item slot `to` (both 0-5).
 signal slot_dropped(from: int, to: int)
 
-const SLOT_SIZE := Vector2(56, 56)
+const SLOT_SIZE := Vector2(56, 64)
+## Height of the number row, and of the strip's band under the picture.
+const NUMBERS_H := 17.0
+const STRIP_BAND := 6.0
+## Side of the square picture between them.
+const PICTURE := SLOT_SIZE.y - NUMBERS_H - STRIP_BAND
 const SEPARATION := 4
 ## Size of the whole grid (three item columns plus the ward column, two rows).
 const GRID_SIZE := Vector2(SLOT_SIZE.x * 4 + SEPARATION * 3, SLOT_SIZE.y * 2 + SEPARATION)
@@ -47,10 +53,12 @@ var champ = null
 var sell_enabled := false
 
 ## One entry per slot (0-5, then the ward slot): {button, label, icon,
-## quest_bg, quest_fill, key, cd_shade, cd_label}.
+## quest_bg, quest_fill, key, count, cd_shade, cd_label, sell}. `label` is the
+## text of a slot without a picture.
 var _slots: Array = []
 ## The relic slot (same entry shape as _slots), or {} before _ready.
 var _relic_slot := {}
+var _relic_shown := []  # what the relic slot shows, so it's set again only when that changed
 ## Relic id and tier the slot last showed, to flash it when either changes.
 var _relic_seen := ""
 ## Ticks (ms) when the relic slot's flash started; 0 = none running.
@@ -117,8 +125,8 @@ func _make_slot(slot: int) -> Dictionary:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	b.add_child(icon)
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	icon.offset_top = 3
-	icon.offset_bottom = -3
+	icon.offset_top = NUMBERS_H
+	icon.offset_bottom = -STRIP_BAND
 	icon.visible = false
 
 	var l := Label.new()
@@ -133,8 +141,10 @@ func _make_slot(slot: int) -> Dictionary:
 	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	l.offset_left = 3
 	l.offset_right = -3
+	l.offset_top = NUMBERS_H
+	l.offset_bottom = -STRIP_BAND
 
-	# Thin progress strip along the bottom, shown only for the quest item.
+	# Thin progress strip under the picture (quest, restore or ward charge).
 	var bg := ColorRect.new()
 	bg.color = Color(0, 0, 0, 0.6)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,8 +155,8 @@ func _make_slot(slot: int) -> Dictionary:
 	bg.anchor_bottom = 1.0
 	bg.offset_left = 4
 	bg.offset_right = -4
-	bg.offset_top = -8
-	bg.offset_bottom = -3
+	bg.offset_top = 1 - STRIP_BAND
+	bg.offset_bottom = -2
 	var fill := ColorRect.new()
 	fill.color = COL_QUEST
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,12 +167,16 @@ func _make_slot(slot: int) -> Dictionary:
 	fill.anchor_right = 0.0
 	bg.visible = false
 
-	# Item active: dark shade and seconds left while it recharges, key in the corner.
+	# Item active: dark shade and seconds left over the picture while it recharges.
 	var shade := ColorRect.new()
 	shade.color = Color(0, 0, 0, 0.6)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.offset_left = (SLOT_SIZE.x - PICTURE) / 2.0
+	shade.offset_right = -shade.offset_left
+	shade.offset_top = NUMBERS_H
+	shade.offset_bottom = -STRIP_BAND
 	shade.visible = false
 	var cd := Label.new()
 	cd.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,15 +187,22 @@ func _make_slot(slot: int) -> Dictionary:
 	cd.add_theme_constant_override("outline_size", 4)
 	shade.add_child(cd)
 	cd.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var key := Label.new()
-	key.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	key.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+
+	# The number row: a long key name is cut short rather than run into the count.
+	var numbers := HBoxContainer.new()
+	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	numbers.add_theme_constant_override("separation", 2)
+	b.add_child(numbers)
+	numbers.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	numbers.offset_left = 5
+	numbers.offset_right = -4
+	var key := _number_label()
+	key.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	key.clip_text = true
 	key.add_theme_color_override("font_color", DarkRelay.UI_LINE)
-	key.add_theme_color_override("font_outline_color", Color(0, 0, 0))
-	key.add_theme_constant_override("outline_size", 4)
-	b.add_child(key)
-	key.position = Vector2(5, 1)
-	key.visible = false
+	numbers.add_child(key)
+	var count := _number_label()
+	numbers.add_child(count)
 
 	# Sell button along the bottom, shown on hover while the shop is open.
 	var sell := Button.new()
@@ -213,7 +234,16 @@ func _make_slot(slot: int) -> Dictionary:
 		sell.pressed.connect(func() -> void: slot_sell_pressed.emit(slot))
 
 	return {"button": b, "label": l, "icon": icon, "quest_bg": bg, "quest_fill": fill,
-			"key": key, "cd_shade": shade, "cd_label": cd, "sell": sell}
+			"key": key, "count": count, "cd_shade": shade, "cd_label": cd, "sell": sell}
+
+
+func _number_label() -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	l.add_theme_constant_override("outline_size", 4)
+	return l
 
 
 func _process(_delta: float) -> void:
@@ -270,13 +300,13 @@ func _refresh_sell(s: Dictionary, inv: Inventory, slot: int) -> void:
 		sell.visible = show
 
 
-## The relic slot: hidden on modes without a Relay gate; a dim outline before
+## The relic slot: hidden on modes without a Relay Gate; a dim outline before
 ## the first win (pulsing while a pick waits); then the relic's icon, tier
 ## and, for an active relic, its key and cooldown.
 func _refresh_relic(s: Dictionary) -> void:
 	var b: SlotButton = s["button"]
 	var r: RelicData = champ.get("relic")
-	# Relics are only won at the Relay gate: 5v5 maps, never The Spire.
+	# Relics are only won at the Relay Gate: 5v5 maps, never The Spire.
 	var has_gate: bool = Game.mode_rules().relay_gate and Game.map_id != MatchSetup.MAP_SPIRE
 	b.visible = r != null or has_gate
 	if not b.visible:
@@ -284,6 +314,7 @@ func _refresh_relic(s: Dictionary) -> void:
 	var icon: TextureRect = s["icon"]
 	var l: Label = s["label"]
 	var key: Label = s["key"]
+	var count: Label = s["count"]
 	(s["quest_bg"] as ColorRect).visible = false
 	var tier: int = clampi(int(champ.get("relic_tier")), 1, Relics.MAX_TIER)
 	var seen := "" if r == null else "%s:%d" % [r.id, tier]
@@ -303,16 +334,21 @@ func _refresh_relic(s: Dictionary) -> void:
 			_relic_flash_at = 0
 		else:
 			glow = (1.0 - t) * (0.5 + 0.5 * cos(t * TAU * 3.0))
-	_relic_style(b, rim, r != null, glow)
+	# Active relics and passives with an internal cooldown (Bastion Field) shade while recharging.
+	var cd_left := maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
 	var tip_shown := b.is_hovered()
+	var shows := [r, tier, pending, glow, ceili(cd_left), Keybinds.version]
+	if shows == _relic_shown and not tip_shown:
+		return
+	_relic_shown = shows
+	_relic_style(b, rim, r != null, glow)
 	if r == null:
 		icon.texture = null
 		icon.visible = false
 		b.icon_tex = null
-		key.visible = false
+		key.text = ""
+		count.text = ""
 		(s["cd_shade"] as ColorRect).visible = false
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		l.text = "Pick!" if pending else "Relic"
 		_font_color(l, rim if pending else Color(rim, 0.55))
 		if tip_shown:
@@ -321,18 +357,11 @@ func _refresh_relic(s: Dictionary) -> void:
 	icon.texture = AbilityIcons.relic(r)
 	icon.visible = icon.texture != null
 	b.icon_tex = icon.texture
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	l.text = ROMAN[tier - 1]
-	_font_color(l, rim.lightened(0.3))
-	# Active relics and passives with an internal cooldown (Bastion Field) shade while recharging.
-	var cd_left := maxf(0.0, float(champ.get("relic_ready_at")) - Game.match_time)
-	if r.active:
-		key.visible = true
-		key.text = Keybinds.short_label("relic_active", "")
-		key.modulate = Color.WHITE
-	else:
-		key.visible = false
+	l.text = "" if icon.visible else r.display_name
+	count.text = ROMAN[tier - 1]
+	_font_color(count, rim.lightened(0.3))
+	# The key keeps its place while blank, so the tier stays on the right.
+	key.text = Keybinds.short_label("relic_active", "") if r.active else ""
 	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
 	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
 	if tip_shown:
@@ -345,13 +374,13 @@ const ROMAN := ["I", "II", "III"]
 ## Tooltip for a held relic: name and tier, this tier's effect, the active's
 ## state and the next tier's numbers.
 static func relic_tip(r: RelicData, tier: int, cd_left := 0.0) -> String:
-	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "active" if r.active else "passive", r.text_at(tier)]
+	var tip := "%s %s  (Relic, %s)\n%s" % [r.display_name, ROMAN[clampi(tier, 1, 3) - 1], "Active" if r.active else "Passive", r.text_at(tier)]
 	if r.active:
 		tip += "\nActive (%s): %s" % [Hud._k("relic_active"), "ready" if cd_left <= 0.0 else "%d s" % int(ceilf(cd_left))]
 	elif cd_left > 0.0:
 		tip += "\nReady again in %d s" % int(ceilf(cd_left))
 	if tier < Relics.MAX_TIER:
-		tip += "\nNext Relay gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
+		tip += "\nNext Relay Gate win, tier %s: %s" % [ROMAN[tier], r.text_at(tier + 1)]
 	else:
 		tip += "\nMax tier"
 	return tip
@@ -361,11 +390,11 @@ func _relic_empty_tip(pending: bool) -> String:
 	var names := PackedStringArray()
 	for x in champ.get("relic_loadout"):
 		names.append(x.display_name)
-	var tip := "Relic slot (empty)"
+	var tip := "Relic Slot (Empty)"
 	if pending:
-		tip += "\nRelay gate won! Pick your relic in the window above."
+		tip += "\nRelay Gate won! Pick your relic in the window above."
 	else:
-		tip += "\nWin a Relay gate fight to pick one of your loadout."
+		tip += "\nWin a Relay Gate fight to pick one of your loadout."
 	if not names.is_empty():
 		tip += "\nLoadout: %s" % ", ".join(names)
 	return tip
@@ -395,6 +424,7 @@ func _relic_style(b: Button, rim: Color, held: bool, glow: float) -> void:
 func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	var it: ItemData = inv.get_slot(slot)
 	var l: Label = s["label"]
+	var count: Label = s["count"]
 	var b: Button = s["button"]
 	var bg: ColorRect = s["quest_bg"]
 	var icon: TextureRect = s["icon"]
@@ -421,24 +451,21 @@ func _refresh_slot(s: Dictionary, inv: Inventory, slot: int) -> void:
 	icon.visible = icon.texture != null
 	(b as SlotButton).icon_tex = icon.texture
 	# Empty slots show their key too, dimmed, so the 1-6 layout is always visible.
-	(s["key"] as Label).visible = true
 	(s["key"] as Label).text = key_text
 	(s["key"] as Label).modulate = Color.WHITE if it != null else Color(1, 1, 1, 0.45)
 	(s["cd_shade"] as ColorRect).visible = cd_left > 0.0
 	(s["cd_label"] as Label).text = "%d" % int(ceilf(cd_left))
-	# With a picture, the label only carries ward charges, in the bottom corner.
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if icon.visible else HORIZONTAL_ALIGNMENT_CENTER
-	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if icon.visible else VERTICAL_ALIGNMENT_CENTER
+	count.text = ""
 	if it == null:
 		l.text = "Ward" if slot == Inventory.WARD_SLOT else ""
 		_font_color(l, COL_EMPTY)
-		b.tooltip_text = "Ward slot (empty)" if slot == Inventory.WARD_SLOT else ""
+		b.tooltip_text = "Ward Slot (Empty)" if slot == Inventory.WARD_SLOT else ""
 		bg.visible = false
 		return
 
-	if not consumable and not ward:
-		l.text = "" if icon.visible else it.display_name
-	_font_color(l, COL_EMPTY if ward and inv.ward_charges <= 0 else Color.WHITE)
+	l.text = "" if icon.visible else it.display_name
+	_font_color(l, Color.WHITE)
+	_font_color(count, COL_EMPTY if ward and inv.ward_charges <= 0 else Color.WHITE)
 	# The tooltip only shows on hover, so its text is only rebuilt then.
 	var tip_shown := b.is_hovered()
 	var tip := it.display_name
@@ -490,12 +517,10 @@ func _font_color(l: Label, c: Color) -> void:
 		l.add_theme_color_override("font_color", c)
 
 
-## Consumable slot: the stack count in the bottom corner, and a strip that
+## Consumable slot: the stack count in the number row, and a strip that
 ## drains while its restore runs (reuses the quest strip).
 func _show_stack(s: Dictionary, inv: Inventory, it: ItemData, slot: int) -> void:
-	var l: Label = s["label"]
-	var n := inv.count_at(slot)
-	l.text = str(n) if it.icon != null else "%s\n%d" % [it.display_name, n]
+	(s["count"] as Label).text = str(inv.count_at(slot))
 	var left := inv.restore_left(it.id)
 	var bg: ColorRect = s["quest_bg"]
 	bg.visible = left > 0.0
@@ -534,15 +559,11 @@ func _drop(_at: Vector2, data: Variant, slot: int) -> void:
 		slot_dropped.emit(int(data["inventory_slot"]), slot)
 
 
-## Ward slot: "Sensor Buoy  2/2" and a strip that fills as the next charge
+## Ward slot: its charges ("2/2") in the number row and a strip that fills as the next charge
 ## comes back (hidden when full). Reuses the quest strip.
 func _show_ward_charges(s: Dictionary, inv: Inventory, it: ItemData) -> void:
 	var max_charges := int(it.param("charges", 2.0))
-	var l: Label = s["label"]
-	if it.icon != null:
-		l.text = "%d/%d" % [inv.ward_charges, max_charges]
-	else:
-		l.text = "%s\n%d / %d" % [it.display_name, inv.ward_charges, max_charges]
+	(s["count"] as Label).text = "%d/%d" % [inv.ward_charges, max_charges]
 	var bg: ColorRect = s["quest_bg"]
 	var fill: ColorRect = s["quest_fill"]
 	bg.visible = inv.ward_charges < max_charges

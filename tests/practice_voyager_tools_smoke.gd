@@ -9,6 +9,15 @@ func _hit(kind: String, unit, _pos: Vector3, info: Dictionary) -> void:
 		_hits.append(info.amount)
 
 
+class ChatErrors extends Logger:
+	var count := 0
+
+	func _log_error(_fn: String, _file: String, _line: int, code: String, rationale: String, _notify: bool, _kind: int, _trace: Array[ScriptBacktrace]) -> void:
+		var message := code + rationale
+		if "disconnect" in message and "_on_friend_wrote" in message:
+			count += 1
+
+
 func _run() -> void:
 	Game.picked_champion = load("res://data/flashpoint.tres")
 	Game.last_hit_helper = true
@@ -87,11 +96,21 @@ func _run() -> void:
 	_check(p.ranks.Q <= 2 and p.ranks.W <= 2 and p.ranks.E <= 2 and p.ranks.R == 0
 		and p.ranks.Q + p.ranks.W + p.ranks.E == 4 and p.skill_points == 0
 		and p.talent_picks.is_empty() and p.stat_point_picks.is_empty(), "level 4 rank caps and budget")
+	var errors := ChatErrors.new()
+	OS.add_logger(errors)
 	r.restart()
 	await _frames(8)
 	r = _range()
 	p = r.player
 	_check(p.level == 4 and PracticeRange.level == 4, "restart retains level 4")
+	var box: ChatBox
+	for child in r.get_children():
+		if child is Hud:
+			box = child._chat
+	_check(box != null and Social.messages.arrived.is_connected(box._on_friend_wrote), "friend chat connected after restart")
+	if box != null:
+		Social.messages.arrived.emit({"id": "test", "name": "Friend"}, "Restart message")
+		_check(box._log.get_parsed_text().count("Restart message") == 1, "friend message appears once after restart")
 	r.set_gold(20)
 	p.gold += 5
 	r.add_gold(75)
@@ -102,16 +121,78 @@ func _run() -> void:
 	_check(p.gold == 100, "Free Items ignores add gold")
 	r.reset_gold()
 	_check(p.gold == 0 and PracticeRange.gold == 0, "reset gold")
+	r.set_gold(600)
+	r.clear_items()
+	_check(p.order_buy("iron_edge") and Shop.can_undo(p), "a pad purchase can be undone")
+	var paid := p.gold
+	r.clear_items()
+	_check(not Shop.can_undo(p) and not p.order_undo() and p.gold == paid and p.inventory.counts[0] == 0,
+		"Clear Items resets counts and prevents a refund through Undo")
 	r.set_gold(123)
 	r.teleport_to(point)
 	_build_fixture(r)
+	var opponent := r.add_bot(Game.TEAM_RED, load("res://data/vesper.tres"))
+	var ai: BotAI = r.bots.back()[1]
+	var middle := PracticeRange.PLAYER_HOME.lerp(PracticeRange.ENEMY_HOME, 0.5)
+	r.teleport_to(PracticeRange.PLAYER_HOME)
+	ai._think()
+	_check(opponent.move_target == middle, "a range bot leaves the pad for midfield")
+	opponent.position = middle
+	r.teleport_to(middle + Vector3.LEFT * 10.0)
+	ai._think()
+	_check(ai.enemy == p and ai.note == "fight", "range bots pursue beyond the tutorial duel radius")
+	r.teleport_to(PracticeRange.PLAYER_HOME)
+	r.spawn_wave_now()
+	opponent.position = middle + Vector3.RIGHT * 3.0
+	opponent.stop()
+	ai._think()
+	_check(opponent.move_target != middle and ai.note != "hold", "a range bot lanes while its team has minions")
+	r.kill_all_minions()
+	opponent.position = middle + Vector3.RIGHT * 3.0
+	ai._think()
+	_check(opponent.move_target == middle, "it goes back to midfield once the minions are gone")
+	r.clear_bots()
+	r.teleport_to(point)
 	var pet_bot := r.add_bot(Game.TEAM_RED, load("res://data/goobler.tres"))
 	await _frames(2)
 	var pet = pet_bot.pet
 	_check(is_instance_valid(pet) and Game.units.has(pet), "pet registered")
+	var turret := TrussBuild.new()
+	turret.maker = pet_bot
+	turret.configure(pet_bot.team, "turret", 100.0)
+	r.add_child(turret)
+	var mine := TripwireMine.new()
+	mine.setup(pet_bot.team, pet_bot, AbilityData.new(), false)
+	r.add_child(mine)
+	var dome := ShelterDome.new()
+	dome.configure(pet_bot.team, 3.0, 100.0, 5.0)
+	dome.maker = pet_bot
+	r.add_child(dome)
+	var pending := AbilityData.new()
+	pending.delay = 0.01
+	pending.duration = 5.0
+	ShelterDome.inflate(pet_bot, pending, point)
+	var copy := Decoy.spawn(pet_bot, pet_bot.team, 5.0)
+	var trail := TrailZone.lay(pet_bot, point, at, 5.0, 1.0, 0.0, 0.0, "burn", "")
+	var own := TrailZone.lay(p, point, at, 5.0, 1.0, 0.0, 0.0, "burn", "")
 	r.clear_bots()
+	_check(not Game.units.has(turret) and not Game.units.has(copy) and not Game.units.has(mine)
+		and not ShelterDome.active.has(dome) and trail.is_queued_for_deletion(),
+		"Remove Bots clears structures, decoys and zones")
+	_check(not own.is_queued_for_deletion(), "Remove Bots preserves player zones")
+	pet_bot.reactor_page = {"nodes": {}, "module": "kite_jets", "strain": ""}
+	var cues := []
+	var watch := func(kind, unit, _pos, info):
+		if kind == "reactor" and unit == pet_bot:
+			cues.append(info.id)
+	Game.fx.connect(watch)
+	ReactorPage.on_attack_landed(pet_bot, p, 10.0)
+	Game.fx.disconnect(watch)
+	_check(cues.is_empty(), "a late shot from a detached bot emits no reactor cue")
 	_check(not Game.units.has(pet_bot) and not Game.units.has(pet), "bot and pet unregister immediately")
 	await _frames(2)
+	await _seconds(0.1)
+	_check(ShelterDome.active.is_empty(), "a pending bot dome cannot appear after removal")
 	_check(not is_instance_valid(pet_bot) and not is_instance_valid(pet), "bot and pet freed")
 	p.gain_xp(p.xp_to_next())
 	p.gold = 456
@@ -180,6 +261,8 @@ func _run() -> void:
 	PracticePanel.place_team = Game.TEAM_BLUE
 	r.leave_match()
 	await _frames(8)
+	OS.remove_logger(errors)
+	_check(errors.count == 0, "no duplicate friend chat disconnect on restart or leave")
 	_check(Game.last_hit_helper, "Leave restores the normal helper preference after reset and swaps")
 	_check(PracticeRange.level == 1 and PracticeRange.gold == 0 and not PracticeRange.free_items
 		and not PracticeRange.infinite_mana and not PracticeRange.no_cooldowns, "Leave Match clears the visit")

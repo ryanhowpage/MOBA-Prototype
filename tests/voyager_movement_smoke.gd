@@ -8,7 +8,7 @@ func _ready() -> void:
 
 
 func _run() -> void:
-	for test in [_orbit_lock, _orbital_swap, _long_burn, _second_pass, _tow_back, _salvor, _ansible]:
+	for test in [_orbit_lock, _orbital_swap, _long_burn, _second_pass, _tow_back, _salvor, _salvor_meets_halfway, _ansible]:
 		Game.reset()
 		Game.presentation = false
 		var world := Node3D.new()
@@ -56,6 +56,68 @@ func _salvor() -> void:
 	src.grounded_time = 0.0
 	AbilityRunner.pull_to_terrain(src, wall, Vector3.RIGHT, src.abilities.Q)
 	_check(src.dashing, "a mobile Salvor can still hook terrain")
+
+
+## Tow Line on a Voyager: both travel half the gap at any distance. Minions,
+## and a Salvor who can't move or is charging Reel In, keep the 5 m pull.
+func _salvor_meets_halfway() -> void:
+	var src := _champ("salvor", 0, Vector3.ZERO)
+	var foe := _champ("coil", 1, Vector3.RIGHT * 9)
+	var events: Array[Dictionary] = []
+	var note := func(kind: String, unit, pos: Vector3, info: Dictionary) -> void:
+		if kind == "hooked":
+			var msg := FxDirector.encode(FxDirector.describe(kind, unit, pos, info), func(u): return u.get_instance_id() if is_instance_valid(u) else 0)
+			events.append(FxDirector.decode(msg, func(id): return instance_from_id(id) if id else null))
+	Game.fx.connect(note)
+	var touching := src.radius + foe.radius + 0.3
+	for gap in [2.5, 6.0, 9.0, 12.0]:
+		_hook(src, foe, gap)
+		var together := src.dashing and foe.knocked
+		for i in 60:
+			src._tick_dash(0.01) if src.dashing else null
+			foe._tick_knock(0.01) if foe.knocked else null
+			together = together and src.dashing == foe.knocked
+		_check(together, "at %s m both start and arrive together" % gap)
+		_check(is_equal_approx(src.position.x, gap - foe.position.x) and is_equal_approx(foe.position.x - src.position.x, touching), "at %s m they meet in the middle" % gap)
+	_check(events.size() == 4 and events.all(func(ev): return ev.get("mt", false) and ev.src == src and ev.unit == foe), "the haul survives network encoding")
+	for held in ["root", "stun", "ground", "knock", "charge"]:
+		match held:
+			"root": src.root_until = Game.match_time + 1.0
+			"stun": src.stun_time = 1.0
+			"ground": src.grounded_time = 1.0
+			"knock": src.knocked = true
+			"charge": src.charging_key = "R"
+		_hook(src, foe, 9.0)
+		foe._tick_knock(1.0)
+		_check(not src.dashing and is_equal_approx(foe.position.x, 4.0) and (held != "charge" or src.is_charging()), held + ": Salvor stays and pulls 5 m")
+		src.root_until = 0.0
+		src.stun_time = 0.0
+		src.grounded_time = 0.0
+		src.knocked = false
+		src.charging_key = ""
+	foe.position = Vector3(0, 0, 20)
+	var creep := Unit.new()
+	creep.team = Game.TEAM_RED
+	Game.world.add_child(creep)
+	_hook(src, creep, 8.0)
+	creep._tick_knock(1.0)
+	_check(not src.dashing and is_equal_approx(creep.position.x, 3.0), "a minion is still pulled 5 m to a still Salvor")
+	Game.fx.disconnect(note)
+
+
+func _hook(src: Champion, target, gap: float) -> void:
+	src.cancel_dash()
+	src.position = Vector3.ZERO
+	target.position = Vector3.RIGHT * gap
+	target.knocked = false
+	var shot := Skillshot.new()
+	shot.setup(src, Vector3.RIGHT, 1.0, 22.0, 12.0, 0.6, src.abilities.Q)
+	Game.world.add_child(shot)
+	for i in 80:
+		if shot.is_queued_for_deletion():
+			break
+		shot._process(0.01)
+	shot.free()
 
 
 func _tow_back() -> void:

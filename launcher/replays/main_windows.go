@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
@@ -62,7 +63,13 @@ func main() {
 		os.Args[1] = drop
 	}
 	key := instance.Key("replays", dir)
-	release, err := instance.Claim(key, 3000)
+	wait := uint32(3000)
+	// SelfUpdate renames the running exe before starting its replacement
+	// with the original file argument. Only that handoff needs to wait.
+	if _, err := os.Stat(exe + ".old"); drop != "" && os.IsNotExist(err) {
+		wait = 0
+	}
+	release, err := instance.Claim(key, wait)
 	if err != nil {
 		message("Could not check whether Replays is open.", windows.MB_OK|windows.MB_ICONERROR)
 		return
@@ -105,7 +112,13 @@ func main() {
 	}
 	w.Bind("appView", func() View { return app.View() })
 	w.Bind("appWatch", func(id string) { go app.Watch(id) })
-	w.Bind("appCode", func(code string) { go app.EnterCode(code) })
+	w.Bind("appCode", func(code string, attempt int) {
+		go func() {
+			if app.EnterCode(code) {
+				w.Dispatch(func() { w.Eval("window.codeAccepted(" + strconv.Itoa(attempt) + ")") })
+			}
+		}()
+	})
 	w.Bind("appRefresh", func() { go app.Refresh() })
 	w.Bind("appDelete", func() { go app.DeleteVersions() })
 	hwnd := uintptr(w.Window())
@@ -126,9 +139,6 @@ func main() {
 	}()
 	go receiveDrops(key, func(path string) {
 		<-ready
-		for app.View().Busy {
-			time.Sleep(100 * time.Millisecond)
-		}
 		app.OpenFile(path)
 	})
 	w.Run()

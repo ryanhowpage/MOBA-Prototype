@@ -32,6 +32,8 @@ type manifest struct {
 type snapshot struct {
 	Dir, Commit, ETag string
 	At                time.Time
+	// The build whose embedded pages were last checked against this copy.
+	Seed string
 }
 type cache struct {
 	root, source string
@@ -79,36 +81,37 @@ func (c *cache) activate(dir string, next snapshot) error {
 	return nil
 }
 
-func (c *cache) start(seed fs.FS) error {
-	if err := os.MkdirAll(c.root, 0700); err != nil {
+func isTab(name string) bool {
+	for _, tab := range tabs {
+		if name == tab.path+"/index.html" {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *cache) start(seed fs.FS) (err error) {
+	defer func() {
+		// A usable copy opens even when adding pages to it fails, as on a full disk.
+		if err != nil && c.current.Dir != "" {
+			err = nil
+		}
+	}()
+	if err = os.MkdirAll(c.root, 0700); err != nil {
 		return err
 	}
 	state, err := os.ReadFile(filepath.Join(c.root, "current.json"))
-	if err == nil {
-		if err = json.Unmarshal(state, &c.current); err != nil {
-			return err
+	var saved snapshot
+	if err == nil && json.Unmarshal(state, &saved) == nil &&
+		filepath.IsLocal(saved.Dir) && filepath.Base(saved.Dir) == saved.Dir && strings.HasPrefix(saved.Dir, "copy-") {
+		if page, err := os.Stat(filepath.Join(c.root, saved.Dir, "board", "index.html")); err == nil && page.Mode().IsRegular() {
+			c.current = saved
+			if seed == nil {
+				return nil
+			}
 		}
-		if !filepath.IsLocal(c.current.Dir) || filepath.Base(c.current.Dir) != c.current.Dir || !strings.HasPrefix(c.current.Dir, "copy-") {
-			return fmt.Errorf("invalid saved page directory")
-		}
-		_, err = os.Stat(filepath.Join(c.root, c.current.Dir, "board", "index.html"))
-		return err
 	}
-	if !os.IsNotExist(err) {
-		return err
-	}
-	dir, err := os.MkdirTemp(c.root, "copy-")
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if err != nil {
-			os.RemoveAll(dir)
-		}
-	}()
-	if err = os.CopyFS(dir, seed); err != nil {
-		return err
-	}
+	// A damaged pointer or a cleaned-up copy can be repaired from the embedded pages.
 	var m struct {
 		Commit string
 		Built  time.Time `json:"built_at"`
@@ -120,7 +123,77 @@ func (c *cache) start(seed fs.FS) error {
 	if err = json.Unmarshal(data, &m); err != nil {
 		return err
 	}
-	err = c.activate(dir, snapshot{Commit: m.Commit, At: m.Built})
+	var missing []string
+	savedDir := filepath.Join(c.root, c.current.Dir)
+	if c.current.Dir != "" {
+		// Synced copies have no manifest on disk. Check the embedded pages
+		// and their assets, including tabs introduced since the last sync. Once
+		// this build's pages are in, only the tabs count: DEV may have dropped
+		// a page or picture since, and putting it back would undo every sync.
+		checked := m.Commit != "" && c.current.Seed == m.Commit
+		err = fs.WalkDir(seed, ".", func(name string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || name == "manifest.json" || (checked && !isTab(name)) {
+				return err
+			}
+			info, err := os.Stat(filepath.Join(savedDir, name))
+			if os.IsNotExist(err) {
+				missing = append(missing, name)
+				return nil
+			}
+			if err == nil && !info.Mode().IsRegular() {
+				return fmt.Errorf("invalid cached file %q", name)
+			}
+			return err
+		})
+		if err != nil {
+			return err
+		}
+		if len(missing) == 0 && !c.current.At.Before(m.Built) {
+			if !checked {
+				next := c.current
+				next.Seed = m.Commit
+				err = c.activate(savedDir, next)
+			}
+			return err
+		}
+	}
+	dir, err := os.MkdirTemp(c.root, "copy-")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			os.RemoveAll(dir)
+		}
+	}()
+	if c.current.Dir != "" && !c.current.At.Before(m.Built) {
+		// Keep newer content. Stage missing files alongside it before
+		// switching, and force the next sync to check the full manifest.
+		if err = os.CopyFS(dir, os.DirFS(savedDir)); err != nil {
+			return err
+		}
+		for _, name := range missing {
+			var body []byte
+			if body, err = fs.ReadFile(seed, name); err != nil {
+				return err
+			}
+			dest := filepath.Join(dir, name)
+			if err = os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
+				return err
+			}
+			if err = os.WriteFile(dest, body, 0600); err != nil {
+				return err
+			}
+		}
+		next := c.current
+		next.ETag, next.Seed = "", m.Commit
+		err = c.activate(dir, next)
+		return err
+	}
+	if err = os.CopyFS(dir, seed); err != nil {
+		return err
+	}
+	err = c.activate(dir, snapshot{Commit: m.Commit, At: m.Built, Seed: m.Commit})
 	return err
 }
 
@@ -222,7 +295,7 @@ func (c *cache) syncPages() (bool, error) {
 			return false, err
 		}
 	}
-	err = c.activate(dir, snapshot{Commit: m.Commit, ETag: resp.Header.Get("ETag"), At: time.Now()})
+	err = c.activate(dir, snapshot{Commit: m.Commit, ETag: resp.Header.Get("ETag"), At: time.Now(), Seed: old.Seed})
 	published = err == nil
 	return published, err
 }

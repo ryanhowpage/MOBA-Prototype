@@ -113,7 +113,27 @@ const ACTIONS := [
 	["spectate_pan_right", "Pan Camera Right", "Spectator", "spectate"],
 	["spectate_director", "Auto Director", "Spectator", "spectate"],
 	["spectate_vision", "Vision (All Teams / Each Team)", "Spectator", "spectate"],
-	["spectate_gold_graph", "Gold Graph", "Spectator", "spectate"],
+	["spectate_gold_graph", "Gold Graph (Gold Story In The Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_team", "Team Stats (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_player", "Player Card (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_duel", "Head To Head (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_damage", "Damage (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_sources", "Gold Sources (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_stats_stands", "As It Stands (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_tower", "How It Works: Buy Back A Tower (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_ordnance", "How It Works: Team Ordnance (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_pool", "How It Works: Team Gold Pool (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_delta", "How It Works: The Delta (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_draft", "How It Works: Pick And Ban (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_explain_voyagers", "Voyager Stats (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_camera_1", "Saved Camera 1", "Spectator", "spectate"],
+	["spectate_camera_2", "Saved Camera 2", "Spectator", "spectate"],
+	["spectate_camera_3", "Saved Camera 3", "Spectator", "spectate"],
+	["spectate_camera_4", "Saved Camera 4", "Spectator", "spectate"],
+	["spectate_replay_recent", "Replay The Last 10 Seconds (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_replay_kill", "Replay The Last Kill (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_live", "Back To Live (Relay Spectator)", "Spectator", "spectate"],
+	["spectate_control", "Control Window (Relay Spectator)", "Spectator", "spectate"],
 	["spectate_scoreboard", "Full Scoreboard (Hold)", "Spectator", "spectate"],
 	["spectate_hide_hud", "Hide HUD", "Spectator", "spectate"],
 	["spectate_broadcast", "Broadcast Overlay (Draft Board, Stream Bar)", "Spectator", "spectate"],
@@ -131,6 +151,7 @@ static func replay_shortcut(ev: InputEventKey) -> bool:
 const SPECTATE_FOLLOW := ["spectate_follow_1", "spectate_follow_2", "spectate_follow_3", "spectate_follow_4",
 	"spectate_follow_5", "spectate_follow_6", "spectate_follow_7", "spectate_follow_8", "spectate_follow_9",
 	"spectate_follow_10"]
+const SPECTATE_CAMERAS := ["spectate_camera_1", "spectate_camera_2", "spectate_camera_3", "spectate_camera_4"]
 
 ## Shown in the menu but not editable.
 const FIXED := {
@@ -167,10 +188,6 @@ static func capture_defaults() -> void:
 ## build doesn't have yet is skipped everywhere).
 static func rows() -> Array:
 	return ACTIONS.filter(func(row): return InputMap.has_action(row[0]))
-
-
-static func actions() -> Array:
-	return rows().map(func(row): return row[0])
 
 
 static func label_of(action: String) -> String:

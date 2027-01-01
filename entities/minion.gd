@@ -57,7 +57,8 @@ const VOYAGER_SHARE := 0.3
 const SPREAD_CELL := 2.0
 static var _grid := {}
 static var _grid_frame := -1
-static var _grid_puppets := false
+## True while the C++ kernel holds this frame's crowd instead of _grid.
+static var _grid_native := false
 ## Voyagers that collide with minions this frame (see collides_with_minions).
 static var _voyagers: Array = []
 
@@ -71,7 +72,6 @@ var druid_tended_speed := 0.0
 ## Brood Shift passive: less damage from Voyagers until druid_guard_until.
 var druid_guard_until := 0.0
 var druid_guard_pct := 0.0
-var druid_healed_at := -INF
 var druid_buff_until := 0.0
 var druid_buff_hp := 0.0
 var druid_buff_kin := 0.0
@@ -160,18 +160,38 @@ func _tick_status(delta: float) -> bool:
 		attack_target = null
 	return super._tick_status(delta)
 
+func _trample_ready(target) -> bool:
+	_refresh_grid()
+	# The crowd grid is built once per frame. Pad melee reach by a cell for
+	# movement since then, and check current orders and range before counting.
+	var p: Vector3 = target.global_position
+	var reach: float = target.radius + radius + attack_range + SPREAD_CELL
+	var attackers := 0
+	if _grid_native:
+		for m in Game._walk_native.crowd_within(p, reach):
+			if m.alive and m.team == team and m.kind == "melee" and m.attack_target == target and m.in_attack_range(target):
+				attackers += 1
+		return attackers >= 3
+	for x in range(floori((p.x - reach) / SPREAD_CELL), floori((p.x + reach) / SPREAD_CELL) + 1):
+		for z in range(floori((p.z - reach) / SPREAD_CELL), floori((p.z + reach) / SPREAD_CELL) + 1):
+			var cell = _grid.get(Vector2i(x, z))
+			if cell == null:
+				continue
+			for m in cell:
+				if is_instance_valid(m) and m.alive and m.team == team and m.kind == "melee" and m.attack_target == target and m.in_attack_range(target):
+					attackers += 1
+					if attackers == 3:
+						return true
+	return false
+
+
 func _druid_orders() -> bool:
 	if druid_focus_until > 0.0:
 		if Game.match_time < druid_focus_until and is_instance_valid(druid_focus_target) and druid_focus_target.alive and druid_focus_target.targetable and Game.can_see(team, druid_focus_target) and (is_instance_valid(druid_claim_owner) or lane == null or maxf(lane.distance_to(global_position), lane.distance_to(druid_focus_target.global_position)) <= 12.0):
 			attack_target = druid_focus_target
 			attack_target.set_meta("druid_focus_end", Game.match_time + 0.2)
-			if druid_trample and in_attack_range(attack_target):
-				var attackers := 0
-				for m in Game.units:
-					if m is Minion and m.alive and m.team == team and m.kind == "melee" and m.attack_target == attack_target and m.in_attack_range(attack_target):
-						attackers += 1
-				if attackers >= 3:
-					attack_target.apply_slow(druid_trample_slow, 0.25)
+			if druid_trample and in_attack_range(attack_target) and _trample_ready(attack_target):
+				attack_target.apply_slow(druid_trample_slow, 0.25)
 			return true
 		attack_target = null
 		druid_focus_target = null
@@ -226,7 +246,8 @@ func _on_attack_landed(t, amount: float) -> void:
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
 		for other in Game.visible_enemies_near(team, t.global_position, druid_splash_radius):
-			if other != t and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
+			if other != t and other.team != Game.TEAM_NEUTRAL and (other.is_champion or other is Minion) \
+					and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
 				other.take_damage(_attack_damage_against(t) * druid_splash_pct, self, attack_damage_type)
 
 
@@ -235,7 +256,7 @@ func configure(k: String, t: int) -> void:
 	team = t
 	lane_dir = 1.0 if t == Game.TEAM_BLUE else -1.0
 	sight_radius = 7.0
-	unit_name = k.capitalize() + " minion"
+	unit_name = k.capitalize() + " Minion"
 	match k:
 		"melee":
 			max_hp = 455.0
@@ -286,7 +307,7 @@ func make_super(hp_mult: float, dmg_mult: float) -> void:
 	max_hp *= hp_mult
 	hp = max_hp
 	attack_damage *= dmg_mult
-	unit_name = "Super " + unit_name.to_lower()
+	unit_name = "Super " + unit_name
 	gold_value = int(gold_value * 1.5)
 
 
@@ -316,6 +337,8 @@ func _on_damaged(_amount: float, _source) -> void:
 
 
 func _on_death(killer) -> void:
+	if Game._walk != null and not puppet:
+		Game._walk.crowd_drop(self)
 	if is_instance_valid(stow_rider) and stow_rider.stow_carrier == self:
 		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
@@ -358,7 +381,17 @@ func show_death() -> void:
 func _collide_with_units(delta: float) -> void:
 	if in_stasis():
 		return
-	var push := crowd_push(self)
+	var push: Vector2
+	var walk = null if puppet else Game.walk_kernel()
+	if walk != null:
+		_refresh_grid()
+		if walk.crowd(self, radius, delta) == NATIVE_DONE:
+			return
+		push = walk.crowd_push()
+		if push.x == INF:
+			push = crowd_push(self)
+	else:
+		push = crowd_push(self)
 	var p := global_position
 	for c in _voyagers:
 		if not is_instance_valid(c):
@@ -395,10 +428,18 @@ static func voyager_anchored(c) -> bool:
 ## overlaps: half the overlap from each minion for a minion, VOYAGER_SHARE of
 ## it for a Voyager. Before easing and capping (see apply_crowd_push).
 static func crowd_push(u) -> Vector2:
-	_refresh_grid(u.puppet)
-	var p: Vector3 = u.global_position
 	var is_minion: bool = u is Minion
 	var share := 0.5 if is_minion else VOYAGER_SHARE
+	if u.puppet:
+		return _puppet_push(u, is_minion, share)
+	_refresh_grid()
+	var p: Vector3 = u.global_position
+	if _grid_native:
+		var near := Vector2.ZERO
+		for o in Game._walk_native.crowd_near(u, u.radius):
+			if o.alive and (is_minion or o.team == u.team or u.can_bump_enemy_wave(o.team)):
+				near += _pair_push(u, o, share)
+		return near
 	var cx := floori(p.x / SPREAD_CELL)
 	var cz := floori(p.z / SPREAD_CELL)
 	var push := Vector2.ZERO
@@ -415,6 +456,25 @@ static func crowd_push(u) -> Vector2:
 				if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
 					continue
 				push += _pair_push(u, o, share)
+	return push
+
+
+## crowd_push online, where only the player's own Voyager asks and nothing else
+## needs the crowd sorted into squares: one look at the minions the server shows.
+static func _puppet_push(u, is_minion: bool, share: float) -> Vector2:
+	var p: Vector3 = u.global_position
+	var push := Vector2.ZERO
+	for o in Game.units:
+		if not is_instance_valid(o) or not o is Minion or o == u:
+			continue
+		var op: Vector3 = o.global_position
+		if absf(op.x - p.x) > SPREAD_CELL or absf(op.z - p.z) > SPREAD_CELL:
+			continue
+		if not o.alive or not o.puppet or o.is_queued_for_deletion() or not o.get_meta("net_seen", false):
+			continue
+		if not is_minion and o.team != u.team and not u.can_bump_enemy_wave(o.team):
+			continue
+		push += _pair_push(u, o, share)
 	return push
 
 
@@ -470,18 +530,20 @@ static func release_world() -> void:
 
 ## Buckets every live minion by SPREAD_CELL square and lists the Voyagers
 ## that collide, once per frame.
-static func _refresh_grid(puppets: bool) -> void:
+static func _refresh_grid() -> void:
 	var f := Engine.get_process_frames()
-	if f == _grid_frame and puppets == _grid_puppets:
+	if f == _grid_frame:
 		return
 	_grid_frame = f
-	_grid_puppets = puppets
 	_grid.clear()
 	_voyagers.clear()
+	var walk = Game.walk_kernel()
+	_grid_native = walk != null
+	if _grid_native:
+		_fill_native_crowd(walk)
+		return
 	for u in Game.units:
-		if not is_instance_valid(u) or u.puppet != puppets:
-			continue
-		if puppets and (u.is_queued_for_deletion() or not u.get_meta("net_seen", false)):
+		if not is_instance_valid(u) or u.puppet:
 			continue
 		if u is Champion:
 			if collides_with_minions(u):
@@ -493,6 +555,24 @@ static func _refresh_grid(puppets: bool) -> void:
 				_grid[k] = [u]
 			else:
 				cell.append(u)
+
+
+## _refresh_grid for the C++ kernel, which buckets the minions itself.
+static func _fill_native_crowd(walk) -> void:
+	var minions := []
+	var minion_radii := PackedFloat64Array()
+	var voyager_radii := PackedFloat64Array()
+	for u in Game.units:
+		if not is_instance_valid(u) or u.puppet:
+			continue
+		if u is Minion:
+			if u.alive:
+				minions.append(u)
+				minion_radii.append(u.radius)
+		elif u is Champion and collides_with_minions(u):
+			_voyagers.append(u)
+			voyager_radii.append(u.radius)
+	walk.set_crowd(minions, minion_radii, _voyagers, voyager_radii)
 
 
 func _think(delta: float) -> void:
@@ -587,6 +667,10 @@ func _lane_offset(p: Vector3) -> float:
 ## instead of cutting through the jungle toward a far waypoint. Past the
 ## lane's end it aims a little beyond it so the wave keeps walking into the base.
 func _lane_walk_point() -> Vector3:
+	if lane.native != null:
+		var walk = Game.walk_kernel()
+		if walk != null:
+			return lane.native.walk_point(global_position, lane._from_a(team), lane_z, LANE_LOOKAHEAD, radius, walk)
 	var end: float = lane.length()
 	var ts: float = lane.team_progress(team, global_position)
 	var off: float = lane.distance_to(global_position)
@@ -633,18 +717,57 @@ func _pick_target():
 
 
 func _ally_champion_near(p: Vector3) -> bool:
-	for u in Game.units:
-		if is_instance_valid(u) and u.alive and u.is_champion and u.team == team:
+	for u in Game.voyagers:
+		if is_instance_valid(u) and u.alive and u.team == team:
 			if Game.flat_dist(u.global_position, p) <= 9.0:
 				return true
 	return false
 
 
-## Optional practice aid: the health bar turns white when the player's next
-## auto-attack would kill it. Off unless Game.last_hit_helper is on.
-func _bar_color() -> Color:
+## How see-through a hurt minion's bar gets behind a Voyager's plate or body.
+const BAR_BACK := 0.65
+## Frames between two looks at whether a Voyager is in front.
+const BAR_LOOK_EVERY := 6
+var _bar_back := false
+
+
+## Hide healthy bars unless a shield or a last-hit cue needs to be seen.
+func _update_bar() -> void:
+	if _bar_root == null:
+		return
+	_bar_root.visible = shield > 0.0 or hp < max_hp * 0.995 or _show_last_hit()
+	if not _bar_root.visible:
+		return
+	super._update_bar()
+	if (Engine.get_process_frames() + get_instance_id()) % BAR_LOOK_EVERY != 0:
+		return
+	var back := _behind_voyager()
+	if back != _bar_back:
+		_bar_back = back
+		for part in _bar_root.get_children():
+			(part as GeometryInstance3D).transparency = BAR_BACK if back else 0.0
+
+
+func _behind_voyager() -> bool:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or PlateStack.screen_rects.is_empty():
+		return false
+	var at := cam.unproject_position(_bar_root.global_position)
+	for r in PlateStack.screen_rects:
+		if r.has_point(at):
+			return true
+	return false
+
+
+## The helper highlights enemies the player's next auto-attack would kill.
+func _show_last_hit() -> bool:
+	if not Game.last_hit_helper:
+		return false
 	var p = Game.player
-	if Game.last_hit_helper and p != null and is_instance_valid(p) and p.team != team:
-		if hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type):
-			return Color(1, 1, 1)
-	return team_color.lightened(0.15)
+	if not is_instance_valid(p) or p.team == team:
+		return false
+	return hp <= p.damage_after_resist(p.attack_damage + p.bonus_next_attack, self, p.attack_damage_type)
+
+
+func _bar_color() -> Color:
+	return Color.WHITE if _show_last_hit() else super._bar_color()

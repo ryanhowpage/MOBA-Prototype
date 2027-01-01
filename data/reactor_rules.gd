@@ -33,6 +33,12 @@ extends Resource
 ## Every team gets a feed line this many seconds before it opens (0: none).
 @export var warning_seconds := 0.0
 
+## It opens on the side of the team that has lost more towers, where that
+## team's outer tower stood (CaptureReactor.sites, from the map), and in its
+## usual place while both have lost as many. The spot is picked when the
+## warning goes out, so everyone hears where to go.
+@export var opens_by_trailing_team := false
+
 @export_group("Reward")
 ## Gold paid to every champion of the capturing team (not skimmed into the pool).
 @export var gold_each := 150
@@ -44,6 +50,9 @@ extends Resource
 @export var waves := 3
 @export var minion_hp_mult := 1.35
 @export var minion_damage_mult := 1.35
+## Only a team that has lost more towers than the other gets those waves; a
+## team that is level or ahead still gets the gold.
+@export var waves_for_trailing_team_only := false
 ## While the captor holds it (until it opens again), the captor's units deal
 ## this much more damage to towers, gates and cores (0.15: +15%).
 @export var structure_damage_bonus := 0.0

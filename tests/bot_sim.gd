@@ -16,13 +16,22 @@ extends Node
 ##   against random Voyagers)  --roster-seed=N (5v5: ten random Voyagers from every data file, seeded,
 ##   so the same N always gives the same two teams)  --swap-sides (with
 ##   --roster-seed: the same two teams on the other sides, to cancel side bias)
+##   On The Delta --roster-seed=N draws nine Voyagers for three teams, --roster
+##   names three teams (a,b,c/d,e,f/g,h,i), and --rotate=1 or 2 turns the same
+##   three teams one or two bases round (--swap-sides is --rotate=1). Play all
+##   three turns of a seed to cancel base bias.
 ## The summary lists each team's Voyagers under "rosters" (data file names)
 ## and what each one holds at the end under "inventories", which
 ## tools/bot_sim_batch.py adds up into per-Voyager and per-item win rates.
 ## Each inventory row also has "buys": [game seconds, item id] for every item
 ## that arrived, in order (finished combines included), for item timing stats.
 ##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
+##   --lane-policy=PATH (a trained lane bot, tools/rl) with --lane-policy-team=T
+##   (0 or 1): that team's solo lane bots play the first ten minutes with it
+##   (tests/lane_policy_pilot.gd). The summary's "solo_lanes" compares both teams.
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
+##   --knockout=N (3v3v3: red is knocked out at N game minutes, to look at the
+##   final duel without waiting for one)
 ## Prints a summary and a SIM_JSON line. Exits 1 only if the match could not
 ## start. Run it several times and average: bots roll dice.
 ##
@@ -34,11 +43,12 @@ extends Node
 ## - team fight: a skirmish that at some point had 2+ champions of each team
 ##   within 12 m of its center, 3+ of them engaged.
 ## - objective fight: a skirmish centered within 18 m of a live neutral
-##   objective (Salvage drones up, the Relay gate open or fighting, a major
+##   objective (Salvage drones up, the Relay Gate open or fighting, a major
 ##   camp up, the Reactor or Spire Beacon open) or inside the Relay arena.
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.
 
+const LanePolicyPilot := preload("res://tests/lane_policy_pilot.gd")
 const SAMPLE := 0.5
 const ENGAGED_WINDOW := 2.0
 const FIGHT_RADIUS := 12.0
@@ -79,6 +89,8 @@ var _size := 5
 var _size_set := false
 var _roster_seed := -1
 var _swap_sides := false
+## The Delta: team k of the lineups plays from base (k + _rotate) % 3.
+var _rotate := 0
 ## --roster=a,b,c,d,e/f,g,h,i,j: play exactly these two teams (data file
 ## names, blue / red), e.g. from a draft (tools/bot_sim_draft.py).
 var _roster_spec := ""
@@ -104,6 +116,10 @@ var _beacon_open_samples := 0
 var _deaths_outnumbered := 0
 var _outnumbered_by_team := [0, 0, 0]
 var _team_metrics := false
+## 3v3v3: from the first knockout on, how the two lanes that led to the team
+## that is out (the side lane) are played. See _sample_duel.
+var _knockout := -1.0
+var _duel := {}
 ## --trace=S: a line every S game seconds on what each bot is doing.
 var _trace := 0.0
 var _trace_next := 0.0
@@ -128,6 +144,10 @@ var _item_events: Array = []
 ## item that showed up in the inventory (buys and finished combines), in order.
 ## Written per Voyager as "buys" under "inventories" (review sheets read it).
 var _buys := {}
+## --lane-policy: the trained lane bot, the team that uses it, and its pilots.
+var _lane_policy := ""
+var _lane_policy_team := -1
+var _solo_lanes: Array = []
 
 
 func _ready() -> void:
@@ -149,6 +169,8 @@ func _ready() -> void:
 			_roster_spec = a.get_slice("=", 1)
 		elif a == "--swap-sides":
 			_swap_sides = true
+		elif a.begins_with("--rotate="):
+			_rotate = posmod(a.get_slice("=", 1).to_int(), 3)
 		elif a.begins_with("--feature="):
 			_feature = a.get_slice("=", 1).split(",", false)
 		elif a == "--feature-solo":
@@ -162,6 +184,8 @@ func _ready() -> void:
 			_size_set = true
 		elif a.begins_with("--trace-adv="):
 			_trace_adv = a.get_slice("=", 1).to_float()
+		elif a.begins_with("--knockout="):
+			_knockout = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--trace="):
 			_trace = a.get_slice("=", 1).to_float()
 		elif a == "--verbose" or a.begins_with("--verbose="):
@@ -173,6 +197,10 @@ func _ready() -> void:
 				push_error("Invalid sim build weights")
 				get_tree().quit(1)
 				return
+		elif a.begins_with("--lane-policy="):
+			_lane_policy = a.trim_prefix("--lane-policy=")
+		elif a.begins_with("--lane-policy-team="):
+			_lane_policy_team = a.get_slice("=", 1).to_int()
 		elif a.begins_with("--tune-team="):
 			team_flags.append(a.trim_prefix("--tune-team="))
 		elif a == "--team-metrics":
@@ -203,10 +231,15 @@ func _start() -> void:
 		get_tree().node_added.connect(_seed_sim_bot)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
 	Game.picked_champion = setup.blue_team[0]
-	if _delta and "mode" in setup:
+	if _delta:
 		setup.mode = 1  # MatchSetup.Mode.THREE_TEAMS
-		Game.picked_bot_champions = [[], [], []]
 		Game.picked_bot_lanes = [[], [], []]
+		if _swap_sides and _rotate == 0:
+			_rotate = 1
+		if not _seat_three_teams(setup):
+			print("SIM FAIL: bad --roster or --roster-seed for The Delta")
+			get_tree().quit(1)
+			return
 	else:
 		# --spire plays The Spire at any size (MatchSetup.two_team_map);
 		# otherwise below five a side plays it and five plays Relay Prime.
@@ -233,11 +266,15 @@ func _start() -> void:
 	world.add_child(world._new_bot(Game.player, 0))
 	if _simulation_seed >= 0:
 		Crits.reset(_simulation_seed)
+	if _lane_policy != "" and not _start_lane_pilots():
+		print("SIM FAIL: bad --lane-policy or --lane-policy-team")
+		get_tree().quit(1)
+		return
 	Game.match_ended.connect(func(team): _winner = team)
 	Game.unit_died.connect(_on_unit_died)
+	Game.team_eliminated.connect(_on_team_out)
 	if Game.team_systems != null:
 		Game.team_systems.drones_spawned.connect(func(_count): _pack_spawned = Game.match_time)
-	if Game.team_systems != null and Game.team_systems.has_signal("koi_captured"):
 		Game.team_systems.koi_captured.connect(func(t): _koi_log.append({"t": Game.match_time, "team": t}))
 
 	var decisions: DecisionLog
@@ -262,6 +299,8 @@ func _start() -> void:
 			next_sample = Game.match_time + SAMPLE
 			_sample()
 			_sample_items()
+			for row in _solo_lanes:
+				row.sample()
 			if _verbose and int(Game.match_time) % _verbose_every == 0 and Game.match_time - floorf(Game.match_time) < SAMPLE:
 				_log_minute()
 	var wall_s := (Time.get_ticks_usec() - wall0) / 1.0e6
@@ -274,6 +313,30 @@ func _start() -> void:
 	get_tree().quit(0)
 
 
+## Watches both bots of every lane that has one laner a team, and lets the
+## chosen team's play it with the trained policy (none if the team is -1).
+func _start_lane_pilots() -> bool:
+	var model := LanePolicyPilot.load_model(_lane_policy)
+	if model.is_empty() or _lane_policy_team not in [-1, 0, 1] or Game.team_count != 2:
+		return false
+	var laners := {}
+	for node in Game.world.get_children():
+		if node is BotAI and not node is JungleAI and node.lane != null:
+			if not laners.has(node.lane):
+				laners[node.lane] = [[], []]
+			laners[node.lane][node.champ.team].append(node)
+	for lane in laners:
+		var pair: Array = laners[lane]
+		if pair[0].size() != 1 or pair[1].size() != 1:
+			continue
+		for team in 2:
+			var pilot := LanePolicyPilot.new()
+			pilot.setup(pair[team][0], pair[1 - team][0].champ, model, team == _lane_policy_team)
+			pair[team][0].add_child(pilot)
+			_solo_lanes.append(pilot)
+	return not _solo_lanes.is_empty()
+
+
 ## A newly added bot emits ready after its normal random initialization and
 ## before its first physics tick. Only paired validation runs override the seed.
 func _seed_sim_bot(node: Node) -> void:
@@ -284,7 +347,7 @@ func _seed_sim_bot(node: Node) -> void:
 
 ## Team indices playing this match.
 func _teams() -> Array:
-	return Game.teams() if Game.has_method("teams") else [0, 1]
+	return Game.teams()
 
 
 ## --verbose: one line a minute on pools, the gate and each team's call.
@@ -321,6 +384,31 @@ func _record_pack_lifetime() -> void:
 		_pack_spawned = -INF
 
 
+func _on_team_out(t: int, by: int) -> void:
+	if _duel.is_empty():
+		_duel = {"out": t, "by": by, "start_min": snappedf(Game.match_time / 60.0, 0.01), "alive_samples": [0, 0, 0],
+			"side_samples": [0, 0, 0], "side_cs": [0, 0, 0], "side_structures_lost": [0, 0, 0], "other_structures_lost": [0, 0, 0],
+			"level": _avg_by_team("level"), "gold": _avg_by_team("gold_earned")}
+
+
+## True on the plating of a lane the map built toward the team that is out.
+func _on_side(p: Vector3) -> bool:
+	for l in Game.map_info["lanes"]:
+		if l.has_team(_duel.out) and l.distance_to(p) <= l.width * 0.5 + 3.0:
+			# Not inside the base the two lanes of a surviving team share.
+			var home: int = l.enemy_of(_duel.out)
+			return l.team_progress(home, p) > 12.0
+	return false
+
+
+func _sample_duel(champs: Array) -> void:
+	for c in champs:
+		if c.alive and c.team != _duel.out:
+			_duel.alive_samples[c.team] += 1
+			if _on_side(c.global_position):
+				_duel.side_samples[c.team] += 1
+
+
 func _on_unit_died(u, killer) -> void:
 	if u is SalvageDrone and Game.team_systems != null and Game.team_systems.drones_alive() == 0:
 		_record_pack_lifetime()
@@ -344,6 +432,8 @@ func _on_unit_died(u, killer) -> void:
 	if is_instance_valid(killer) and killer.is_pet:
 		killer = killer.owner_champ
 	var kc = killer if killer != null and is_instance_valid(killer) and killer.is_champion else null
+	if not _duel.is_empty() and u is Minion and kc != null and _on_side(u.global_position):
+		_duel.side_cs[kc.team] += 1
 	if u.is_structure and u.team >= 0 and u.team < 3:
 		if u is Tower:
 			_towers_lost[u.team] += 1
@@ -351,6 +441,8 @@ func _on_unit_died(u, killer) -> void:
 		if _first_structure < 0.0:
 			_first_structure = Game.match_time
 		_structure_log.append({"t": Game.match_time, "team": u.team})
+		if not _duel.is_empty() and u.team != _duel.out:
+			_duel["side_structures_lost" if _on_side(u.global_position) else "other_structures_lost"][u.team] += 1
 	if u.is_champion:
 		var source = u.death_finisher
 		if is_instance_valid(source) and source.is_pet:
@@ -405,6 +497,19 @@ func _champs() -> Array:
 	return Game.units.filter(func(u): return is_instance_valid(u) and u.is_champion and u.alive)
 
 
+func _contest_counts() -> Dictionary:
+	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
+	for k in _contested:
+		# Keep the historical arena bucket for the Leviathan, now fought at the gate pit.
+		if String(k).begins_with("leviathan"):
+			contests.arena += 1
+			continue
+		for kind in contests:
+			if String(k).begins_with(kind):
+				contests[kind] += 1
+	return contests
+
+
 ## Live neutral objectives as {key, pos}: one key per spawn, so a contest
 ## is counted once per objective spawn.
 func _live_objectives() -> Array:
@@ -413,7 +518,7 @@ func _live_objectives() -> Array:
 	var pits: Dictionary = Game.map_info.get("pits", {})
 	if ts != null:
 		if ts.drones_alive() > 0:
-			var pit: Vector3 = ts.drone_pit() if ts.has_method("drone_pit") else pits.get("salvage", Vector3.ZERO)
+			var pit: Vector3 = ts.drone_pit()
 			out.append({"key": "drones%d" % ts.drone_packs_spawned, "pos": pit})
 		if ts.gate_state in ["ready", "fight"]:
 			out.append({"key": "gate%d" % (ts.gate_wins[0] + ts.gate_wins[1]) + ts.gate_state, "pos": pits.get("relay", Vector3.ZERO)})
@@ -432,6 +537,10 @@ func _live_objectives() -> Array:
 func _sample() -> void:
 	var now: float = Game.match_time
 	var champs := _champs()
+	if _knockout >= 0.0 and now >= _knockout * 60.0 and Game.team_count == 3 and Game.eliminated.is_empty():
+		Game.eliminate_team(Game.TEAM_RED, Game.TEAM_BLUE)
+	if not _duel.is_empty():
+		_sample_duel(champs)
 	if _trace_adv > 0.0 and now >= _trace_next:
 		_trace_next = now + _trace_adv
 		var alive := [0, 0, 0]
@@ -648,11 +757,7 @@ func _report(wall_s: float) -> String:
 				converted += 1
 				break
 
-	var contests := {"drones": 0, "gate": 0, "arena": 0, "major": 0, "reactor": 0}
-	for k in _contested:
-		for kind in contests:
-			if String(k).begins_with(kind):
-				contests[kind] += 1
+	var contests := _contest_counts()
 	var ts = Game.team_systems
 	var deaths_by := {}
 	for kind in _deaths_by:
@@ -680,8 +785,10 @@ func _report(wall_s: float) -> String:
 		"winner": _winner,
 		"roster_seed": _roster_seed,
 		"swapped": _swap_sides,
+		"rotate": _rotate,
 		"rosters": _rosters(),
 		"inventories": _inventories(),
+		"solo_lanes": _solo_lanes.map(func(row): return row.summary()),
 		"kills": _kills.slice(0, nt),
 		"koi_log": _koi_log,
 		"first_camp_kill_s": _first_camp,
@@ -718,6 +825,9 @@ func _report(wall_s: float) -> String:
 		"won_fights_converted": converted,
 		"tower_deaths": _tower_deaths,
 	}
+	if not _duel.is_empty():
+		_duel["minutes"] = snappedf(minutes - _duel.start_min, 0.01)
+		summary["final_duel"] = _duel
 	if _team_metrics:
 		summary["deaths_outnumbered_by_team"] = _outnumbered_by_team.slice(0, nt)
 	return ("summary: %.1f min (%.0f s wall), winner %d, kills %s, deaths_by %s, stray_credited %s, %d skirmishes, %d team fights, %d objective fights (%d team fights), %d objective contests %s, jungle CS %s (junglers %s), major camps %s, drone packs %s, gate wins %s, structures lost %s (first at %.1f min), structures left %s"
@@ -823,13 +933,30 @@ func _write_items() -> void:
 		f.store_string(JSON.stringify({"minutes": Game.match_time / 60.0, "winner": _winner, "events": _item_events, "final": finals}, "  "))
 
 
-## --roster-seed: ten different Voyagers, five a side, the same ten for the
-## same seed. --swap-sides trades the two teams.
-func _pick_random_rosters() -> bool:
+## The Delta: three teams of three (named by --roster, drawn by --roster-seed or
+## the default match's), turned _rotate bases round.
+func _seat_three_teams(setup: MatchSetup) -> bool:
+	var size := MatchSetup.THREE_TEAM_SIZE
+	var lineups := [setup.blue_team.slice(0, size), setup.red_team.slice(0, size), setup.green_team.slice(0, size)]
+	if _roster_spec != "":
+		lineups = _named_teams(_roster_spec)
+	elif _roster_seed >= 0:
+		var pool := _shuffled_pool()
+		lineups = [pool.slice(0, size), pool.slice(size, size * 2), pool.slice(size * 2, size * 3)]
+	if lineups.size() != 3 or lineups.any(func(l): return l.size() != size):
+		return false
+	var seats := [[], [], []]
+	for k in 3:
+		seats[(k + _rotate) % 3] = lineups[k]
+	Game.picked_champion = seats[0][0]
+	Game.picked_bot_champions = [[null] + seats[0].slice(1), seats[1], seats[2]]
+	return true
+
+
+## Every Voyager in an order fixed by --roster-seed.
+func _shuffled_pool() -> Array:
 	var pool: Array = ChampionSelect.find_champions()
 	pool.sort_custom(func(a, b): return a.resource_path < b.resource_path)
-	if _size < 1 or pool.size() < _size * 2:
-		return false
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _roster_seed
 	for i in range(pool.size() - 1, 0, -1):
@@ -837,6 +964,15 @@ func _pick_random_rosters() -> bool:
 		var tmp = pool[i]
 		pool[i] = pool[j]
 		pool[j] = tmp
+	return pool
+
+
+## --roster-seed: ten different Voyagers, five a side, the same ten for the
+## same seed. --swap-sides trades the two teams.
+func _pick_random_rosters() -> bool:
+	var pool := _shuffled_pool()
+	if _size < 1 or pool.size() < _size * 2:
+		return false
 	if _feature_solo and _feature.size() >= 1:
 		# One featured Voyager a seed, the other nine random (no other featured one).
 		var solo: String = _feature[_roster_seed % _feature.size()]
@@ -860,6 +996,8 @@ func _pick_random_rosters() -> bool:
 					pool[slot] = pool[i]
 					pool[i] = tmp3
 					break
+	if _lane_policy != "" and _size == 5:
+		_seat_trained_laners(pool)
 	var a: Array = pool.slice(0, _size)
 	var b: Array = pool.slice(_size, _size * 2)
 	if _swap_sides:
@@ -871,25 +1009,48 @@ func _pick_random_rosters() -> bool:
 	return true
 
 
+## --lane-policy: gives both teams' solo lanes (Middle and Bottom) to Voyagers the
+## policy trained on, still by --roster-seed. `pool` starts with the two teams.
+func _seat_trained_laners(pool: Array) -> void:
+	var known: Array = LanePolicyPilot.load_model(_lane_policy).get("voyagers", []).map(func(id): return LanePolicyPilot.roster[id])
+	var trained := pool.filter(func(d): return known.has(d))
+	if trained.size() < 4:
+		return
+	for k in 4:
+		var seat: int = [1, 2, _size + 1, _size + 2][k]
+		var from := pool.find(trained[k])
+		var out = pool[seat]
+		pool[seat] = trained[k]
+		pool[from] = out
+
+
 ## --roster: the two named teams (data file names), five a side or --team-size
 ## on The Spire. False if a name is unknown or a team is the wrong size.
 func _pick_named_rosters() -> bool:
-	var by_name := {}
-	for d in ChampionSelect.find_champions():
-		by_name[d.resource_path.get_file().get_basename()] = d
-	var teams := []
-	for side in _roster_spec.split("/", false):
-		var t := []
-		for n in side.split(",", false):
-			if not by_name.has(n):
-				return false
-			t.append(by_name[n])
-		teams.append(t)
+	var teams := _named_teams(_roster_spec)
 	if teams.size() != 2 or teams[0].size() != _size or teams[1].size() != _size:
 		return false
 	Game.picked_champion = teams[0][0]
 	Game.picked_bot_champions = [[null] + teams[0].slice(1), teams[1], []]
 	return true
+
+
+## "a,b/c,d" as lists of Voyagers, or an empty list if a name is unknown or
+## plays twice.
+func _named_teams(spec: String) -> Array:
+	var by_name := {}
+	for d in ChampionSelect.find_champions():
+		by_name[d.resource_path.get_file().get_basename()] = d
+	var teams := []
+	for side in spec.split("/", false):
+		var t := []
+		for n in side.split(",", false):
+			if not by_name.has(n):
+				return []
+			t.append(by_name[n])
+			by_name.erase(n)
+		teams.append(t)
+	return teams
 
 
 ## Each team's Voyagers by data file name, e.g. [["beepis", ...], [...]].
@@ -923,8 +1084,9 @@ func _inventories() -> Array:
 		var st = u.stats
 		if st != null:
 			row["gold"] = int(st.gold_earned)
+			row["gold_by_source"] = MatchStats.whole_gold(st.gold_by_source)
 			row["damage_to_voyagers"] = int(st.damage_to_champions_total())
-			row["damage_taken"] = int(st.damage_taken_total())
+			row["damage_taken"] = int(MatchStats._sum(st.damage_taken))
 			row["damage_to_structures"] = int(st.damage_to_structures)
 			row["healing_allies"] = int(st.healing_allies)
 			row["shielding_allies"] = int(st.shielding_allies)

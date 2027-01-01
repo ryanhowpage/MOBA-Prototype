@@ -14,6 +14,9 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(VoyagerSkins.DIR))
 	var count := 0
 	for skin in VoyagerSkins.catalog():
+		# Higher tiers have their own meshes, not base-mesh color swaps.
+		if int(VoyagerSkins.catalog()[skin].get("tier", 0)) > 0:
+			continue
 		if only.is_empty() or only.has(skin):
 			_bake(skin, str(VoyagerSkins.catalog()[skin]["voyager"]))
 			count += 1

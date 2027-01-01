@@ -1,7 +1,7 @@
 extends Node
 ## Screenshots the Single player champion select screen at 1v1 and 5v5 and
 ## checks the Bots rows (champion and lane pickers) are on screen. Needs a
-## display, not --headless:
+## display for PNGs. Headless runs just the layout checks:
 ##   godot --path . res://tests/select_screenshot.tscn -- /tmp/shots
 ## Add --resolution 1280x720 (before --) to check a small window; the file
 ## names get the window size. Saves select_1v1, select_5v5 and
@@ -28,6 +28,8 @@ func _check(ok: bool, what: String) -> void:
 
 
 func _shot(file: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
 	await RenderingServer.frame_post_draw
 	var sz := get_viewport().get_visible_rect().size
 	get_viewport().get_texture().get_image().save_png(_dir.path_join("%s_%dx%d.png" % [file.get_basename(), sz.x, sz.y]))
@@ -61,11 +63,8 @@ func _run() -> void:
 	for f in 5:
 		await get_tree().process_frame
 	await _shot("select_5v5.png")
-	for f in 5:
-		await get_tree().process_frame
-	await _shot("select_5v5.png")
 	var screen := Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)
-	print("INFO  window %s, %d card columns, %d rows shown" % [screen.size, select._grid.columns, select._visible_rows])
+	print("INFO  window %s, %d card columns" % [screen.size, select._grid.columns])
 	var right_lane: OptionButton = select._bot_controls[1][4]["lane"]
 	_check(screen.encloses(_on_screen(select, right_lane)), "5v5: the last red lane picker is inside the window (%s)" % _on_screen(select, right_lane))
 	_check(screen.encloses(_on_screen(select, select._grid_scroll)), "the Voyager window is inside the window (%s)" % _on_screen(select, select._grid_scroll))
@@ -136,7 +135,6 @@ func _run() -> void:
 	select._mode_pick.item_selected.emit(0)
 	for f in 3:
 		await get_tree().process_frame
-	select._open_spire()
 	for f in 8:
 		await get_tree().process_frame
 	await _shot("select_spire.png")

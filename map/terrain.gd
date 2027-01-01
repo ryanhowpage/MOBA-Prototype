@@ -1,22 +1,13 @@
 class_name Terrain
 extends RefCounted
-## Terrain and surface detail for the 5v5 map, in the game's style: the
-## playable square is a plated deck floating in the nebula, with a rim
-## wall, team plazas around the bases, darkened banks along the river, and
-## asteroid rocks in the jungle that shape the paths between camps, and
-## plated walls along the lanes with entryways into the jungle.
+## Relay Prime's walls, jungle blocks, clouds and map edge as the simulation
+## uses them (Game.obstacles, Game.walls, Game.clouds, Game.map_bounds), and the
+## terrain shaders and mesh helpers the maps share. PrimeLook draws Relay Prime.
 ##
-## The rocks block walking (their footprints go into Game.obstacles, which the
-## simulation uses), and so do the walls lining the jungle side of each lane
-## (Game.walls, see map/lane_walls.gd); the gaps between wall segments are the
-## entryways into the jungle. Everything else is decoration. Positions come from the
-## MapLayout (data/map/three_lane.tres): rocks and walls are given for blue's west
-## quadrant and reflected into the other three, so the map stays fair.
-##
-## Readability: the floor is darker than the lanes and has no strong color,
-## so the yellow stun and orange damage circles always stand out on it.
-## Rocks, scrap and crystals darken under the fog of war like the ground does
-## (see FogOverlay.tinted).
+## Positions come from the MapLayout (data/map/three_lane.tres): they are given
+## for blue's west quadrant and reflected into the other three, so the map stays
+## fair. Scenery darkens under the fog of war like the ground does (see
+## FogOverlay.tinted).
 
 const NEBULA_DEPTH := -14.0
 
@@ -49,158 +40,7 @@ float fbm(vec2 p) {
 }
 """
 
-## The deck: offset rows of hull plates with seams, bolts, worn grime,
-## a few grating, hex-mesh and vent plates, faint pulsing traces in the
-## seams, darkened banks with a lit lip along the river, and a lighter plaza
-## ringed in team color around each base (a third, green one on The Delta).
-const DECK_SHADER := """
-shader_type spatial;
-
-uniform vec3 hull_col : source_color;
-uniform vec3 seam_col : source_color;
-uniform vec3 glow_col : source_color;
-uniform vec3 blue_col : source_color;
-uniform vec3 red_col : source_color;
-uniform vec3 green_col : source_color;
-uniform vec2 blue_base = vec2(-50.0, 50.0);
-uniform vec2 red_base = vec2(50.0, -50.0);
-// Third base (The Delta). Far off the map by default: no green plaza.
-uniform vec2 green_base = vec2(100000.0);
-uniform float plaza_radius = 16.0;
-// Relay Prime: draw only the map-facing half of each base ring.
-uniform bool ring_front_only = false;
-uniform float river_half = 5.0;
-uniform float map_half = 58.0;
-// Rectangular deck (The Spire): half-extents in x and z. Zero: the map_half square.
-uniform vec2 deck_half = vec2(0.0);
-// Relay Prime: how far the base corners of the map_half square are pulled
-// out (the deck is a kite, see Terrain.kite_bounds). Zero: the square.
-uniform float corner_pull = 0.0;
-uniform float river_corner_round = 0.0;
-varying vec3 world_pos;
-#NOISE
-#AA
-#DETAIL
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-
-void fragment() {
-	vec2 p = world_pos.xz;
-	vec2 plate = vec2(6.0, 4.0);
-	float row = floor(p.y / plate.y);
-	vec2 q = vec2(p.x / plate.x + mod(row, 2.0) * 0.5, p.y / plate.y);
-	vec2 cell = floor(q);
-	vec2 lp = fract(q) * plate;
-	float h = hash(cell);
-	vec2 fe = min(lp, plate - lp);
-	float e = min(fe.x, fe.y);
-	float seam = aa_soft_line(0.03, 0.08, e);
-	float lip = aa_smooth(0.08, 0.14, e) * (1.0 - aa_smooth(0.14, 0.3, e));
-
-	vec3 col = hull_col * (0.82 + 0.3 * h);
-	float rough = 0.72;
-	// Inset panel inside the plate for the special types.
-	float inset = aa_step(0.45, fe.x) * aa_step(0.45, fe.y);
-	if (h > 0.84) {
-		// Grating: dark slots (45% of each 0.4 m), blending to their
-		// average shade when too fine to draw.
-		float sd = abs(fract(lp.x * 2.5 + 0.5 - 0.775) - 0.5);
-		float slot = mix(0.45, 1.0 - aa_step(0.225, sd), aa_detail(lp, 2.5));
-		col *= mix(1.0, mix(0.35, 0.95, slot), inset);
-		rough = mix(rough, 0.5, inset);
-	} else if (h > 0.72) {
-		// Hex mesh.
-		vec2 hp = lp * vec2(3.0, 3.46);
-		vec2 hc = floor(hp);
-		vec2 hf = fract(hp) - 0.5;
-		float hx = aa_step(0.38, max(abs(hf.x) * 1.15 + abs(hf.y) * 0.6, abs(hf.y) * 1.2));
-		hx = mix(0.4, hx, aa_detail(hp, 1.0));
-		col *= mix(1.0, mix(0.6, 1.05, 1.0 - hx), inset);
-	} else if (h < 0.07) {
-		// Vent: three slots across the plate.
-		float vy = abs(fract(lp.y / plate.y * 3.0) - 0.5);
-		float vent = aa_step(0.3, vy) * aa_step(1.2, fe.x);
-		col *= 1.0 - 0.55 * vent;
-	}
-	// Wear: broad grime, fine speckle, violet stains.
-	float grime = fbm(p * 0.07);
-	col *= 0.72 + 0.4 * grime;
-	col *= 1.0 + 0.16 * (noise(p * 3.1) - 0.5) * aa_detail(p, 3.1);
-	float stain = smoothstep(0.55, 0.78, fbm(p * 0.045 + 13.0));
-	col = mix(col, col * vec3(0.95, 0.82, 1.2), stain);
-	col += hull_col * lip * 0.22;
-	col = mix(col, seam_col, seam * 0.85);
-	// Bolts near each plate corner.
-	float bolt = aa_soft_line(0.05, 0.075, length(fe - vec2(0.32)));
-	col = mix(col, hull_col * 1.9, bolt * (1.0 - aa_step(0.6, fe.x)) * (1.0 - aa_step(0.6, fe.y)));
-	// Triplanar detail (MapLook): brushed plating, scuffs, worn scratches.
-	vec3 dt = ml_plane(p * 1.3 + h * 17.0);
-	col *= dt.x;
-	col = mix(col, hull_col * 1.5, dt.y * 0.35);
-	rough += dt.z;
-
-	// River banks: the deck sinks into shadow toward the channel.
-	float rd = abs(p.x - p.y) * 0.70710678;
-	float bank = 1.0 - smoothstep(river_half - 0.5, river_half + 3.5, rd);
-	col *= 1.0 - 0.55 * bank;
-	float rlip = aa_smooth(river_half + 0.05, river_half + 0.2, rd) * (1.0 - aa_smooth(river_half + 0.2, river_half + 0.45, rd));
-
-	// Base plazas: cleaner, lighter plating inside a team-colored ring.
-	float db = distance(p, blue_base);
-	float dr = distance(p, red_base);
-	float in_b = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, db);
-	float in_r = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, dr);
-	col = mix(col, col * 1.3 + blue_col * 0.025, in_b);
-	col = mix(col, col * 1.3 + red_col * 0.025, in_r);
-	float ring_b = aa_soft_line(0.05, 0.16, abs(db - plaza_radius));
-	float ring_r = aa_soft_line(0.05, 0.16, abs(dr - plaza_radius));
-	// Only the map-facing half of each ring, where the base wall stands: the
-	// half behind the base would run past the fountain into the rim corner.
-	if (ring_front_only) {
-	ring_b *= smoothstep(-0.05, 0.05, dot(p - blue_base, -blue_base) / max(length(p - blue_base) * length(blue_base), 0.001));
-	ring_r *= smoothstep(-0.05, 0.05, dot(p - red_base, -red_base) / max(length(p - red_base) * length(red_base), 0.001));
-	}
-	float dg = distance(p, green_base);
-	float in_g = 1.0 - smoothstep(plaza_radius - 0.6, plaza_radius, dg);
-	col = mix(col, col * 1.3 + green_col * 0.025, in_g);
-	float ring_g = aa_soft_line(0.05, 0.16, abs(dg - plaza_radius));
-
-	// Edge of the deck: a darker band inside the rim wall.
-	vec2 eh = deck_half.x > 0.0 ? deck_half : vec2(map_half);
-	float edge = max(abs(p.x) - eh.x, abs(p.y) - eh.y);
-	if (corner_pull > 0.0) {
-		// Fold the kite onto one quadrant in its diagonal axes. The river
-		// tip is on x, the base tip on y, with a straight edge between.
-		vec2 q = abs(vec2(p.x + p.y, p.x - p.y)) * 0.70710678;
-		float river_tip = map_half * 1.41421356;
-		vec2 normal = normalize(vec2(map_half + corner_pull, map_half));
-		edge = dot(q - vec2(river_tip, 0.0), normal);
-		if (river_corner_round > 0.0) {
-			// The fillet center lies one radius inward from the straight edge.
-			vec2 radial = q - vec2(river_tip - river_corner_round / normal.x, 0.0);
-			if (radial.x * normal.y >= radial.y * normal.x) {
-				edge = length(radial) - river_corner_round;
-			}
-		}
-	}
-	col *= 1.0 - 0.35 * smoothstep(-3.0, 0.5, edge);
-
-	vec3 emit = glow_col * rlip * 0.5;
-	float pulse = step(0.8, hash(cell + 3.7)) * pow(0.5 + 0.5 * sin(TIME * 0.7 + h * 40.0), 4.0);
-	emit += glow_col * seam * pulse * 0.35;
-	emit += blue_col * ring_b * 0.9 + red_col * ring_r * 0.9 + green_col * ring_g * 0.9;
-	emit += (blue_col * in_b + red_col * in_r + green_col * in_g) * seam * 0.12;
-
-	ALBEDO = col;
-	ROUGHNESS = rough;
-	METALLIC = 0.45;
-	EMISSION = emit;
-}
-"""
-
-## Props: scrap crates, plates, pipes and crystals. Flat color with an
+## Props (the base walls' posts). Flat color with an
 ## optional glow, and fog darkening.
 const PROP_SHADER := """
 shader_type spatial;
@@ -240,13 +80,15 @@ void fragment() {
 ## between solid ribs, recessed panels a touch darker, a band and bolts, a
 ## lighter top with a glow line along each rounded top edge and a glowing lip
 ## under it. UV is (distance along, height); COLOR is (top, recess, top edge).
-## Darkens under the fog of war like the rocks.
+## Darkens under the fog of war.
 const WALL_SHADER := """
 shader_type spatial;
 
 uniform vec3 hull_col : source_color;
 uniform vec3 seam_col : source_color;
 uniform vec3 glow_col : source_color;
+// Brings a map's walls up with its painted blocks (MapLook.PAINT).
+uniform vec3 lift = vec3(1.0);
 uniform float height = 1.0;
 // Height of the glowing lip under the rounded top edge (MapSculpt.lip_y).
 uniform float lip_y = 0.8;
@@ -293,80 +135,10 @@ void fragment() {
 	float edge = smoothstep(0.55, 1.0, COLOR.b);
 	float lip = (1.0 - top) * aa_soft_line(0.02, 0.045, abs(y - lip_y));
 	float fog = fog_amount(world_pos.xz);
-	ALBEDO = fog_shade(col, fog);
+	ALBEDO = fog_shade(col * lift, fog);
 	ROUGHNESS = 0.6 + dt.z;
 	METALLIC = 0.45;
 	EMISSION = glow_col * (edge * 1.4 + lip * 0.7) * (1.0 - fog * 0.9);
-}
-"""
-
-## Jungle block: a solid hull mass (swept by MapSculpt). Sides are plated
-## (UV.x runs along the perimeter, UV.y up the side) with seams on the ribs,
-## darker recessed panels (COLOR.g) with a band across them and a glowing lip
-## under the rounded top edge; the top (COLOR.r) is a darker, worn deck.
-## Darkens under the fog of war like the rocks.
-const BLOCK_SHADER := """
-shader_type spatial;
-// Drawn from both sides: Godot flips the normal on the far side, so the
-// winding of the extruded faces never matters.
-render_mode cull_disabled;
-
-uniform vec3 hull_col : source_color;
-uniform vec3 seam_col : source_color;
-uniform vec3 glow_col : source_color;
-uniform float height = 1.6;
-// Height of the glowing lip under the rounded top edge (MapSculpt.lip_y).
-uniform float lip_y = 1.3;
-// Top face brightness: base + noise. The light palette uses darker tops.
-uniform vec2 top_tone = vec2(0.7, 0.35);
-varying vec3 world_pos;
-varying vec3 wnormal;
-#NOISE
-#AA
-#DETAIL
-#FOG
-
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	wnormal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
-}
-
-void fragment() {
-	// The top face is flagged in the vertex color (red = 1).
-	float top = step(0.5, COLOR.r);
-	float y = UV.y;
-	float recess = COLOR.g;
-	// Plates 2.4 m long, their seams down the middle of each rib (MapSculpt).
-	float along = UV.x - 0.18;
-	float f = fract(along / 2.4);
-	float plate_id = floor(along / 2.4);
-	float seam = aa_soft_line(0.008, 0.02, min(f, 1.0 - f)) * (1.0 - top);
-	vec3 col = hull_col * (0.85 + 0.25 * hash(vec2(plate_id, 5.3)));
-	col *= 0.8 + 0.3 * noise(world_pos.xz * 0.9 + vec2(0.0, y * 3.0));
-	col *= 1.0 - 0.24 * recess;
-	float band = aa_soft_line(0.05, 0.07, abs(y - height * 0.3)) * (1.0 - top);
-	col *= 1.0 - 0.45 * band * recess;
-	col = mix(col, seam_col, seam * 0.85);
-	// The rounded top edge (and a plateau's) catches the light.
-	float bevel = (1.0 - top) * smoothstep(lip_y + 0.01, lip_y + 0.08, y);
-	col = mix(col, hull_col * 1.8, bevel * 0.55);
-	// Top: darker worn plating with faint grid seams.
-	vec2 g = fract(world_pos.xz / 3.0);
-	float gseam = aa_soft_line(0.01, 0.03, min(min(g.x, 1.0 - g.x), min(g.y, 1.0 - g.y)));
-	vec3 top_col = hull_col * (top_tone.x + top_tone.y * fbm(world_pos.xz * 0.15));
-	top_col = mix(top_col, seam_col, gseam * 0.6);
-	col = mix(col, top_col, top);
-	// Triplanar detail (MapLook) and grime at the foot of the sides.
-	vec3 dt = ml_detail(world_pos * 1.4, wnormal);
-	col *= dt.x;
-	col = mix(col, hull_col * 2.0, dt.y * 0.3);
-	col *= mix(0.62, 1.0, smoothstep(0.0, 0.5, y) * (1.0 - top) + top);
-	float lip = (1.0 - top) * aa_soft_line(0.03, 0.06, abs(y - lip_y));
-	float fog = fog_amount(world_pos.xz);
-	ALBEDO = fog_shade(col, fog);
-	ROUGHNESS = 0.62 + dt.z;
-	METALLIC = 0.4;
-	EMISSION = glow_col * lip * 1.4 * (1.0 - fog * 0.9);
 }
 """
 
@@ -383,9 +155,8 @@ static func _shader(code: String) -> Shader:
 	return s
 
 
-## Builds the deck, rim, rocks, lane walls, scrap, crystals, outer asteroids
-## and lights, and fills Game.obstacles with the rocks' footprints and
-## Game.walls with the walls.
+## Fills Game.obstacles with the rocks' footprints, Game.walls with the walls and
+## blocks and Game.clouds with the clouds, then draws the map (PrimeLook).
 static func build(parent: Node3D, layout: MapLayout, base_walls := PackedVector4Array()) -> void:
 	FogOverlay.tinted.clear()
 	var rocks := _mirrored_rocks(layout)
@@ -632,22 +403,13 @@ const RIM_THICK := 1.0
 const RIM_HEIGHT := 1.8
 
 
-## rim_wall round any convex outline (clockwise on screen) given at the
-## wall's inner face: Relay Prime's kite. Same plated wall, foot line and
-## glowing pylons as rim_wall.
-## `hull` and `seam` color the wall; left transparent, the dark palette's.
-static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color(0, 0, 0, 0), seam := Color(0, 0, 0, 0)) -> Node3D:
-	if hull.a == 0.0:
-		hull = DarkRelay.HULL.lightened(0.04)
-	if seam.a == 0.0:
-		seam = DarkRelay.VOID
+## A plated wall round any convex outline (clockwise on screen) given at the
+## wall's inner face (Relay Prime's kite), with a line along its foot and
+## pylons, in the materials given.
+static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, wall_mat: Material, line_mat: Material, pylon_mat: Material, tip_mat: Material) -> Node3D:
 	var rim := Node3D.new()
 	rim.name = "RimWall"
 	root.add_child(rim)
-	var m := wall_material(hull, seam, DarkRelay.UI_LINE, RIM_HEIGHT, RIM_THICK)
-	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
-	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
 	var pyl_mesh := MapSculpt.pylon(0.62, 0.42, RIM_HEIGHT + 0.9)
 	var tip_mesh := SphereMesh.new()
 	tip_mesh.radius = 0.2
@@ -681,7 +443,7 @@ static func rim_wall_poly(root: Node3D, inner: PackedVector2Array, hull := Color
 		var w := MeshInstance3D.new()
 		w.name = "Wall%d" % i
 		w.mesh = meshes[i]
-		w.material_override = m
+		w.material_override = wall_mat
 		w.transform = frames[i]
 		rim.add_child(w)
 		var l := MeshInstance3D.new()
@@ -730,139 +492,12 @@ static func wall_material(hull: Color, seam: Color, glow: Color, h: float, t: fl
 	return m
 
 
-## Game.map_bounds for a rim_wall round the box of half-extents `half` (x, z):
+## Game.map_bounds for a rim wall round the box of half-extents `half` (x, z):
 ## the rectangle at the wall's inner face, RIM_INSET outside the clamp line.
 static func rim_bounds(half: Vector2) -> PackedVector2Array:
 	var ex := half.x + RIM_INSET
 	var ez := half.y + RIM_INSET
 	return PackedVector2Array([Vector2(-ex, -ez), Vector2(ex, -ez), Vector2(ex, ez), Vector2(-ex, ez)])
-
-
-## The boundary of a rectangular playable area of half-extents `half` (x, z),
-## centered on the origin: a plated hull wall all round, its inner face just
-## outside the line movement is clamped to (Game.map_half), a glowing line on
-## the deck along its foot so the edge reads at any zoom, and pylons whose tips
-## glow. Nothing walks, dashes, blinks or gets knocked past it: every move
-## clamps to map_half, and Game.map_bounds (rim_bounds, set by the map builder)
-## pushes any unit that ends up past it back in. Used by Relay Prime (a square)
-## and The Spire (map/lane_map.gd). Its walls darken under the fog of war, so
-## call it after FogOverlay.tinted is cleared for the map.
-static func rim_wall(root: Node3D, half: Vector2) -> Node3D:
-	var rim := Node3D.new()
-	rim.name = "RimWall"
-	root.add_child(rim)
-	var m := wall_material(MapLook.WALL, MapLook.WALL_SEAM, DarkRelay.UI_LINE, RIM_HEIGHT, RIM_THICK)
-	# How far the walls' centers stand off the origin along x and along z.
-	var mid := half + Vector2.ONE * (RIM_INSET + RIM_THICK * 0.5)
-	# The center line round all four sides (side 0 at +z, then +x, -z, -x),
-	# swept as one ring and cut per side so the corners meet mitred.
-	var loop := PackedVector2Array([Vector2(-mid.x, mid.y), Vector2(mid.x, mid.y), Vector2(mid.x, -mid.y), Vector2(-mid.x, -mid.y)])
-	var frames: Array = []
-	for side in 4:
-		var a := side * PI * 0.5
-		var out := Vector3(sin(a), 0, cos(a))
-		var off := mid.y if side % 2 == 0 else mid.x
-		frames.append(Transform3D(Basis(Vector3.UP, a), out * off + Vector3(0, RIM_HEIGHT * 0.5, 0)))
-	var meshes := MapSculpt.ring_meshes(loop, RIM_HEIGHT, RIM_THICK, frames)
-	var line_mat := DarkRelay.glow_mat(DarkRelay.UI_LINE, 1.8)
-	for side in 4:
-		var a := side * PI * 0.5
-		var out := Vector3(sin(a), 0, cos(a))
-		# Sides 0 and 2 stand at +z / -z and run along x; 1 and 3 run along z.
-		var along_x := side % 2 == 0
-		var run := half.x if along_x else half.y
-		var off := mid.y if along_x else mid.x
-		var w := MeshInstance3D.new()
-		w.name = "Wall%d" % side
-		w.mesh = meshes[side]
-		w.material_override = m
-		w.transform = frames[side]
-		rim.add_child(w)
-		# The glowing line on the deck at the wall's foot.
-		var l := MeshInstance3D.new()
-		l.name = "EdgeLine%d" % side
-		var lb := BoxMesh.new()
-		lb.size = Vector3((run + RIM_INSET) * 2.0, 0.04, 0.16)
-		l.mesh = lb
-		l.material_override = line_mat
-		l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		l.rotation.y = a
-		l.position = out * (off - RIM_THICK * 0.5 - 0.08) + Vector3(0, 0.03, 0)
-		rim.add_child(l)
-	var pylon_mat := DarkRelay.hull_mat(DarkRelay.HULL_EDGE)
-	var tip_mat := DarkRelay.glow_mat(DarkRelay.NEBULA, ArtDirection.GLOW_CAP)  # Glow budget.
-	var pyl_mesh := MapSculpt.pylon(0.62, 0.42, RIM_HEIGHT + 0.9)
-	var tip_mesh := SphereMesh.new()
-	tip_mesh.radius = 0.2
-	tip_mesh.height = 0.4
-	# Eight gaps along the longer sides; the shorter sides get about the same
-	# spacing. One pylon per corner.
-	var spacing := maxf(mid.x, mid.y) * 2.0 / 8.0
-	var nx := maxi(1, roundi(mid.x * 2.0 / spacing))
-	var nz := maxi(1, roundi(mid.y * 2.0 / spacing))
-	var spots: Array[Vector3] = []
-	for i in nx + 1:
-		var t := -mid.x + i * mid.x * 2.0 / nx
-		spots.append(Vector3(t, 0, -mid.y))
-		spots.append(Vector3(t, 0, mid.y))
-	for i in range(1, nz):
-		var t := -mid.y + i * mid.y * 2.0 / nz
-		spots.append(Vector3(-mid.x, 0, t))
-		spots.append(Vector3(mid.x, 0, t))
-	for i in spots.size():
-		var p := spots[i]
-		var pyl := MeshInstance3D.new()
-		pyl.name = "Pylon%d" % i
-		pyl.mesh = pyl_mesh
-		pyl.material_override = pylon_mat
-		pyl.position = p + Vector3(0, (RIM_HEIGHT + 0.9) * 0.5, 0)
-		rim.add_child(pyl)
-		var tip := MeshInstance3D.new()
-		tip.mesh = tip_mesh
-		tip.material_override = tip_mat
-		tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		tip.position = p + Vector3(0, RIM_HEIGHT + 1.1, 0)
-		rim.add_child(tip)
-	return rim
-
-
-## The jungle blocks: each polygon a sculpted hull mass (MapSculpt.block_mesh:
-## a foot, a leaning paneled face, a rounded top edge, a raised plateau where
-## the top has room). Walking keeps Game.walls.half (half a wall's
-## thickness) plus the unit's radius from every block edge (map/lane_walls.gd),
-## so each mass is drawn on its outline grown by that much, rounded at the
-## corners like the walking shape: a Voyager's body then stops right at the
-## face it sees. Faces only lean and step inward from that outline.
-static func _blocks(root: Node3D, layout: MapLayout, blocks: Array[PackedVector2Array]) -> void:
-	if blocks.is_empty():
-		return
-	var pad: float = Game.walls.half if Game.walls != null else 0.0
-	var count := blocks.size()
-	blocks = drawn_blocks(blocks, pad)
-	var h := layout.block_height
-	# The rounded edge stays inside the drawn outline's round corners.
-	var max_inset: float = pad * 0.85 if pad > 0.0 else 0.34
-	var built := MapSculpt.block_meshes(blocks, h, max_inset)
-	var m := ShaderMaterial.new()
-	m.shader = _shader(BLOCK_SHADER)
-	m.set_shader_parameter("hull_col", MapLook.BLOCK)
-	m.set_shader_parameter("seam_col", MapLook.BLOCK_SEAM)
-	m.set_shader_parameter("top_tone", MapLook.BLOCK_TOP_TONE)
-	m.set_shader_parameter("glow_col", DarkRelay.NEBULA)
-	m.set_shader_parameter("height", h)
-	m.set_shader_parameter("lip_y", MapSculpt.lip_y(h, MapSculpt.block_bevel(max_inset)))
-	_register_fog(m)
-	var group := Node3D.new()
-	group.name = "JungleBlocks"
-	root.add_child(group)
-	for i in built[0].size():
-		var mi := MeshInstance3D.new()
-		mi.name = "Block%d" % i
-		mi.mesh = built[0][i]
-		mi.material_override = m
-		group.add_child(mi)
-	# Small props on the block tops and plateaus (visual only; nothing walks there).
-	MapLook.block_props(root, built[1], count * 7919 + int(h * 100.0))
 
 
 ## Clipper rounds corners to a fixed 0.25-unit tolerance, too coarse in

@@ -14,9 +14,16 @@ extends Resource
 ## destroys a core, when that knocks the core's team out of the match.
 @export var elimination_gold := 0
 ## Last team standing (3v3v3): once a team is out, every wave of the two
-## teams left comes out as super minions, so the final duel down their one
-## shared lane ends instead of stalling.
+## teams left comes out as super minions on the lane they share, so the final
+## duel ends instead of stalling.
 @export var final_duel_super_minions := false
+## Last team standing (3v3v3): once a team is out, the two lanes that led to
+## it join into one long side lane through its base (Game.refresh_lanes), and
+## the two teams left keep sending waves down it.
+@export var final_duel_side_lane := false
+## Waves on that side lane come out as super minions from the start. False:
+## normal minions, until the enemy gate at the end of the lane falls.
+@export var final_duel_side_super_minions := false
 ## Last team standing (3v3v3): once a team is out, towers, gates and cores
 ## take this much damage, for the same reason.
 @export var final_duel_structure_damage_mult := 1.0
@@ -35,7 +42,7 @@ extends Resource
 ## it awards) from the mode (The Delta).
 @export var relay_gate := true
 ## The capture reactor at the map's center (data/reactor_rules.gd), or null
-## for none. The Delta's replaces the Relay gate.
+## for none. The Delta's replaces the Relay Gate.
 @export var reactor: ReactorRules = null
 
 @export_group("Pace")
@@ -47,6 +54,11 @@ extends Resource
 @export var recall_time := 8.0
 ## Extra gold every Voyager starts with, on top of ShopRules.starting_gold.
 @export var starting_gold_bonus := 0
+
+## Seconds after a gate falls until it stands again, at full health and worth
+## no gold, so super minions stop and the core towers left are guarded again.
+## 0: gates stay down. Never during overtime.
+@export var gate_rebuild_seconds := 0.0
 
 @export_group("Waves")
 ## Extra lane minions in each wave, by team size (index 0 unused, 1 = 1v1,

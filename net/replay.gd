@@ -21,7 +21,8 @@ const FORMAT := 2
 const EXTENSION := "rrep"
 const CHUNK_SECONDS := 5.0
 
-var path := ""
+var path := "" # final name for match history, order logs and sidecars
+var writing_path := ""
 var count := 0
 var _f: FileAccess = null
 var _t0 := 0
@@ -57,7 +58,7 @@ func chunk_at(seconds: float) -> PackedByteArray:
 			"seed": _seed, "start": _chunk_at, "end": duration}
 	elif not _offsets.is_empty():
 		var i := maxi(0, _starts.bsearch(seconds, false) - 1)
-		var reader := FileAccess.open(path, FileAccess.READ)
+		var reader := FileAccess.open(writing_path, FileAccess.READ)
 		if reader == null:
 			return PackedByteArray()
 		reader.seek(_offsets[i])
@@ -73,7 +74,7 @@ func chunk_at(seconds: float) -> PackedByteArray:
 
 
 ## Opens a new file in `dir` and writes the header. False on failure.
-func open(dir: String, header: Dictionary, port := 0) -> bool:
+func open(dir: String, header: Dictionary, port := 0, staged := false) -> bool:
 	if DirAccess.make_dir_recursive_absolute(dir) != OK and not DirAccess.dir_exists_absolute(dir):
 		push_warning("ReplayRecorder: can't make %s" % dir)
 		return false
@@ -83,10 +84,11 @@ func open(dir: String, header: Dictionary, port := 0) -> bool:
 		stem += "-%d" % port
 	path = "%s.%s" % [stem, EXTENSION]
 	var collision := 2
-	while FileAccess.file_exists(path):
+	while FileAccess.file_exists(path) or FileAccess.file_exists(path + ".part"):
 		path = "%s-%d.%s" % [stem, collision, EXTENSION]
 		collision += 1
-	_f = FileAccess.open(path, FileAccess.WRITE)
+	writing_path = path + ".part" if staged else path
+	_f = FileAccess.open(writing_path, FileAccess.WRITE)
 	if _f == null:
 		push_warning("ReplayRecorder: can't write %s" % path)
 		return false
@@ -133,7 +135,28 @@ func close() -> void:
 	if _f != null:
 		_write_chunk()
 		_f.close()
+		if writing_path != path:
+			publish(writing_path)
 	_f = null
+
+
+static func publish(part: String) -> void:
+	var final := part.trim_suffix(".part")
+	if FileAccess.file_exists(final) or DirAccess.rename_absolute(part, final) != OK:
+		push_warning("Could not publish recording: " + part)
+
+
+## Extra match processes share the directory. Leave recent writes alone.
+static func recover(dir: String, now := int(Time.get_unix_time_from_system())) -> void:
+	if not DirAccess.dir_exists_absolute(dir):
+		return
+	for name in DirAccess.get_files_at(dir):
+		if not name.begins_with("replay_") or not (name.ends_with(".rrep.part") or name.ends_with(".dlog.part")):
+			continue
+		var part := dir.path_join(name)
+		var modified := FileAccess.get_modified_time(part)
+		if modified > 0 and now - modified >= 600 and not FileAccess.file_exists(part.trim_suffix(".part")):
+			publish(part)
 
 
 func _write_chunk() -> void:
@@ -165,6 +188,11 @@ static func load_file(file_path: String) -> Dictionary:
 	return {} if header.is_empty() else {"header": header, "messages": messages}
 
 
+static func valid_chunk(c: Variant) -> bool:
+	return c is Dictionary and c.get("size") is int and c.size > 0 and c.size <= RefereeTimeline.MAX_RAW \
+		and c.get("data") is PackedByteArray
+
+
 ## Goes through a replay file one chunk at a time, calling `each` with every
 ## chunk's messages until it returns false, and returns the header ({} if this
 ## build can't read the file). Only one chunk is in memory at once. `from` is
@@ -182,10 +210,10 @@ static func read(file_path: String, each: Callable, from := 0) -> Dictionary:
 		f.seek(from)
 	while f.get_position() < f.get_length():
 		var c = f.get_var()
-		if not (c is Dictionary and c.has("size") and c.get("data") is PackedByteArray):
+		if not valid_chunk(c):
 			break
-		var raw: PackedByteArray = c.data.decompress(int(c.size), FileAccess.COMPRESSION_ZSTD)
-		var list = bytes_to_var(raw) if raw.size() == int(c.size) else null
+		var raw: PackedByteArray = c.data.decompress(c.size, FileAccess.COMPRESSION_ZSTD)
+		var list = bytes_to_var(raw) if raw.size() == c.size else null
 		if not list is Array:
 			break
 		if not each.call(list.filter(func(m) -> bool: return m is Array and m.size() == 3)):
@@ -210,3 +238,14 @@ static func list(dir: String) -> Array:
 				out.append({"path": p, "name": name, "bytes": bytes})
 	out.sort_custom(func(a, b) -> bool: return a.name > b.name)
 	return out
+
+
+## Moves one replay file to the Recycle Bin, where a player can get it back.
+## True if it's gone, also when it already was. False if it's still there
+## (another program has it open) or isn't a replay.
+static func move_to_trash(file_path: String) -> bool:
+	if file_path.get_extension() != EXTENSION:
+		return false
+	if not FileAccess.file_exists(file_path):
+		return true
+	return OS.move_to_trash(ProjectSettings.globalize_path(file_path)) == OK and not FileAccess.file_exists(file_path)

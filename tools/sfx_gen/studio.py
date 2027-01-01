@@ -123,14 +123,20 @@ def tone(f, d=None, shape="sine", ph=0.0):
     p = 2 * np.pi * np.cumsum(f) / SR + ph
     if shape == "sine":
         return np.sin(p)
-    # Band-limited saw or square: only partials below 15 kHz.
+    if shape not in ("saw", "square", "tri"):
+        raise ValueError(f"Unknown tone shape: {shape!r}")
+    # Band-limited waveforms: only partials below 15 kHz.
     out = np.zeros(len(p))
     top = int(min(60, 15000 / max(float(np.max(f)), 20.0)))
     for h in range(1, max(2, top + 1)):
-        if shape == "square" and h % 2 == 0:
+        if shape != "saw" and h % 2 == 0:
             continue
-        out += np.sin(p * h) / h
-    return out * 0.6
+        if shape == "tri":
+            # Alternating odd harmonics with inverse-square amplitudes.
+            out += np.sin(p * h) * ((1 if h % 4 == 1 else -1) / (h * h))
+        else:
+            out += np.sin(p * h) / h
+    return out * (8 / np.pi**2 if shape == "tri" else 0.6)
 
 
 def drive(x, amt=2.0):
@@ -526,13 +532,44 @@ def balance(x, most=5.0):
     return y
 
 
-def master(x, lufs=-12.0, top=11000):
+def vary(r, x, i=1):
+    """`x` as another take of the same thing: a little faster or slower (every
+    second take the other way), brighter or duller, with another part of the
+    body speaking up. Timing moves by 5% at most, so it still fits the move."""
+    rate = 1 + (1 if i % 2 else -1) * r.uniform(0.02, 0.05)
+    n = max(2, int(len(x) / rate))
+    y = np.interp(np.arange(n) * rate, np.arange(len(x)), x)
+    # Ordinary one-way filters: an FFT curve here would ring before the hit
+    # and wrap the ringing round to the end of the file.
+    bright = r.uniform(-1, 1)
+    low = lp(y, 900, 1)
+    y = low * 10 ** (-3 * bright / 20) + (y - low) * 10 ** (3 * bright / 20)
+    for lo, hi in ((200, 600), (800, 2300), (2700, 7000)):
+        y = _peak(y, r.uniform(lo, hi), r.uniform(-5, 5))
+    return y
+
+
+def _peak(x, f, db, q=1.4):
+    """One band of an equalizer: `db` more or less around `f`."""
+    a, w = 10 ** (db / 40), 2 * math.pi * f / SR
+    k = math.sin(w) / (2 * q)
+    return lfilter([1 + k * a, -2 * math.cos(w), 1 - k * a], [1 + k / a, -2 * math.cos(w), 1 - k / a], x)
+
+
+def master(x, lufs=-12.0, top=11000, silent_tail=0.0):
     """The last step for every sound: no rumble below hearing, no shrill top,
     the same loudness as every other sound of its kind."""
     x = balance(lp(hp(x - np.mean(x), 32, 2), top, 1))
     x = x / (np.max(np.abs(x)) + 1e-9)
     for _ in range(4):
         x = limit(x * 10 ** ((lufs - loudness(x)) / 20))
+    if silent_tail:
+        # Keep the authored cutoff and fade. Filters can ring into the rest.
+        end = max(0, len(x) - n_of(silent_tail))
+        fade = min(end, n_of(0.001))
+        x[end - fade:end] *= np.linspace(1, 0, fade)
+        x[end:] = 0
+        return x
     # The tail ends 48 dB under the peak: past that a fight covers it, and a
     # finished sound frees its voice.
     idx = np.nonzero(np.abs(x) > 0.0035)[0]

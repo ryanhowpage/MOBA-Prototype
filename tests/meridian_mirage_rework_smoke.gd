@@ -364,7 +364,8 @@ func _tooltips() -> void:
 	_check(dt.count("aunt") == 1, "Double's taunt is described once")
 
 func _bot_decisions() -> void:
-	var origin := Vector3(-8, 0, 6)
+	# On the lane, with open plating toward home.
+	var origin := Vector3(-8, 0, 11)
 	_place(meridian, origin)
 	meridian.root_until = 0.0
 	_ready_all(meridian)

@@ -67,8 +67,8 @@ func _ready() -> void:
 		c.free()
 	for id in ["beepis", "parsec"]:
 		var hum := Audio._sfx("bodies/%s_loop" % id) as AudioStreamWAV
-		_check(BodySounds.has_hum(id) and hum != null and hum.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s's hum exists and loops" % id)
-	_check(not BodySounds.has_hum("stowaway"), "Stowaway makes no hum that would give her away")
+		_check(hum != null and hum.loop_mode == AudioStreamWAV.LOOP_FORWARD, "%s's hum exists and loops" % id)
+	_check(Audio._sfx(BodySounds._hum_file("stowaway")) == null, "Stowaway makes no hum that would give her away")
 	print("\n%s: %d failure(s)" % ["FAILED" if _failures > 0 else "ALL PASSED", _failures])
 	get_tree().quit(1 if _failures > 0 else 0)
 

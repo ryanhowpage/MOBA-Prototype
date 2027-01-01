@@ -1,6 +1,6 @@
 extends Node
 ## Paired online test for Relay Prime sync (a real server, 5v5 default map):
-##   godot --headless --path . res://net/server.tscn -- --port=N --quick-draft --map=prime --team-size=5 &
+##   godot --headless --path . res://tests/first_pick_server.tscn -- --port=N --quick-draft --map=prime --team-size=5 &
 ##   godot --headless --path . res://tests/relay_prime_online_client.tscn -- --port=N
 ## Checks both river pits exist online and movement uses main-map bounds.
 ## Prints PASS/FAIL lines; exits 1 on any failure.
@@ -50,7 +50,7 @@ func run() -> void:
 		check(false, "our champion never arrived")
 		return finish()
 	check(Game.map_id == MatchSetup.MAP_PRIME,
-		"playing a Relay gate map (%s)" % Game.map_id)
+		"playing a Relay Gate map (%s)" % Game.map_id)
 	await _check_arena()
 	finish()
 

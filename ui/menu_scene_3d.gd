@@ -1,7 +1,7 @@
 class_name MenuScene3D
 extends Control
 ## The main menu's live 3D background: a featured Voyager stands on a lit
-## pedestal in its idle animation in front of a Relay gate, on a hex deck that
+## pedestal in its idle animation in front of a Relay Gate, on a hex deck that
 ## fades into a nebula, with two more Voyagers on smaller pedestals behind it,
 ## Salvage drones circling the gate and dust drifting through the light. Every
 ## HERO_SECONDS the featured Voyager beams out and the next one beams in. The
@@ -215,12 +215,13 @@ func _build_world() -> void:
 	sky_mat.set_shader_parameter("haze", DarkRelay.NEBULA)
 	sky_mat.set_shader_parameter("haze2", DarkRelay.UI_LINE)
 	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = DarkRelay.LIGHT_AMBIENT
 	env.ambient_light_energy = 0.5
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
+	# Metal and visors mirror a studio (the sky's cube pass), not the nebula.
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY if VoyagerFinish.enabled else Environment.REFLECTION_SOURCE_DISABLED
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
 	env.glow_intensity = 0.85
@@ -231,8 +232,6 @@ func _build_world() -> void:
 	env.fog_light_color = DarkRelay.VOID.lerp(DarkRelay.NEBULA, 0.25)
 	env.fog_density = 0.018
 	env.fog_sky_affect = 0.0
-	env.adjustment_enabled = true
-	env.adjustment_brightness = Display.brightness
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_world.add_child(we)
@@ -288,7 +287,7 @@ func _build_world() -> void:
 	for i in 2:
 		var drone := NpcModels.salvage_drone(i == 1)
 		drone.scale = Vector3.ONE * 0.55
-		set_geometry(drone, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
+		set_lod_bias(drone, FAR_LOD_BIAS)
 		_world.add_child(drone)
 		_drones.append(drone)
 
@@ -327,7 +326,8 @@ func _add_flank(i: int) -> void:
 	m.position = FLANK_POS[i] + Vector3(0, 0.34, 0)
 	# Turned a little toward the featured Voyager.
 	m.rotation_degrees.y = 28.0 if i == 0 else -32.0
-	set_geometry(m, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, FAR_LOD_BIAS)
+	VoyagerFinish.close_up(m)
+	set_lod_bias(m, FAR_LOD_BIAS)
 	_world.add_child(m)
 	m.update_state(0.0, 0.0, 1.0, false, false)
 	_flanks.append(m)
@@ -385,6 +385,7 @@ func _set_hero(d: ChampionData) -> void:
 	_hero = ChampionModel.create(d, Game.team_color(Game.TEAM_BLUE))
 	if _hero == null:
 		return
+	VoyagerFinish.close_up(_hero)
 	_hero_pivot.add_child(_hero)
 	_hero.rotation_degrees.y = -14.0
 	_hero.update_state(0.0, 0.0, 1.0, false, false)
@@ -399,20 +400,12 @@ func _set_hero(d: ChampionData) -> void:
 	_flourish_count = 0
 
 
-## Sets shadow casting (and, if given, the mesh detail bias) on every mesh
-## and particle node under `root`. Pieces that already cast no shadow (glows,
-## see-through layers) stay off.
-static func set_geometry(root: Node, shadows: GeometryInstance3D.ShadowCastingSetting, lod_bias := -1.0) -> void:
+## Sets the mesh detail bias on every mesh and particle node under `root`.
+static func set_lod_bias(root: Node, bias: float) -> void:
 	for g in root.find_children("*", "GeometryInstance3D", true, false):
-		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			g.cast_shadow = shadows
-		if lod_bias > 0.0:
-			g.lod_bias = lod_bias
+		g.lod_bias = bias
 	if root is GeometryInstance3D:
-		if shadows == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			root.cast_shadow = shadows
-		if lod_bias > 0.0:
-			root.lod_bias = lod_bias
+		root.lod_bias = bias
 
 
 ## "Featured Voyager · Name, Title · Class", every word capitalized (the
@@ -561,7 +554,7 @@ render_mode use_half_res_pass;
 uniform vec4 base : source_color;
 uniform vec4 haze : source_color;
 uniform vec4 haze2 : source_color;
-
+""" + VoyagerFinish.STUDIO + """
 float hash(vec3 p) {
 	p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
 	p *= 17.0;
@@ -588,7 +581,10 @@ void sky() {
 	vec3 d = normalize(EYEDIR);
 	vec3 col;
 	float n;
-	if (AT_HALF_RES_PASS || AT_CUBEMAP_PASS) {
+	if (AT_CUBEMAP_PASS) {
+		COLOR = studio(d);
+	} else {
+	if (AT_HALF_RES_PASS) {
 		n = fbm(d * 2.2 + vec3(3.1, 0.0, 1.7));
 		float n2 = fbm(d * 4.5 + vec3(9.0, 2.0, 5.0));
 		// Haze sits low along the horizon band and thins out overhead.
@@ -611,6 +607,7 @@ void sky() {
 		float star = step(0.9965, s) * (0.4 + 0.6 * hash(cell + 7.0));
 		col += vec3(0.85, 0.9, 1.0) * star * (1.0 - smoothstep(0.5, 0.8, n) * 0.6);
 		COLOR = col;
+	}
 	}
 }
 """

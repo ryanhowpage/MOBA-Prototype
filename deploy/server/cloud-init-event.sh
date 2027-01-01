@@ -29,7 +29,6 @@ done
 # cap in it) replaces the box's copy on every run.
 MOBA_ENV_FROM_REPO=1 bash setup-vps.sh "$ADMIN_KEY" event
 # The capacity test runs as moba from its home folder.
-curl -fsSL --retry 5 -o /home/moba/server_capacity.sh "$RAW/server_capacity.sh"
-chown moba:moba /home/moba/server_capacity.sh
+runuser -u moba -- curl -fsSL --retry 5 -o /home/moba/server_capacity.sh "$RAW/server_capacity.sh"
 # Install the locked build now instead of waiting for the first timer run.
 systemctl start --no-block moba-update@event.service || true

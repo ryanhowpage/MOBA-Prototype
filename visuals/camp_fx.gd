@@ -1,8 +1,8 @@
 class_name CampFx
 extends Node
-## Effects for the Relay Prime jungle camps (Overclock Sentinel, Raider pack,
-## Scrap scouts): a monster's attack, hit, spawn and aggro, the Sentinel's
-## Overclock pulse, a Scrap scout's scatter dash and the Overclock buff
+## Effects for the Relay Prime jungle camps (Overclock Sentinel, Raider Pack,
+## Scrap Scouts): a monster's attack, hit, spawn and aggro, the Sentinel's
+## Overclock pulse, a Scrap Scout's scatter dash and the Overclock buff
 ## landing on a Voyager. Presentation only; the looks live in
 ## visuals/npc_fx.gd and the sounds in core/audio.gd (play_monster).
 ##
@@ -101,7 +101,7 @@ func _process(_delta: float) -> void:
 		_hp[key] = u.hp
 		if last == null or u.hp >= float(last) - 0.5:
 			continue
-		if now < int(_next_hit.get(key, 0)):
+		if not AbilityFx.viewer_sees(u) or now < int(_next_hit.get(key, 0)):
 			continue
 		_next_hit[key] = now + int(HIT_GAP * 1000.0)
 		var id := NpcFx.model_of(u)

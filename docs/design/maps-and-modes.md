@@ -1,6 +1,6 @@
 # Maps And Modes
 
-_Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems. Moved out of the top-level README on 2026-12-12; see [the docs index](../README.md)._
+_Relay Prime (5v5), The Delta (3v3v3) and The Spire, and the 5v5 team systems._
 
 ## Practice Range
 
@@ -19,7 +19,11 @@ The meter separates Kinetic, Energy and True damage by source. Switch between yo
 
 ## Maps and modes
 
-Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. The Spire is a frozen comms station above a cloud sea: a cold blue-gray deck with drifted snow, icy walls, and winches and vent fans on its cover blocks (`map/looks/spire.gd`; the snow and clouds are baked by `tools/spire_art/bake_spire.py`, so rerun it if the Spire's layout changes). The outer faces of sculpted walls and jungle blocks follow the collision boundary. Rounded edges slope inward. A low bank of mist marks the edge of static clouds, and allies remain visible inside. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has teal shadows with soft warm-green highlights. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
+Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark jungle blocks. The Spire is a frozen comms station above a cloud sea: a cold blue-gray deck with drifted snow, icy walls, and winches and vent fans on its cover blocks (`map/looks/spire.gd`; the snow and clouds are baked by `tools/spire_art/bake_spire.py`, so rerun it if the Spire's layout changes). The outer faces of sculpted walls and jungle blocks follow the collision boundary. Rounded edges slope inward. A low bank of mist marks the edge of static clouds, and allies remain visible inside. Props on top of the blocks are decorative and leave movement and vision unchanged. Each map has its own color grade: Relay Prime has warm lane light over cool steel shadows, The Spire is cold and crisp with violet shadows, and The Delta has sooty brown shadows with firelit highlights. All three also get the same extra contrast and color (`PUNCH`, `PIVOT` and `VIBRANCE` in `visuals/post_fx.gd`), so Voyagers and effects stand out from the floor. **Settings > Video > Post-Processing** (Off, Low, High) controls the contact shadows (ambient occlusion) and the dark outline round everything that stands up. Low uses faster contact shadows; Off turns both off to improve performance on slower hardware. The color grade stays on at every level.
+
+**Settings > Video > Ability Light** toggles the light abilities and fires throw on the ground around them (`visuals/fx_lights.gd`). Only the map takes it, so Voyagers stay darker than the floor and easy to see. Effects you can't see give no light, and at most 12 lights show at once. The sun stands behind the scene (`MapLook.KEY_ANGLES`), so shadows fall toward the player, on the lanes too. Each map's floors and blocks carry warm and cool painted patches (`MapLook.PAINT`).
+
+**Settings > Video > Map Detail** toggles the painted wear on floors and walls and the props along the walls. It starts off on graphics built into the processor. Every map shares six painted surfaces (`map/map_paint.gd`, painted by `tools/map_look/bake_surfaces.py`). The props (`map/looks/prime_props.gd`, `delta_props.gd`, `spire_props.gd`) are merged into a few large meshes while the map loads, hug the walls and never stand on a lane or a camp. Corners and glow on the floor come from one picture per map (`map/map_light.gd`) and stay on. After changing a map's layout, look or props, make that picture again with `tools/map_look/light_dump.tscn` and `bake_light.py`.
 
 **Settings > Video > Map Atmosphere** toggles ambient lighting, particles, water effects and wildlife. These effects leave movement and vision unchanged. Light shafts stay off lanes and the river. Only visible units leave wakes.
 
@@ -29,7 +33,7 @@ Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark
 | The Delta | Embers, warm light shafts, ripples in coolant puddles and scrap gulls over the jungle |
 | The Spire | Wind streaks, frost, cold light shafts and sky whales in the cloud sea below the deck |
 
-A dashed rim with inward chevrons marks tower range and jungle camps. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
+A dashed rim with inward chevrons marks tower range and jungle camps. A tower's rim shows only while your own living Voyager is within 6 m of it or inside it, online and offline. During Leviathan, Salvage Hauler and Sentinel wind-ups, the fill spreads toward the toothed rim as the hit approaches.
 
 > **Maps and modes.** One client plays every mode. The main menu's **Play** >
 > **Play Vs Bots** shows three map buttons, each with its mode under the name:
@@ -37,29 +41,32 @@ A dashed rim with inward chevrons marks tower range and jungle camps. During Lev
 > triangle map, and **The Spire** (1v1 To 5v5), the single-lane modes.
 > Picking one opens Voyager select. Voyager select can still switch team size
 > and The Delta. Host game and the lobby pick any of the three maps
-> online (`--map=prime|delta|spire` on the dedicated server). The Delta's
-> build steps all passed their tests:
+> online (`--map=prime|delta|spire` on the dedicated server).
 >
-> 1. Three teams in the core (`tests/three_teams_core_smoke.tscn`)
-> 2. Triangle map (`map/triangle_map.gd`, `data/map/triangle.tres`, `tests/triangle_map_smoke.tscn`)
-> 3. Spawning and waves (`tests/three_team_waves_smoke.tscn`, `tests/screenshot_3v3v3.tscn`)
-> 4. Objectives (`tests/three_team_objectives_smoke.tscn`)
-> 5. Bots (`tests/three_team_bots_soak.tscn`: a bots-only match reaches a winner)
-> 6. UI (`tests/three_team_ui_smoke.tscn`)
-> 7. Online: the dedicated server plays The Delta with three teams
->    (`tests/delta_online_smoke.tscn`)
->
-> **Play > Tutorial > The Delta** teaches the map in 11 steps ([how it works](../guides/running-and-testing.md)).
+> **Play > Tutorial > The Delta** teaches the map in 11 steps ([how it works](../guides/menus-and-features.md)).
 >
 > **How The Delta is won: last team standing.** When a core falls, its team
 > is out: its Voyagers stay dead (they can watch), its towers, gates and
-> minions leave the map, no more waves go down the lanes toward it, and nobody
-> counts it as an enemy. Each Voyager on the team that destroyed the core
+> minions leave the map, and nobody counts it as an enemy. Each Voyager on the team that destroyed the core
 > gets 250 gold. The other two teams play on, and the last team left wins.
-> Bots group on the lane toward the remaining enemy as soon as a team is out,
-> and from then on every wave comes out as super minions, towers, gates
-> and cores take 1.5x damage. Both core towers must fall before their core can be hit,
+> From then on every wave on the lane those two teams share comes out as super
+> minions, and towers, gates and cores take 1.5x damage. Both core towers must fall before their core can be hit,
 > including the tower facing the eliminated team.
+>
+> **The side lane.** The two lanes that led to the knocked-out team join into one
+> long side lane (about 240 m, against 117 m for the shared lane) that runs
+> through its empty base, inside the walls. Each remaining team keeps sending
+> waves from its own end, and they meet in the middle, in the fallen base. A wave
+> that wins walks on up the other half and attacks the outer tower, inner tower,
+> gate, core towers and core there, as on any lane. Side lane waves are normal
+> minions until the gate at the far end falls, then super minions. Minions
+> already in those two lanes when the core falls keep walking. Towers rebuilt
+> from ruins along the way fight for whoever holds them. The lane's plating and a line
+> on the minimap show it, half in each team's color. One bot per team plays the
+> side lane and the others group on the shared one. In code: `Game.refresh_lanes`,
+> `Lane.joined`, `BotTeamPlan.side_laner`; settings `final_duel_side_lane` and
+> `final_duel_side_super_minions` in `delta.tres`. Pictures:
+> `tests/side_lane_capture.tscn`.
 > **Per-mode numbers** live in `data/modes/delta.tres` (`ModeRules`):
 > `elimination_gold` (250) and `ally_heal_shield_mult` (1.2: heals and
 > shields you give other Voyagers, from abilities and passives, are 20%
@@ -99,6 +106,10 @@ Inward ticks break up the dashed team line around each fountain pad. A similar l
 
 **Relay Prime jungle routes.** In each quadrant, follow the side lane, cut through the camps or run along the river. Large walls separate these routes. Leave the side lane through a gap in the wall and check the brush just inside. The old passage behind the lane is gone. Look for the Overclock Sentinel, Scrap scouts and Raider pack in clearings along the lane route. The minimap shows the revised walls and openings.
 
+**Relay Prime landmarks.** The big rock in the middle of each jungle quarter carries its own landmark: a drill rig on the left, receiver dishes at the top, fuel tanks on the right and a container yard at the bottom (`map/looks/prime_landmarks.gd`). They are scenery only.
+
+**Minimap timers.** Repair Nodes show as a small cross, filled while lit. Under an empty camp or a used node the minimap counts down its last 60 seconds. It shows only what your team knows: something an enemy took unseen looks untouched.
+
 Jungle blocks stop vision at their visible edges. Fog of war follows the same boundary, so units just behind the edge stay hidden unless another source reveals them.
 
 Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on the single lane.
@@ -107,13 +118,13 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 
 **Team gold pool** (shown on the Team Ordnance strip on the left): whenever a Voyager earns gold, they keep all of it and their team's pool gains an extra 10% on top. It pays for ruin recaptures, Team Ordnance, and for items once your team has unlocked that with Salvage drones.
 
-**G** interacts with what's next to you: recapture a ruin, pick up salvage, pick up a relay cell, or use the cell you carry. **T** in your fountain starts a base teleport.
+**G** interacts with what's next to you: recapture a ruin, pick up salvage, or spend one of your team's stored relay cells. **T** in your fountain starts a base teleport.
 
 - **Recapturable ruins.** A destroyed tower leaves a ruin. Stand next to it and press G to bring it back for your team (pool gold first, then your own; damage cancels the channel). Each flip costs more and comes back stronger: 300 / 450 / 675 gold at 40 / 50 / 60% strength, then x1.5 cost and +10% strength each time, no cap. Truss's Dug In reduces the gold price and paid channel time by 25% (225 / 338 / 506 gold and a 3-second channel). Destroying a recaptured tower pays a third of what it cost. A recaptured tower never re-gates what's behind it.
 - **Salvage drones.** At 6:00 three drones spawn in their pit and fight back as a pack (1600 health, 35 Kinetic and Energy Resist, 60 damage shots). Only the last drone drops salvage; either team can pick it up (G, 1.5 s, damage cancels) for 250 gold each and 400 to the pool. The next pack comes 5 minutes after one is taken. Later packs pay more: +50 gold each and +100 to the pool per pack, up to four steps. The first team to take two can buy items with pool gold right away, the other team 2:30 later, and both at 30:00.
-- **Repair Nodes.** Four glowing pads, one in each loop around mid. Walk over a lit one to get 15% of your max health and mana back. They light up at 3:00 and return 90 s after each use.
-- **Relay cells.** Each side has a major camp that drops a **Power Cell** and one that drops a **Signal Cell** (3-minute respawn). Pick one up with G. Carriers are 10% slower, show on the enemy minimap and can't recall or base-teleport; the cell drops if they die and fades 60 s after it first dropped. Power Cell: G at an empty ruin recaptures it free, G at an allied tower overloads it (+50% damage and range for 120 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it.
-- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: any Signal Cell beacon your team has planted. (Towers and held ruins stopped being destinations on 12/20 so a free trip to lane doesn't take away the choice between pushing a wave and rotating; `teleport_to_towers` and `teleport_to_ruins` in `data/team_rules.tres` turn them back on.) 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
+- **Repair Nodes.** Six glowing pads: one in each loop around mid, and one in the pocket off the bottom lane on blue's side and off the top lane on red's. Walk over a lit one to get 15% of your max health and mana back. They light up at 3:00 and return 90 s after each use.
+- **Relay cells.** Each side has a major camp that gives a **Power Cell** and one that gives a **Signal Cell** (3-minute respawn). The team that lands the last hit on the camp stores its cell: nobody picks anything up or carries it. A team stores up to 2 of each kind until they are spent, and a third is lost. Any teammate spends one with G where they stand, and the HUD says what G will do. Power Cell: G at an empty ruin recaptures it free, G at an allied tower that isn't overloaded yet overloads it (+50% damage and range for 120 s), G in your fountain cashes it in for 150 pool gold. Signal Cell: G anywhere else outside the fountain plants a 90 s beacon that reveals a wide area and is a base-teleport destination; enemies can destroy it. A cancelled channel keeps the cell. After an overload or a cash-in, G waits 0.75 s before it spends anything else, so a double press uses one cell. Your team's counts show in the top-left panel; enemies can't see them. Bots spend only the cells they earned themselves. Rules: `core/team_cells.gd` and `core/team_systems.gd`; the store: `core/team_pool.gd`.
+- **Base teleport.** Press T in your fountain, then left-click near a lit destination on the map or minimap: any Signal Cell beacon your team has planted. (`teleport_to_towers` and `teleport_to_ruins` in `data/team_rules.tres` add towers and held ruins.) 3 s channel on a chevron relay pad; both teams see a marker charge where you'll land (with a lock-on sound), then a column of light where you left and a beam slamming down where you arrive. Open for the first 90 s, then off until the second Salvage drone pack spawns, then on for good. Works the same online: the server sends your destinations and checks the teleport, and says why if it can't start.
 - **Team Ordnance.** Four calldowns on the strip on the left (click one; no keys are set by default, bind them in Settings > Controls). Capture the enemy [Jammer](gameplay.md#relay-prime-objectives) to unlock them; both teams have them by 25:00. Each team can use each calldown once per match, with a 20-second lockout after any use. The cost comes from pool gold first, then your own. **Recon Satellite** (300 gold): a scan crosses the map in 3 s and reveals the enemy Voyagers it passes for 10 s, and enemy wards for 60 s. **Supply Pod** (400 gold): lands within 12 m of you after 2 s, damages and knocks back enemies, then lets each ally collect it once for a shield, a heal and move speed. **Rail Strike** (600 gold): hits a 5 m circle on ground your team can see after 2.5 s, then slows enemies there for 3 s. **Siege Walker** (500 gold): drops a heavy siege minion in the lane you pick. The strip also shows which calldowns the enemy has used. Bots use them too.
 - **Relay Leviathan.** At 18:00 the creature appears in the river gate pit. Attack it to start a 90-second fight. Winning participants receive relics, and every allied Voyager receives 100 gold plus 50 for each previous win. From the third win onward, the winner gains 150 seconds of stronger waves and structure damage. The creature reforms after three minutes.
 - **Salvage Hauler.** A team's second drone pack kill unlocks the Hauler. From then on it docks at the Salvage drone pit in place of each new drone pack, on the same five-minute timer. Defeat it for 150 gold and 300 XP per allied Voyager and an allied ship that pushes the lane with the most enemy towers for up to two minutes.
@@ -121,7 +132,7 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 - **Lore bonds.** Voyager select previews the bonds formed by locked team picks, and the match HUD shows yours above the ability bar. With Trust Your Gut, Astronaut can set up an enemy for Capcom’s Comms Burst. With Two Hunters, Sable and Null reveal and slow an enemy they hit together. Rivals such as Beepis and Redshift form a bond on opposing teams. Three Star Command members on one team form Wayfinder Crew. When a bond activates in sight, both teams see its effect and hear its sting. See [Voyager bonds](voyagers-and-match.md#lore-bonds) for triggers and team requirements.
 
 
-**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp drops which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, the Ordnance lockout, Leviathan timers, rewards and combat), `data/team_buffs/*.tres` (one file per calldown, with its cost), `data/relics/*.tres` (one file per relic, numbers per tier), `data/synergies/*.tres` (one file per bond).
+**Tuning:** `data/map/three_lane.tres` (layout, structures, super minions, which major camp gives which cell), `data/map/minor_camp.tres` and `major_camp.tres` (monsters), `data/team_rules.tres` (pool, ruins, drones, relay cells, teleport, the Ordnance lockout, Leviathan timers, rewards and combat), `data/team_buffs/*.tres` (one file per calldown, with its cost), `data/relics/*.tres` (one file per relic, numbers per tier), `data/synergies/*.tres` (one file per bond).
 
 **Walking around structures.** Units stop at the edge of a tower's hexagonal pad. At a lane gate, both pylons block movement and the space beneath the light bar is open, even while the gate is shielded.
 
@@ -137,12 +148,18 @@ Pick **5v5** on Voyager select to play the three-lane map. 1v1 to 3v3 stay on th
 
 **The Spire's rules:** The Spire has its own tuning file, `data/modes/spire.tres` (see `data/mode_rules.gd`): shorter respawns (4 s + 1.7 s per level, instead of 6 s + 2.5 s), a 6 s recall, 400 extra starting gold (900 in all), bigger minion waves as teams grow (`wave_extra_minions`, `cannon_every_by_size`) and overtime (`overtime_seconds`): from then on every wave is super minions and structures take 50% more damage, plus 25% more each minute (`overtime_ramp_per_minute`), and the kill feed announces it. Test: `godot --headless --path . res://tests/spire_rules_smoke.tscn`.
 
-**Capture markers.** On The Delta and The Spire, watch the Reactor or Beacon ring fill outward in the capturing team's color. A flash, shockwave and column of light signal when the objective opens or a team takes it. During recharge the ring keeps the holder's color.
+**Capture markers.** On The Delta and The Spire, watch the Reactor or Beacon ring fill outward in the capturing team's color. A flash, shockwave and column of light signal when the objective opens or a team takes it. During recharge the ring keeps the holder's color. The text above the objective fades while Voyagers fight there.
 
-**The Spire Beacon:** The Spire's capture objective at mid-lane (`data/spire_beacon.tres`, a `ReactorRules` with the "beacon" look; `ModeRules.reactor` in `data/modes/spire.tres`). It opens at 5:00. Hold its ring alone for 15 s to capture it: 100 gold for each Voyager, 2 empowered waves (+30%), and enemies within 14 m are revealed while you hold it. It recharges 2:30 later. Main ticks it, because The Spire has no team systems. `Game.reactor()` returns it, or The Delta's Reactor. Bots group for it through `BotTeamPlan`. Tests: `res://tests/spire_beacon_smoke.tscn`, and online `res://tests/spire_beacon_online_client.tscn` against a `--map=spire` server. Screenshots: `res://tests/spire_beacon_capture.tscn -- <folder>` (needs a display).
+**The Spire's layout (the Switchback):** one lane that swings through the middle in an S (`map/lane_map.gd`, about 113 m from spawn to spawn). The map is the same for both teams turned half way round, so everything is written for blue's half and red's copy of a point (x, z) is (-x, -z). Each team's outer tower guards its own bend. The ground behind it, across the big wedge, is that team's home yard: two camps, brush and a door into the base. The team that is behind can still farm and has more than one way out. Ten cover blocks (`LaneMap.cover_blocks()`) and the base walls make up the map's `LaneWalls`, so they block walking and sight and units path round their corners. The Practice Range keeps the older, narrower deck with a straight lane.
 
-**Spire cover and flank camps:** eight cover blocks (`LaneMap.COVER_BLOCKS`, blue's north quarter as `Rect2`s, mirrored by `LaneMap.cover_blocks()`) join the base walls in the map's one `LaneWalls`, so they block walking and sight and units path round their corners. Two flank camps (`data/map/spire_camp.tres`) sit at mid, 13 m either side of the lane. At 3v3 and up, the last bot of each team is a `JungleAI` that farms them (`Main.SPIRE_CAMP_BOT_SIZE`). Test: `res://tests/spire_flanks_smoke.tscn`.
+**Team doors:** each base wall has two doors (`LaneMap.DOORS`, `map/team_doors.gd`) that only its own team walks through. To the enemy, their minions and jungle monsters a door is a wall: `Game.walls_for(team)` holds that team's walls with the other doors closed, for finding a way round, and `TeamDoors.stop()` holds them at its face. Doors don't block sight, and dashes, blinks, knockbacks and shots pass over them as over any wall. Your own doors show chevrons, the enemy's show bars. Test: `res://tests/spire_doors_smoke.tscn`.
 
-**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta, or `--spire --team-size=N` for The Spire at 1v1 to 5v5, which also reports each team's average level, gold earned and CS) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, structures lost per team, won team fights and how many led to a structure within 90 s, and deaths under enemy towers, plus a `SIM_JSON` line. `--items=path.json` also writes every Voyager's item buys and sells with match time, level and gold. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
+**The Spire's gate comes back:** a destroyed gate stands again after 3 minutes (`gate_rebuild_seconds` in `data/modes/spire.tres`, `LaneGate.rebuild`), at full health and worth no gold. The enemy's minions come out normal again and the core towers left can't be hit until it falls. Both teams see the timer. In overtime it stays down.
+
+**The Spire Beacon:** The Spire's capture objective (`data/spire_beacon.tres`, a `ReactorRules` with the "beacon" look; `ModeRules.reactor` in `data/modes/spire.tres`). It opens at 5:00 at mid-lane while both teams have lost as many towers. Once one team has lost more, it opens where that team's outer tower stood (`opens_by_trailing_team`); the spot is picked 45 s before it opens and the feed says where. Hold its ring alone for 15 s to capture it: 100 gold for each Voyager, and enemies within 14 m are revealed while you hold it. The 2 empowered waves (+30%) go only to a team that has lost more towers than the other (`waves_for_trailing_team_only`). It recharges 2:30 later. Main ticks it, because The Spire has no team systems. `Game.reactor()` returns it, or The Delta's Reactor. Bots group for it through `BotTeamPlan`. Tests: `res://tests/spire_beacon_smoke.tscn`, and online `res://tests/spire_beacon_online_client.tscn` against a `--map=spire` server. Screenshots: `res://tests/spire_beacon_capture.tscn -- <folder>` (needs a display).
+
+**Spire home camps:** each yard has two camps (`LaneMap.HOME_CAMPS`, `data/map/spire_camp.tres`), about 11 s from their own fountain and 20 s from the enemy's. Anyone can take them. At 3v3 and up, the last bot of each team is a `JungleAI` that farms them (`Main.SPIRE_CAMP_BOT_SIZE`). Test: `res://tests/spire_flanks_smoke.tscn`.
+
+**Bot sim (optional):** `godot --headless --path . --fixed-fps 30 res://tests/bot_sim.tscn -- --minutes=30` plays a 5v5 with ten bots (add `--delta` for a 3v3v3 on The Delta, where `--roster-seed=N` draws the three teams and `--rotate=1` or `2` turns them round the bases, or `--spire --team-size=N` for The Spire at 1v1 to 5v5, which also reports each team's average level, gold earned and CS) as fast as the machine allows and prints team fights, fights and contests at neutral objectives, jungle CS, objectives taken and match length, structures lost per team, won team fights and how many led to a structure within 90 s, and deaths under enemy towers, plus a `SIM_JSON` line. `--items=path.json` also writes every Voyager's item buys and sells with match time, level and gold. `--tune=name=value` tries another `data/bot_tuning.tres` value and `--verbose` prints a line a minute. Bots roll dice, so run it a few times and average.
 
 **Tests:** `tests/jungle_bot_smoke.tscn` (bot picks, lanes, jungle bots), `tests/map_5v5_smoke.tscn` (map, waves, bots, jungle, gating), `tests/team_systems_smoke.tscn` (pool, ruins, drones, teleport, relay cells), `tests/team_buffs_smoke.tscn` (Team Ordnance), `tests/relay_gate_smoke.tscn` (on-map Leviathan, relics), `tests/relay_gate_bots.tscn` (bots take the gate), `tests/synergy_smoke.tscn` (bonds), `tests/minion_lane_smoke.tscn` (minions stay in their lanes), `tests/relay_prime_bounds_smoke.tscn` (movement stays on Relay Prime: walks, dashes, blinks, leaps, knockbacks, every Voyager's abilities, bots; rim wall and Relay floor nodes). Screenshots of the edge and the Relay floor: `godot --path . res://tests/relay_prime_walls_capture.tscn -- <folder>`.

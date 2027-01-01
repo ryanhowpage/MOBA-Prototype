@@ -35,10 +35,6 @@ var visual_only := false
 var _time := 0.0
 var _next_tick := 0.0
 var _root: Node3D
-var _shell: MeshInstance3D
-var _shell_mat: StandardMaterial3D
-var _col := Color.WHITE
-var _accent := Color.WHITE
 
 
 func _ready() -> void:
@@ -59,7 +55,6 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_animate()
 	if not visual_only:
 		while _time >= _next_tick and _time < duration:
 			_next_tick += TICK
@@ -109,7 +104,9 @@ func _tick() -> void:
 				e.apply_sight_cap(maxf(MIN_SIGHT, radius - d), TICK + 0.2)
 			if ability != null and ability.slow_pct > 0.0:
 				e.apply_slow(ability.slow_pct, TICK + 0.2)
-				e.mark_cc(src, TICK + 0.2, false)
+				# The extra slow time bridges ticks. Credit only the tick itself.
+				if not (e.cc_was_stun and e.cc_until > Game.match_time):
+					e.mark_cc(src, TICK, false)
 	if conceal and amount > 0.0:
 		for u in Game.units:
 			if not (is_instance_valid(u) and u.alive and u.is_champion and u.team == team):
@@ -121,10 +118,6 @@ func _tick() -> void:
 				u.heal(given, src)
 
 
-## Vision hook (core/vision.gd): takes allies standing in a concealing dome
-## out of `seen` (per team: instance id -> true) for every enemy team that
-## has no sight source inside the same dome. `src` is Vision's per-team
-## packed sight sources ({"pos": PackedVector2Array, ...}).
 static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 	var discs := PackedVector3Array()
 	if concealing.is_empty() or Game.vision == null or team < 0:
@@ -140,6 +133,10 @@ static func hidden_discs(team: int, sources = null) -> PackedVector3Array:
 	return discs
 
 
+## Vision hook (core/vision.gd): takes allies standing in a concealing dome
+## out of `seen` (per team: instance id -> true) for every enemy team that
+## has no sight source inside the same dome. `src` is Vision's per-team
+## packed sight sources ({"pos": PackedVector2Array, ...}).
 static func filter_seen(seen: Array, src: Array) -> void:
 	if concealing.is_empty():
 		return
@@ -178,9 +175,7 @@ static func _has_source_inside(src: Array, t: int, c: Vector2, r2: float) -> boo
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "dome")
-	_col = rec.color
-	_accent = rec.accent
+	var rec := FxCatalog.recipe(fx_style, "dome", self)
 	var tc := Game.team_color(team)
 	_root = Node3D.new()
 	add_child(_root)
@@ -190,31 +185,14 @@ func _build_visual() -> void:
 	var m := AbilityFx.ground_decal(holder, Vector3.ZERO, rec, radius, tc, rec.ground if rec.ground != "" else "rings")
 	AbilityFx.mark_zone(m, team, ability)
 	m.set_shader_parameter("spin", 0.4 if conceal else 1.2)
+	if not conceal:
+		FxLights.glow(_root, rec.color, radius, 0.5)
 	# A Voyager's own effects draw what stands in it; the ground's team band
 	# and the rim stay, so everyone sees where it ends and whose it is.
-	var kit := FxKit.of(rec.key)
-	if kit != null and kit.dress(self, _root, rec):
-		_add_rim(tc)
-		return
-	# The dome itself: a soft shell, bright and milky for White Out, a warm
-	# shimmering haze for Oasis.
-	_shell = MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = radius
-	sm.height = radius * 2.0
-	sm.radial_segments = 32
-	sm.rings = 16
-	sm.is_hemisphere = true
-	_shell.mesh = sm
-	_shell_mat = DarkRelay.glow_mat(_col, 0.9 if blind else 0.6)
-	_shell_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_shell_mat.albedo_color.a = 0.32 if blind else 0.18
-	_shell_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_shell.material_override = _shell_mat
-	_shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(_shell)
-	_add_rim(_accent)
-	_raise_flash.call_deferred()
+	var kit := FxKit.for_rec(rec)
+	if kit != null:
+		kit.dress(self, _root, rec)
+	_add_rim(tc)
 
 
 func _add_rim(col: Color) -> void:
@@ -226,25 +204,3 @@ func _add_rim(col: Color) -> void:
 	rim.material_override = DarkRelay.glow_mat(col, 2.4)
 	rim.position.y = 0.08
 	_root.add_child(rim)
-
-
-func _raise_flash() -> void:
-	if not is_inside_tree():
-		return
-	var root := AbilityFx.spawn_root(global_position, 0.8)
-	if root != null:
-		AbilityFx.nova(root, Vector3(0, 0.5, 0), _col, radius, 0.5)
-		if blind:
-			AbilityFx.flash(root, Vector3(0, 1.5, 0), Color.WHITE, radius * 0.8, 0.35)
-
-
-func _animate() -> void:
-	if _shell == null:
-		return
-	var grow := clampf(_time / 0.25, 0.0, 1.0)
-	var left := time_left()
-	var fade := clampf(left / 0.4, 0.0, 1.0)
-	_shell.scale = Vector3.ONE * (0.2 + 0.8 * ChampionModel.ease01(grow))
-	var base_a := 0.32 if blind else 0.18
-	_shell_mat.albedo_color.a = base_a * fade * (1.0 + 0.15 * sin(_time * (3.0 if conceal else 7.0)))
-	_shell_mat.emission_energy_multiplier = (0.9 if blind else 0.6) + 0.25 * sin(_time * 4.0)

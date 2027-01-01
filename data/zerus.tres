@@ -239,7 +239,7 @@ options = [SubResource("t250"), SubResource("t251")]
 [resource]
 script = ExtResource("champ")
 display_name = "Zerus"
-title = "Shroud skimmer"
+title = "Shroud Skimmer"
 champion_class = "Mage"
 faction = "Drifter"
 color_tint = Color(0.490, 0.230, 0.720, 1)

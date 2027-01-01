@@ -83,7 +83,7 @@ func _run() -> void:
 	var pool_before: float = Game.pool.gold[Game.TEAM_BLUE]
 	_place(ts, [Game.TEAM_BLUE])
 	r.tick(rules.capture_seconds * 0.5)
-	_check(r.charging_team() == Game.TEAM_BLUE and absf(r.charge[Game.TEAM_BLUE] - rules.capture_seconds * 0.5) < 0.05, "blue alone in the ring charges it (%.1f s)" % r.charge[Game.TEAM_BLUE])
+	_check(r.state == "ready" and r.present == [Game.TEAM_BLUE] and absf(r.charge[Game.TEAM_BLUE] - rules.capture_seconds * 0.5) < 0.05, "blue alone in the ring charges it (%.1f s)" % r.charge[Game.TEAM_BLUE])
 	_check(r.status_text().contains("50%"), "the label shows blue's charge (%s)" % r.status_text().replace("\n", " "))
 
 	print("\n== Contested")
@@ -91,7 +91,7 @@ func _run() -> void:
 	var before: float = r.charge[Game.TEAM_BLUE]
 	r.tick(5.0)
 	_check(r.present.size() == 2 and absf(r.charge[Game.TEAM_BLUE] - before) < 0.01 and r.charge[Game.TEAM_RED] == 0.0, "blue and red in the ring: nobody charges")
-	_check(r.status_text().contains("contested"), "the label says contested")
+	_check(r.status_text().contains("Contested"), "the label says contested")
 
 	print("\n== Leaks")
 	_place(ts, [])

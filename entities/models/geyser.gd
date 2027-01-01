@@ -239,16 +239,14 @@ func _pose(delta: float) -> void:
 				_body.position.y += 0.045 * sin(PI * slam) * w
 				crack += 2.5 * slam * w
 			"W":
-				# Steam Mantle: vents fly open and a white dome wraps the shell.
+				# Steam Mantle: vents fly open. The steam itself is GeyserFx's:
+				# a plain dome here only looked like a white lens over the shell.
 				flap_open = lerpf(flap_open, 0.79, w)
 				vent_flow = lerpf(vent_flow, 2.5, w)
-				_mantle.visible = true
-				var grow := ease01(t / 0.19)
-				_mantle.scale = Vector3(1.0, 0.7, 1.15) * lerpf(0.6, 1.05, grow)
-				_mantle_mat.albedo_color.a = 0.35 * w
 				_body.position.y -= 0.05 * w
 			"E":
 				# Blowhole: crouch, ride the steam column up, legs tucked, drop back.
+				# (GeyserFx.jet draws the column.)
 				var crouch := 1.0 - ease01(t / 0.12)
 				var air := ease01((t - 0.07) / 0.13) * (1.0 - ease01((t - 0.42) / 0.44))
 				_body.position.y += -0.12 * crouch * w + 0.55 * air + 0.06 * sin(PI * t) * air
@@ -256,10 +254,6 @@ func _pose(delta: float) -> void:
 					var side := -1.0 if i % 2 == 0 else 1.0
 					_legs[i].rotation.z -= 0.35 * air * side
 					_shins[i].rotation.z -= 0.8 * air * side
-				_jet.visible = air > 0.02
-				_jet.scale = Vector3(1.0, maxf(0.05, 0.4 + 0.55 * air) + 0.0, 1.0)
-				_jet.position.y = -0.5 * _jet.scale.y - 0.05
-				_jet_mat.albedo_color.a = 0.5 * air
 				vent_flow = lerpf(vent_flow, 2.0, air)
 			"R":
 				# Cryovolcano: rears up high on the back legs, then stamps down.

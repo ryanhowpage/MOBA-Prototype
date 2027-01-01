@@ -52,6 +52,8 @@ var _calm := 0.0            ## Seconds since it last looked busy.
 var _last_hp := -1.0
 var _mend_cd := 0.0
 var _gait := 0.0            ## Walk cycle phase (radians), runs with speed.
+var _missed := 0.0          ## Seconds it rested out of view (Offstage).
+var _step := 0.0            ## Seconds this pose covers, the rest included.
 
 ## Seconds the entrance takes.
 const ENTER_TIME := 0.9
@@ -146,6 +148,13 @@ func _process(delta: float) -> void:
 	if not (u is Unit):
 		return
 	var pos: Vector3 = u.global_position
+	if Offstage.away(pos) and Offstage.in_match(self):
+		_missed += delta
+		_last_hp = u.hp
+		return
+	delta += _missed
+	_missed = 0.0
+	_step = delta
 	var speed := 0.0
 	if _last_pos != null and delta > 0.0:
 		speed = Game.flat_dist(pos, _last_pos) / delta
@@ -183,7 +192,7 @@ func _beats(u, delta: float) -> void:
 	_rig.position.y = y
 	# Mending: healing back up after a reset glints with rising motes.
 	_mend_cd -= delta
-	if _last_hp >= 0.0 and u.hp > _last_hp + 0.01 and hurt and _mend_cd <= 0.0 and _wind <= 0.0:
+	if _last_hp >= 0.0 and u.hp > _last_hp + 0.01 and hurt and _mend_cd <= 0.0 and _wind <= 0.0 and u.is_visible_in_tree():
 		_mend_cd = 0.35
 		var world = u.get_parent()
 		if world != null:
@@ -443,6 +452,8 @@ func _limbs(c: float, k: float, w: float) -> void:
 ## A glint at the eyes as a classic camp's attack starts winding up, so
 ## the hit can be read before it lands.
 func _glint(u) -> void:
+	if not u.is_visible_in_tree():
+		return
 	var world = u.get_parent()
 	if world == null:
 		return

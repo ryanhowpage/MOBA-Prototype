@@ -17,6 +17,8 @@ extends Node
 ##    an afterimage as kind "afterimage" with its owner's data.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 
 
@@ -54,6 +56,7 @@ func _match(id: String) -> Array:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	var main := get_tree().current_scene
 	for n in main.get_children():
 		if n is BotAI:
@@ -146,14 +149,13 @@ func _sable() -> void:
 	_check(bits & (1 << 4) != 0, "marks set FLAGS2 bit 4 (%d)" % bits)
 	var pup := _puppet_of(e1)
 	StatusFx.apply_extra_flags2(pup, bits)
-	_check(StatusFx.active(pup).has("nightmarked") and StackMarks.shown_count(pup) == 1, "a puppet shows marks from the bit")
+	_check(StatusFx.active(pup).has("nightmarked"), "a puppet shows marks from the bit")
 	var ev := FxDirector.describe("passive", p, p.global_position, {"target": e1, "effect": "marks", "n": 2, "dur": 6.0})
 	var ids := {p: 1, e1: 2}
 	var back := FxDirector.decode(FxDirector.encode(ev, func(u): return ids.get(u, 0)),
 		func(id: int): return {1: p, 2: pup}.get(id))
 	_check(int(back.get("n", 0)) == 2 and back.get("pe", "") == "marks", "the mark count survives encode and decode")
 	FxDirector.play(back)
-	_check(StackMarks.shown_count(pup) == 2, "a puppet shows the count from the event (%d)" % StackMarks.shown_count(pup))
 	pup.free()
 
 

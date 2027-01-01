@@ -2,21 +2,22 @@
 
 Every doc in the repository, sorted by type. Docs that belong to one tool,
 the launcher or a server stay next to that code and are linked here.
-Last checked against DEV 2026-12-21. Project files outside the repo follow the same types; the move map is in the project's `docs-sort` folder.
+Project files outside the repo follow the same types; the move map is in the project's `docs-sort` folder.
 
 ## Guides (playing and running the game)
 
 | Doc | What it covers |
 | --- | --- |
 | [Running And Testing](guides/running-and-testing.md) | Opening the project, running it, every optional test and check |
-| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists and practice a series |
+| [Menus And Features](guides/menus-and-features.md) | How each screen and feature works, where its code and data are, and its tests |
+| [Draft Tool](guides/draft-tool.md) | Plan pick and ban order, share tier lists, practice a series and draft live against a friend |
 | [Controls](guides/controls.md) | Keys and mouse, chat, pings, minimap drawing, F3 playtest notes and feedback |
 
 ## Design (gameplay, maps, Voyagers, items)
 
 | Doc | What it covers |
 | --- | --- |
-| [Gameplay Design Reference](design/gameplay.md) | Latest kit, build and objective changes (Jammers, Hauler, Leviathan, relics, bots) |
+| [Gameplay Design Reference](design/gameplay.md) | How objectives, relics, tournament drafts and bots behave in detail (Jammers, Hauler, Leviathan) |
 | [Maps And Modes](design/maps-and-modes.md) | Relay Prime (5v5), The Delta (3v3v3), The Spire, 5v5 team systems |
 | [Voyagers And The Match](design/voyagers-and-match.md) | Voyager roster table, units, objectives, match flow |
 | [Voyager Kit Reference](design/kit-reference.md) | Every Voyager on DEV: passive, Q/W/E/R, talents, level 1 stats, in tooltip wording (generated) |
@@ -45,6 +46,10 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | [Audio](art-audio/audio.md) | Sound effects, music and voice hooks |
 | [Visual Effects](art-audio/visual-effects.md) | Ability, item, spell and status effects |
 | [UI Style](art-audio/ui-style.md) | UI wording and style rules |
+| [Voyager meshes](../tools/voyager_meshes/README.md) | Building the Voyagers' 3D models and skins |
+| [NPC meshes](../tools/npc_meshes/README.md) | Building minions, monsters, structures and wards |
+| [Voyager motion](../tools/voyager_motion/README.md) | Each Voyager's own way of standing, walking and attacking |
+| [Particle pictures](../tools/fx_sheet/mote_sheet.py) | Paints the one sheet every spark, puff and flash is drawn from |
 | [Music hooks](../audio/music/README.md) | Where music files go |
 | [Voice hooks](../audio/voice/README.md) | Where voice files go |
 
@@ -59,24 +64,25 @@ The two generated references are rebuilt by `design/src/dump_kits.tscn` and `des
 | [Tournament bracket server](../deploy/events/README-bracket.md) | Delta Cup bracket and admin pages |
 | [Launcher](../launcher/README.md) | Launcher app, update channels, publishing |
 | [Player accounts](../tools/accounts/README.md) | Discord sign-in account server |
-| [Broadcast tools](../tools/broadcast/README.md) | Stream overlays and standings page |
 | [Design Tools app](../tools/design_app/README.md) | Ryan's Design Tools desktop app (original spec: [SPEC.md](../tools/design_app/SPEC.md)) |
 | [Relay Keeper bot](../tools/relay_bot/README.md) | Discord bot, relay mailbox, status posts (build updates once a day) |
 | [Bot tuner](../tools/bot_tune.md) | Nightly bot tuning rounds and how to read them |
+| [Relay Spectator streaming](../launcher/stream/README.md) | How The Relay Spectator runs OBS Studio for playing and casting |
+| [Twitch extension](../tools/twitch_extension/README.md) | The overlay that lets viewers hover items and abilities on the stream |
 | [Learning bots](../tools/rl/README.md) | Learning bots: headless lane self-play training and actor export |
 
 ## Handoffs
 
 | Doc | What it covers |
 | --- | --- |
-| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. A snapshot: its numbers match DEV protocol 80 (2026-12-03); DEV is protocol 135 (2026-12-21) and the game is staying on Godot (Ryan, 2026-12-18), so check the code or the Kit and Item References for anything newer |
+| [Unreal port handoff](handoff/unreal-port-handoff.md) | Godot to Unreal port plan. Shelved: the game is staying on Godot. A snapshot from 2026-12-03, so check the code or the Kit and Item References for current numbers |
 
 ## Contributor Rules
 
 | Doc | What it covers |
 | --- | --- |
 | [CLAUDE.md](../CLAUDE.md) | Design rules, who does what, layout and conventions every contributor follows |
-| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs (refreshed 2026-12-21) |
+| [Agent roles](../.claude/agents/) | game-client, items and ui agent briefs |
 
 ## Archive
 

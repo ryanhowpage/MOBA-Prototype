@@ -224,7 +224,7 @@ func _style(p: Dictionary, kind: int, dmg_type: int, taken: bool) -> void:
 	var n := int(round(float(p.amount)))
 	match kind:
 		KIND_GOLD:
-			l.text = "+%d gold" % n
+			l.text = "+%d Gold" % n
 			l.modulate = DarkRelay.GOLD_TEXT
 			l.font_size = SIZE_GOLD
 		KIND_HEAL:
@@ -283,20 +283,6 @@ func _coin_sound(unit) -> void:
 	if unit != null and is_instance_valid(unit) and unit.get("is_champion") == true:
 		return
 	Audio.play_ui("last_hit_coin")
-
-
-## How many numbers are on screen (tests).
-func popup_count() -> int:
-	return _popups.size()
-
-
-## The texts on screen, oldest first (tests).
-func texts() -> Array:
-	var out := []
-	for p in _popups:
-		if is_instance_valid(p.label):
-			out.append(p.label.text)
-	return out
 
 
 # ------------------------------------------------------------- network

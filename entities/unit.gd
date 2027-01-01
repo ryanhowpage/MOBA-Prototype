@@ -202,8 +202,6 @@ var reveal_team_until := [0.0, 0.0, 0.0]
 var cloud_exposed_until := 0.0
 const CLOUD_EXPOSE := 1.0
 
-# Knockback and pulls: the unit slides to knock_target and can't act until it
-# arrives. Apply through knock_to.
 ## Safety Tether: while leash_time lasts, getting more than leash_range
 ## meters from leash_by snaps the line and stuns this unit for leash_stun.
 var leash_by = null
@@ -211,6 +209,8 @@ var leash_time := 0.0
 var leash_range := 6.0
 var leash_stun := 0.0
 var teleport_parity := false
+# Knockback and pulls: the unit slides to knock_target and can't act until it
+# arrives. Apply through knock_to.
 var knocked := false
 var hostile_knock := false
 var _knock_target := Vector3.ZERO
@@ -300,10 +300,6 @@ var blind_time := 0.0
 ## sees at most sight_cap meters (see effective_sight). Fog shrinks around it.
 var sight_cap := 0.0
 var sight_cap_time := 0.0
-## Ground Track (Capcom): until this match time the unit sees sight_bonus
-## meters farther (a match time, so online puppets keep it from one event).
-var sight_bonus := 0.0
-var sight_bonus_until := 0.0
 ## Rooted (Ballast Plating): can't walk, dash or blink until this match time,
 ## but can still attack and cast. Kept as a match time so a puppet can show
 ## it from one effect event without ticking it down.
@@ -350,13 +346,37 @@ var bar_height_offset := 2.0
 ## name plates) above every minion and monster bar, so a crowd of minions
 ## never cuts through a Voyager's name.
 var bar_priority := 0
+## Voyagers and their copies: a taller bar on a solid backing, marked off in
+## steps of health (_mark_bar), so it reads at a glance in a fight.
+var voyager_bar := false
+## Extra size on this screen only (your own Voyager's bar).
+var bar_grow := 1.0
+var _bar_marks: MeshInstance3D
+## The most health `_bar_marks` was drawn for.
+var _marked_hp := -1.0
 ## Scales the overhead bar so it keeps a readable size when the camera is far.
 var plate_scale := 1.0
+## Voyagers and their copies: meters the bar and name are raised to clear
+## another one's bar, where that is heading, and how far the name is faded in
+## (PlateStack).
+var plate_lift := 0.0
+var plate_lift_target := 0.0
+var plate_name := 1.0
+var plate_name_on := true
+## Copies only: 1 or -1 once PlateStack has seen it, a coin flip for whether its
+## bar goes under or over the real one's when they stand together.
+var plate_side := 0
 var _bar_root: Node3D
 var _bar_fill: MeshInstance3D
+## The share of the bar `_bar_fill` last drew.
+var _bar_ratio := -1.0
 var _bar_fill_mat: StandardMaterial3D
 ## Walking round lane walls (see _route_aim).
 const ROUTE_RECHECK := 0.75
+## What the C++ kernel answers (WalkKernel.Result): it moved the unit, or the
+## GDScript has to finish the job.
+const NATIVE_DONE := 0
+const NATIVE_HAND_BACK := 1
 var _route_goal := Vector3.INF
 var _route_point = null
 var _route_age := 0.0
@@ -369,6 +389,11 @@ var _bypass_version := -1
 var _bypass_goal := Vector3.INF
 var _bypass_radius := -1.0
 var _bypass_group := PackedInt32Array()
+var _blast_path := PackedVector2Array()
+var _blast_index := 0
+var _blast_wait := false
+## Where the last step was heading, to tell a new order from a runner.
+var _blast_goal := Vector3.INF
 var _shield_fill: MeshInstance3D
 ## Last spot (and radius) _push_out_of_rocks found clear of terrain.
 var _rock_clear_at := Vector3.INF
@@ -407,9 +432,11 @@ func _process(delta: float) -> void:
 		if alive and not is_structure and move_speed > 0.0 and not knocked and get("dashing") != true:
 			_collide_with_units(delta)
 			_push_out_of_rocks()
+			if not Game.team_doors.is_empty():
+				TeamDoors.stop(self)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
-	# dedicated server draws neither.
-	if Game.presentation and _apply_fog():
+	# dedicated server draws neither. Out of view only Voyagers keep theirs current.
+	if Game.presentation and _apply_fog() and (is_champion or not Offstage.away(global_position)):
 		_update_bar()
 
 
@@ -568,6 +595,10 @@ func _push_out_of_rocks() -> void:
 	var p := global_position
 	if p == _rock_clear_at and radius == _rock_clear_radius and _clear_version == Game.walk_obstacle_version:
 		return
+	var walk = Game.walk_kernel()
+	if walk != null and not (self is Champion):
+		walk.settle(self, radius)
+		return
 	var out := Game.push_out_of_rocks(p, radius)
 	if out == p:
 		_rock_clear_at = p
@@ -657,12 +688,6 @@ func damage_after_resist(amount: float, t, kind: int = DMG_KINETIC, hit_pen := 0
 		DMG_TRUE:
 			return amount
 	return Unit.mitigate(amount * ItemPassivesA.seam_mult(self, t), t.armor * (1.0 - t.armor_shred()) + t.bonus_resist(), minf(1.0, armor_pen + hit_pen), flat_armor_pen)
-
-
-## Kinetic damage after `t`'s armor. Kept for callers written before damage
-## types; same as damage_after_resist(amount, t, DMG_KINETIC).
-func damage_after_armor(amount: float, t) -> float:
-	return damage_after_resist(amount, t, DMG_KINETIC)
 
 
 ## `amount` after a resist (armor or energy resist) of `resist`: first `pen`
@@ -834,9 +859,6 @@ func spawn_echoes(t, dmg: float, echoes: Array) -> void:
 		strike.global_position = Vector3(t.global_position.x, 0.0, t.global_position.z)
 
 
-## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
-## returns how much landed after armor or energy resist (shields included).
-## The source's penetration counts, and the source is told about the hit.
 ## Burn: `total` damage of type `kind` (kinetic unless given) over
 ## `duration` seconds from `src`, dealt in half-second ticks. A new burn
 ## replaces the old one. Structures don't burn.
@@ -926,12 +948,15 @@ func take_damage_as(from, amount: float, source, kind: int = DMG_KINETIC) -> flo
 	return dealt
 
 
+## Applies damage of type `kind` (DMG_KINETIC, DMG_ENERGY or DMG_TRUE) and
+## returns how much landed after armor or energy resist (shields included).
+## The source's penetration counts, and the source is told about the hit.
 func take_damage(amount: float, source, kind: int = DMG_KINETIC) -> float:
 	if not alive or in_stasis():
 		return 0.0
 	var crit_kind := Unit.pending_crit
 	var src = source if (source != null and is_instance_valid(source)) else null
-	if not (pending_source is String and pending_source == "dot") and can_parry_hit(src):
+	if not (pending_source is String and pending_source in ["dot", "item_dot", "reflect"]) and can_parry_hit(src):
 		# Parried: the hit is blocked and its source stunned.
 		parry_time = 0.0
 		src.apply_stun(parry_stun)
@@ -1150,7 +1175,6 @@ func _note_cut(_prevented: float, _shield_gain: bool) -> void:
 	pass
 
 
-## Damage reduction for `duration` seconds (the stronger cut wins).
 ## Damage this unit deals to `target` is multiplied by this (champion
 ## passives such as Perihelion's and Orbit Lock; see DuelKits).
 func outgoing_damage_mult(_target) -> float:
@@ -1175,6 +1199,7 @@ func is_taunted() -> bool:
 	return taunt_time > 0.0 and taunt_by != null and is_instance_valid(taunt_by)
 
 
+## Damage reduction for `duration` seconds (the stronger cut wins).
 func apply_damage_cut(pct: float, duration: float) -> void:
 	if not alive or duration <= 0.0:
 		return
@@ -1242,7 +1267,6 @@ func expose_from_cloud() -> void:
 	cloud_exposed_until = Game.match_time + CLOUD_EXPOSE
 
 
-## True if this unit reveals the fog around it right now.
 ## Shows this unit to `team` (and only it) for `seconds`.
 func reveal_to(team: int, seconds: float) -> void:
 	if seconds <= 0.0:
@@ -1260,6 +1284,7 @@ func is_revealed_to(team: int) -> bool:
 			and reveal_team_until[team] > Game.match_time
 
 
+## True if this unit reveals the fog around it right now.
 func reveals_fog() -> bool:
 	return sight_radius > 0.0 and blind_time <= 0.0
 
@@ -1272,24 +1297,11 @@ func cc_duration(duration: float) -> float:
 ## How far this unit sees right now: sight_radius, or less while sight capped.
 func effective_sight() -> float:
 	var base := sight_radius
-	if sight_bonus_until > Game.match_time and sight_radius > 0.0:
-		base += sight_bonus
 	if sight_cap_time > 0.0:
 		return minf(base, sight_cap)
 	if linked_time > 0.0 and sight_radius > 0.0:
 		base += LINK_SIGHT
 	return base
-
-
-## Sees `bonus` meters farther for `duration` seconds (the bigger bonus wins).
-func apply_sight_bonus(bonus: float, duration: float) -> void:
-	if not alive or bonus <= 0.0 or duration <= 0.0:
-		return
-	if sight_bonus_until <= Game.match_time:
-		sight_bonus = bonus
-	else:
-		sight_bonus = maxf(sight_bonus, bonus)
-	sight_bonus_until = maxf(sight_bonus_until, Game.match_time + duration)
 
 
 ## Caps this unit's sight at `radius` meters for `duration` seconds. The
@@ -1428,10 +1440,6 @@ func apply_leash(src, duration: float, max_dist: float, stun: float) -> void:
 	leash_range = max_dist
 	leash_stun = stun
 	mark_cc(src, duration, false)
-
-
-func is_leashed() -> bool:
-	return leash_time > 0.0 and leash_by != null and is_instance_valid(leash_by)
 
 
 func _tick_leash(delta: float) -> void:
@@ -1716,14 +1724,44 @@ func _on_death(_killer) -> void:
 # -------------------------------------------------------------- movement
 
 func walk_destination(point: Vector3) -> Vector3:
-	return Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	var goal: Vector3 = Game.push_out_of_rocks(Game.clamp_near(global_position, point), radius, global_position)
+	return goal if Game.team_doors.is_empty() else TeamDoors.goal_outside(team, goal, radius)
 
 
+## One step of walking to `target`, held at any door closed to this team.
 func _move_toward(target: Vector3, delta: float) -> void:
+	if Game.team_doors.is_empty():
+		_walk_step(target, delta)
+		return
+	var from := global_position
+	_walk_step(target, delta)
+	TeamDoors.stop(self, from)
+
+
+func _walk_step(target: Vector3, delta: float) -> void:
 	# A spot inside a rock is reached at the rock's edge.
 	target = Game.push_out_of_rocks(target, radius, global_position)
+	if not Game.team_doors.is_empty():
+		target = TeamDoors.goal_outside(team, target, radius)
+	# A lane waypoint can move behind the wall during a detour. Keep
+	# following the chosen side while the original order is unchanged.
+	if not _blast_path.is_empty():
+		if _bypass_version == Game.walk_obstacle_version and _bypass_radius == radius \
+				and global_position.distance_to(_bypass_from) < 1.0 and _blast_still_useful(target):
+			_follow_blast_path(delta)
+			return
+		_blast_path.clear()
+		_bypass_version = -1
 	# Behind a lane wall: head for the entryway first.
+	var destination := target
 	target = _route_aim(target, delta)
+	var walk = Game.walk_kernel()
+	if walk != null and not (self is Champion and self.clutch_time > 0.0):
+		var did: int = walk.move(self, target, radius, current_move_speed() * delta)
+		if did != NATIVE_HAND_BACK:
+			if did == NATIVE_DONE:
+				_bypass_version = -1
+			return
 	var to := Vector3(target.x - global_position.x, 0.0, target.z - global_position.z)
 	var d := to.length()
 	if d < 0.001:
@@ -1734,6 +1772,12 @@ func _move_toward(target: Vector3, delta: float) -> void:
 	var hit := Game.structure_ahead(start, heading, d, radius)
 	if hit >= 0:
 		var steer := _bypass_direction(start, heading, d, target, hit)
+		if not _blast_path.is_empty():
+			_bypass_goal = destination
+			_blast_goal = destination
+			_route_goal = Vector3.INF
+			_follow_blast_path(delta)
+			return
 		dir = Vector3(steer.x, 0.0, steer.y)
 		target = global_position + dir * d
 	else:
@@ -1764,6 +1808,13 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 		_bypass_group = Game.structure_group(hit, radius)
 		_bypass_version = Game.walk_obstacle_version
 		_bypass_radius = radius
+		if self is Champion and not Construct.barriers.is_empty():
+			# Game appends Blast Wall circles after all other structures.
+			var first := Game._walk_circles.size() - Construct.blast_circles().size()
+			for i in _bypass_group:
+				if i >= first:
+					_plan_blast_path(a, dir, d)
+					return Vector2.ZERO
 		var center := Vector2.ZERO
 		for i in _bypass_group:
 			var circle := Game._walk_circles[i]
@@ -1796,6 +1847,188 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 	return aim
 
 
+## Keep the chosen end when the runner changes direction behind the wall.
+## The final straight is steered live. A clear direct order cancels the detour.
+func _blast_still_useful(target: Vector3) -> bool:
+	# No runner moves this far in one step: it is a new order, so plan again.
+	var jumped := target.distance_to(_blast_goal) > 1.0
+	_blast_goal = target
+	if jumped:
+		return false
+	if target.distance_to(_bypass_goal) < 0.1:
+		return true
+	var goal := Vector2(target.x, target.z)
+	var here := Vector2(global_position.x, global_position.z)
+	if _blast_segment_clear(here, goal, Game._walk_circles):
+		return false
+	if _blast_wait:
+		return target.distance_to(_bypass_goal) < 1.0
+	var exit := _blast_path[-1]
+	# A runner can move behind the rounded tip. Continue around it if
+	# the original exit still connects to the runner on the far side.
+	if Game.structure_ahead(exit, exit.direction_to(goal), exit.distance_to(goal), radius) < 0:
+		return true
+	var old := Vector2(_bypass_goal.x, _bypass_goal.z)
+	return _blast_segment_clear(old, goal, Game._walk_circles)
+
+
+## Paint each nearby obstacle in horizontal spans. No per-cell world queries.
+func _blast_disk(grid: AStarGrid2D, center: Vector2, r: float) -> void:
+	var p := (center - grid.offset) / grid.cell_size
+	var size := r / grid.cell_size.x
+	for y in range(ceili(p.y - size), floori(p.y + size) + 1):
+		var dx := sqrt(maxf(0.0, size * size - (y - p.y) * (y - p.y)))
+		var left := ceili(p.x - dx)
+		grid.fill_solid_region(Rect2i(left, y, floori(p.x + dx) - left + 1, 1))
+
+
+## Clip rows against the same inward half-planes as Game.inside_bounds.
+func _blast_clip(grid: AStarGrid2D, box: Rect2, point: Vector2, normal: Vector2) -> void:
+	var corner := box.get_center() - normal.sign() * box.size * 0.5
+	if normal.dot(corner - point) >= radius + 0.045:
+		return
+	var limit := (radius + 0.045 - normal.dot(grid.offset - point)) / grid.cell_size.x
+	var left := grid.region.position.x
+	var right := grid.region.end.x
+	for y in range(grid.region.position.y, grid.region.end.y):
+		var cut := limit - y * normal.y
+		if absf(normal.x) < 0.000001:
+			if cut > 0.0:
+				grid.fill_solid_region(Rect2i(left, y, right - left, 1))
+		elif normal.x > 0.0:
+			var end := clampi(ceili(cut / normal.x), left, right)
+			if end > left:
+				grid.fill_solid_region(Rect2i(left, y, end - left, 1))
+		else:
+			var start := clampi(floori(cut / normal.x) + 1, left, right)
+			if start < right:
+				grid.fill_solid_region(Rect2i(start, y, right - start, 1))
+
+
+## Search both ends together, including terrain on the approach and exit.
+func _plan_blast_path(a: Vector2, dir: Vector2, distance: float) -> void:
+	const CELL := 0.25
+	const PAD := Vector2i(21, 21)
+	const REACH := 14.0
+	var goal := a + dir * minf(distance, REACH)
+	var end := Vector2i(((goal - a) / CELL).round())
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(end.min(Vector2i.ZERO) - PAD, end.abs() + PAD * 2 + Vector2i.ONE)
+	grid.cell_size = Vector2.ONE * CELL
+	grid.offset = a
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	var box := Rect2(a + Vector2(grid.region.position) * CELL, Vector2(grid.region.size) * CELL)
+	if Game.in_arena(global_position):
+		for normal in [Vector2.RIGHT, Vector2.DOWN]:
+			_blast_clip(grid, box, Game.arena_rect.position, normal)
+			_blast_clip(grid, box, Game.arena_rect.end, -normal)
+	else:
+		for i in Game._bounds_inward.size():
+			_blast_clip(grid, box, Game.map_bounds[i], Game._bounds_inward[i])
+	var nearby := PackedVector3Array()
+	for c in Game._walk_circles:
+		var center := Vector2(c.x, c.y)
+		var r := c.z + radius + 0.045
+		if box.grow(r).has_point(center):
+			nearby.append(c)
+			_blast_disk(grid, center, r)
+	var walls = Game.walls_for(team)
+	if walls != null:
+		var r: float = walls.half + radius + 0.06
+		for seg in walls.segments:
+			var u := Vector2(seg.x, seg.y)
+			var v := Vector2(seg.z, seg.w)
+			if not box.grow(r).intersects(Rect2(u, v - u).abs(), true):
+				continue
+			var count := maxi(1, ceili(u.distance_to(v) / 0.5))
+			for k in count + 1:
+				_blast_disk(grid, u.lerp(v, float(k) / count), r)
+	# A snapped goal can be inside the clearance margin.
+	var finish := end
+	if grid.is_point_solid(end):
+		var closest := INF
+		# A long order can put the intermediate goal deep inside a blocker.
+		var span := PAD.x if distance > REACH else 3
+		for x in range(end.x - span, end.x + span + 1):
+			for y in range(end.y - span, end.y + span + 1):
+				var cell := Vector2i(x, y)
+				var dist := grid.get_point_position(cell).distance_squared_to(goal)
+				if dist < closest and not grid.is_point_solid(cell):
+					closest = dist
+					finish = cell
+	# Pressed into a corner, every cell around can be inside the clearance
+	# margin. Step out to the nearest free one first.
+	var begin := Vector2i.ZERO
+	if grid.is_point_solid(begin):
+		var closest := INF
+		for x in range(-3, 4):
+			for y in range(-3, 4):
+				var cell := Vector2i(x, y)
+				var dist := Vector2(cell).length_squared()
+				if dist < closest and not grid.is_point_solid(cell):
+					closest = dist
+					begin = cell
+	grid.set_point_solid(Vector2i.ZERO, false)
+	var path := grid.get_point_path(begin, finish)
+	if begin != Vector2i.ZERO and not path.is_empty():
+		path.insert(0, a)
+	_blast_index = 0
+	_blast_wait = path.size() < 2
+	if _blast_wait:
+		# A sealed passage. Approach the obstruction once, then wait for
+		# the obstacle version to change instead of trying wedged angles.
+		var stop := a
+		for i in range(1, int(minf(distance, REACH) / 0.1) + 1):
+			var p := a + dir * (i * 0.1)
+			if not Game.spot_clear(Vector3(p.x, 0, p.y), radius + 0.045):
+				break
+			stop = p
+		_blast_path.append(stop)
+		return
+	# Skip grid turns wherever the full segment clears the terrain.
+	var at := 0
+	while at < path.size() - 1:
+		var next := path.size() - 1
+		while next > at + 1 and not _blast_segment_clear(path[at], path[next], nearby):
+			next -= 1
+		_blast_path.append(path[next])
+		at = next
+	# Release steering on the last straight so a moving goal stays live.
+	if _blast_path.size() > 1:
+		_blast_path.remove_at(_blast_path.size() - 1)
+
+
+func _blast_segment_clear(a: Vector2, b: Vector2, nearby: PackedVector3Array) -> bool:
+	for c in nearby:
+		var p := Vector2(c.x, c.y)
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < c.z + radius + 0.04:
+			return false
+	var walls = Game.walls_for(team)
+	return walls == null or not walls.crosses(a, b, radius + 0.04)
+
+
+func _follow_blast_path(delta: float) -> void:
+	_bypass_from = global_position
+	var p := _blast_path[_blast_index]
+	var target := Vector3(p.x, global_position.y, p.y)
+	if _blast_wait and global_position.distance_to(target) < 0.001:
+		return
+	var dir := global_position.direction_to(target)
+	var speed := current_move_speed()
+	if self is Champion and self.clutch_time > 0.0 and TorqueKit.toward_enemy(self, dir):
+		speed *= 1.0 + self.abilities.W.move_speed_pct
+	global_position = Game.slide_past_rocks(global_position, global_position.move_toward(target, speed * delta), radius)
+	face_point(global_position + dir)
+	if not _blast_wait and global_position.distance_to(target) < 0.001:
+		_blast_index += 1
+		if _blast_index == _blast_path.size():
+			_blast_path.clear()
+			_bypass_version = -1
+
+
 func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
 	var normal := Vector2(-dir.y, dir.x) * side
 	var outer := -INF
@@ -1810,7 +2043,8 @@ func _bypass_clear(a: Vector2, dir: Vector2, side: float) -> bool:
 	# A rock just beyond the apex can otherwise trap the walker on exit.
 	var entry := edge - dir * minf(1.4, maxf(0.0, (edge - a).dot(dir)))
 	var exit := edge + dir * 1.4
-	if Game.walls != null and (Game.walls.crosses(a, entry, radius) or Game.walls.crosses(entry, exit, radius)):
+	var walls = Game.walls_for(team)
+	if walls != null and (walls.crosses(a, entry, radius) or walls.crosses(entry, exit, radius)):
 		return false
 	return Game.spot_clear(Vector3(edge.x, 0.0, edge.y), radius) \
 		and Game.spot_clear(Vector3(entry.x, 0.0, entry.y), radius) \
@@ -1827,7 +2061,7 @@ func _tangent(a: Vector2, i: int, side: float) -> Vector2:
 
 
 ## Where to walk this frame to reach `target`: the target itself, or a
-## waypoint round a lane wall (Game.walls). The answer is kept until the
+## waypoint round a lane wall (Game.walls_for its team). The answer is kept until the
 ## target moves, the waypoint is reached, or a moment passes, so the check
 ## costs almost nothing on most frames.
 func _route_aim(target: Vector3, delta: float) -> Vector3:
@@ -1852,7 +2086,7 @@ func _route_aim(target: Vector3, delta: float) -> Vector3:
 	var toward := target
 	if Game.map_info.has("koi") and has_meta("route_bot") and get_meta("route_bot").get_ref() != null:
 		toward = PrismKoiCamp.route_via(team, global_position, target, radius)
-	var aim: Vector3 = Game.walls.aim(global_position, toward, radius)
+	var aim: Vector3 = Game.walls_for(team).aim(global_position, toward, radius)
 	_route_point = null if aim == target else aim
 	_route_distance = Game.flat_dist(global_position, aim)
 	return aim
@@ -1887,28 +2121,63 @@ func _build_bar() -> void:
 	_bar_root.position = Vector3(0, bar_height_offset, 0)
 
 	var bg := MeshInstance3D.new()
-	var bgq := QuadMesh.new()
-	bgq.size = Vector2(bar_width + 0.08, 0.2)
-	bg.mesh = bgq
-	bg.material_override = make_overlay_mat(Color(0, 0, 0, 0.75), bar_priority)
+	var tall := VOYAGER_BAR_HEIGHT if voyager_bar else 0.13
+	bg.mesh = bar_quad(Vector2(bar_width + 0.08, tall + 0.07))
+	bg.material_override = bar_mat(Color(0, 0, 0, 0.92 if voyager_bar else 0.75), bar_priority)
 	_bar_root.add_child(bg)
 
 	_bar_fill = MeshInstance3D.new()
-	var fq := QuadMesh.new()
-	fq.size = Vector2(bar_width, 0.13)
-	_bar_fill.mesh = fq
+	_bar_fill.mesh = bar_quad(Vector2(bar_width, tall))
 	_bar_fill_mat = make_overlay_mat(team_color.lightened(0.15), bar_priority + 1)
 	_bar_fill.material_override = _bar_fill_mat
 	_bar_root.add_child(_bar_fill)
 
 	_shield_fill = MeshInstance3D.new()
-	var sq := QuadMesh.new()
-	sq.size = Vector2(bar_width, 0.13)
-	_shield_fill.mesh = sq
-	_shield_fill.material_override = make_overlay_mat(
+	_shield_fill.mesh = _bar_fill.mesh
+	_shield_fill.material_override = bar_mat(
 		TeamColors.SHIELD_ON_PALE if TeamColors.is_pale(team_color) else Color(0.95, 0.95, 0.95, 0.9), bar_priority + 2)
 	_shield_fill.visible = false
 	_bar_root.add_child(_shield_fill)
+
+	if voyager_bar:
+		_bar_marks = MeshInstance3D.new()
+		_bar_marks.name = "BarMarks"
+		_bar_marks.material_override = bar_mat(Color(0, 0, 0, 0.8), bar_priority + 3)
+		_bar_root.add_child(_bar_marks)
+
+
+## A Voyager's health bar, in meters.
+const VOYAGER_BAR_WIDTH := 1.7
+const VOYAGER_BAR_HEIGHT := 0.2
+## Health between two marks on it, and between two full-height marks. Past
+## BAR_FINE_MAX only the big ones are drawn, so they never crowd together.
+const BAR_STEP := 250
+const BAR_BIG_STEP := 1000
+const BAR_FINE_MAX := 4000.0
+
+
+## Draws the marks for the current max_hp: a short one every BAR_STEP health,
+## a full-height one every BAR_BIG_STEP. A longer row of marks is a tougher
+## Voyager, and what is left can be counted.
+func _mark_bar() -> void:
+	_marked_hp = max_hp
+	var step := BAR_STEP if max_hp <= BAR_FINE_MAX else BAR_BIG_STEP
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var any := false
+	var at := step
+	while at < max_hp - 1.0:
+		any = true
+		var big := at % BAR_BIG_STEP == 0
+		var half := 0.016 if big else 0.009
+		var x := bar_width * (at / max_hp - 0.5)
+		var top := VOYAGER_BAR_HEIGHT * 0.5
+		var low := -top if big else 0.0
+		for v in [[-half, top], [half, top], [half, low], [-half, top], [half, low], [-half, low]]:
+			st.set_normal(Vector3.BACK)
+			st.add_vertex(Vector3(x + v[0], v[1], 0.0))
+		at += step
+	_bar_marks.mesh = st.commit() if any else null
 
 
 func _bar_fill_ratio(health_ratio: float) -> float:
@@ -1919,11 +2188,15 @@ func _update_bar() -> void:
 	if _bar_root == null:
 		return
 	if Game.camera != null and is_instance_valid(Game.camera):
-		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale), _bar_root.global_transform.origin)
+		_bar_root.global_transform = Transform3D(Game.camera.global_transform.basis.scaled(Vector3.ONE * plate_scale * bar_grow), _bar_root.global_transform.origin)
 	var health_ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var r := _bar_fill_ratio(health_ratio)
-	_bar_fill.scale.x = maxf(r, 0.001)
-	_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if r != _bar_ratio:
+		_bar_ratio = r
+		_bar_fill.scale.x = maxf(r, 0.001)
+		_bar_fill.position.x = -(1.0 - r) * bar_width * 0.5
+	if _bar_marks != null and max_hp != _marked_hp:
+		_mark_bar()
 	var col := _bar_color()
 	if _bar_fill_mat.albedo_color != col:
 		_bar_fill_mat.albedo_color = col
@@ -1982,6 +2255,27 @@ static func make_overlay_mat(c: Color, priority: int) -> StandardMaterial3D:
 	m.no_depth_test = true
 	m.render_priority = priority
 	return m
+
+
+static var _bar_quads := {}
+static var _bar_mats := {}
+
+
+## The one quad of `size` every health and mana bar shares. Never change it.
+static func bar_quad(size: Vector2) -> QuadMesh:
+	if not _bar_quads.has(size):
+		var q := QuadMesh.new()
+		q.size = size
+		_bar_quads[size] = q
+	return _bar_quads[size]
+
+
+## make_overlay_mat, shared by every bar part whose color never changes.
+static func bar_mat(c: Color, priority: int) -> StandardMaterial3D:
+	var key := [c, priority]
+	if not _bar_mats.has(key):
+		_bar_mats[key] = make_overlay_mat(c, priority)
+	return _bar_mats[key]
 
 
 static func make_ground_mat(c: Color) -> StandardMaterial3D:

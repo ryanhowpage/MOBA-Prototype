@@ -67,7 +67,7 @@ func _run() -> void:
 	if DisplayServer.get_name() != "headless":
 		var tips: Array = details.table._tips
 		_check(tips[0][1] is ItemData and details.table._get_tooltip(tips[0][0].get_center()).contains(tips[0][1].display_name), "an item has its tooltip")
-		_check(details.table._get_tooltip(Vector2(30, tips[0][0].get_center().y)).contains("Damage to Voyagers"), "a row has its breakdown")
+		_check(details.table._get_tooltip(Vector2(30, tips[0][0].get_center().y)).contains("Damage To Voyagers"), "a row has its breakdown")
 	screen.pick(1)
 	_check(details.replay.disabled and details.replay.tooltip_text.contains("no longer"), "a replay the server deleted")
 	screen._asked_server = false
@@ -118,7 +118,7 @@ func _run() -> void:
 	_check(not screen._status.visible, "an older request failing keeps the scoreboard that loaded")
 	var old := MatchHistory.tidy({"winner": 0.0, "teams": [{"team": 0.0, "players": [{"name": "Kite", "kills": 3.0}]}]})
 	_check(PostGameScreen.breakdown(old.teams[0].players[0]).contains("Kite"), "a report from an older server still shows")
-	_check(MatchHistory.ago(Time.get_unix_time_from_system() - 7300, true) == "2h ago" and MatchHistory.ago(Time.get_unix_time_from_system() - 100000) == "Yesterday", "how long ago")
+	_check(MatchHistory.ago(Time.get_unix_time_from_system() - 7300, true) == "2h Ago" and MatchHistory.ago(Time.get_unix_time_from_system() - 100000) == "Yesterday", "how long ago")
 	screen.queue_free()
 	screen._on_downloaded(1, "", str(screen._matches[screen._selected].get("replay", "")))
 	_check(not screen._status.visible, "a replay arriving as the screen closes doesn't start")

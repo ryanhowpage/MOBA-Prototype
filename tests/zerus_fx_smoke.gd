@@ -12,6 +12,8 @@ extends Node
 ##    Seep, Inversion and both Phase Change bursts build their effects.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var _made := 0
 
@@ -71,6 +73,7 @@ func _run() -> void:
 	Game.picked_team_size = 2
 	get_tree().change_scene_to_file("res://main.tscn")
 	await _frames(5)
+	OpenDeck.clear()
 	for n in get_tree().current_scene.get_children():
 		if n is BotAI:
 			n.process_mode = Node.PROCESS_MODE_DISABLED
@@ -89,23 +92,29 @@ func _run() -> void:
 		_passive(p, "residue", enemy, {"n": n})
 	await _frames(2)
 	var motes = enemy.get_node_or_null("ZerusResidue")
-	_check(motes != null and ZerusFx.residue_on(enemy) == 3 and _shown(motes) == 3, "3 Residue shows 3 motes (%d)" % ZerusFx.residue_on(enemy))
+	_check(motes != null and _residue_on(enemy) == 3 and _shown(motes) == 3, "3 Residue shows 3 motes (%d)" % _residue_on(enemy))
 	_check(motes != null and (motes.get_child(0).material_override as StandardMaterial3D).albedo_color.a > 0.9, "motes glow at 2+")
 	var before_full := _made
 	_passive(p, "residue_full", enemy, {})
 	await _frames(1)
-	_check(ZerusFx.residue_on(enemy) == 6 and _made > before_full, "residue_full lights all 6 motes with a flash")
+	_check(_residue_on(enemy) == 6 and _made > before_full, "residue_full lights all 6 motes with a flash")
 	_passive(p, "residue", enemy, {"n": 8})
 	await _frames(1)
-	_check(ZerusFx.residue_on(enemy) == 8 and _shown(motes) == 8, "Saturated displays eight motes (%d)" % ZerusFx.residue_on(enemy))
+	_check(_residue_on(enemy) == 8 and _shown(motes) == 8, "Saturated displays eight motes (%d)" % _residue_on(enemy))
 	await _wait(3.5)
-	_check(ZerusFx.residue_on(enemy) == 8, "Residue holds for 4 s (%d at 3.5 s)" % ZerusFx.residue_on(enemy))
+	_check(_residue_on(enemy) == 8, "Residue holds for 4 s (%d at 3.5 s)" % _residue_on(enemy))
 	await _wait(1.6)
-	var later := ZerusFx.residue_on(enemy)
+	var later := _residue_on(enemy)
 	_check(later >= 6 and later <= 7, "then fades one stack a second (%d at 5.1 s)" % later)
+	ZerusFx.set_residue(enemy, 0)
+	ZerusFx.set_residue(enemy, 1)
+	_check(enemy.get_node("ZerusResidue") != motes, "same-frame reapply replaces the cleared motes")
+	await _frames(2)
+	_check(_residue_on(enemy) == 1, "the replacement survives deferred deletion")
+	enemy.get_node("ZerusResidue").queue_free()
 	ZerusFx.set_residue(enemy, 1)
 	await _frames(1)
-	_check(ZerusFx.residue_on(enemy) == 1 and (enemy.get_node("ZerusResidue").get_child(0).material_override as StandardMaterial3D).albedo_color.a < 0.9,
+	_check(_residue_on(enemy) == 1 and (enemy.get_node("ZerusResidue").get_child(0).material_override as StandardMaterial3D).albedo_color.a < 0.9,
 		"1 Residue is a dim mote")
 	ZerusFx.show_lethal(enemy, true)
 	_check(enemy.get_node_or_null("ZerusLethal") != null, "the cracked-glass kill icon shows")
@@ -120,7 +129,7 @@ func _run() -> void:
 	await _frames(2)
 	var shell = enemy.find_child("CrystalShell", true, false)
 	_check(shell != null, "Crystallize closes a crystal shell on the enemy")
-	_check(ZerusFx.residue_on(enemy) == 0, "the shell uses up the Residue motes")
+	_check(_residue_on(enemy) == 0, "the shell uses up the Residue motes")
 	await _wait(0.65)
 	_check(not is_instance_valid(shell) or enemy.find_child("CrystalShell", true, false) == null, "the shell shatters after 0.5 s")
 	_check(_made > before, "the shatter builds effects (%d)" % (_made - before))
@@ -159,6 +168,18 @@ func _run() -> void:
 		await _frames(2)
 		_check(_made > before, "%s draws its effect (%d)" % [k, _made - before])
 	Game.vision = null
+	ZerusFx.set_residue(enemy, 0)
+	p.zerus.marks[enemy] = {"n": 1, "fade": INF}
+	_passive(p, "residue", enemy, {"n": 2})
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 2, "a new stack's event isn't undone by the snapshot before it (%d)" % _residue_on(enemy))
+	await _wait(0.4)
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 1, "after a moment the snapshot's count wins (%d)" % _residue_on(enemy))
+	_passive(p, "crystallize", enemy, {"n": 1})
+	p.zerus.present(p)
+	_check(_residue_on(enemy) == 0, "Crystallize takes the motes at once (%d)" % _residue_on(enemy))
+	p.zerus.marks.clear()
 	p.zerus.cast(p, p.base_abilities.Q.form_variant, enemy.position)
 	p.zerus.present(p)
 	var thread := _find_class(get_tree().root, "WickThread")
@@ -188,6 +209,12 @@ func _shown(m: Node) -> int:
 		if c is MeshInstance3D and c.visible:
 			n += 1
 	return n
+
+
+## The Residue motes show on `t` right now (0 with none).
+func _residue_on(t: Node) -> int:
+	var m := t.get_node_or_null("ZerusResidue")
+	return m.count if m != null else 0
 
 
 func _find_class(n: Node, what: String) -> Node:

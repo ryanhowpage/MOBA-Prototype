@@ -20,6 +20,9 @@ class Ring extends MultiMeshInstance3D:
 	func _process(delta: float) -> void:
 		age += delta
 		mat.set_shader_parameter("age", age)
+		if age > life:  # all of them have dropped away
+			RiseFx.stop_drawing(self)
+			set_process(false)
 
 	## Lets go now: the pieces fall away over the usual closing time.
 	func let_go() -> void:
@@ -36,6 +39,8 @@ class Ring extends MultiMeshInstance3D:
 ##   turn            where the first piece starts (radians)
 ##   and the shader's speed, from, to, open, shut, tilt, bob, spin, glow, metal
 static func ring(root: Node3D, mesh: Mesh, low: Color, high: Color, count: int, r: float, life: float, opts := {}) -> Ring:
+	low = SkinKit.toned(low)
+	high = SkinKit.toned(high)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true

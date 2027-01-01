@@ -19,6 +19,8 @@ extends Node
 ##    builds visual-only copies of each.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var photon
 var mirage
@@ -120,6 +122,7 @@ func _run() -> void:
 	setup.red_team = old_red
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
+	OpenDeck.clear()
 	await _frames()
 	photon = _champ(Game.TEAM_BLUE, "photon.tres")
 	mirage = _champ(Game.TEAM_BLUE, "mirage.tres")

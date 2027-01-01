@@ -66,6 +66,14 @@ func _all_unique(d: Draft) -> bool:
 func _test_spire() -> void:
 	var d := preload("res://net/spire_draft.gd").new()
 	d.setup(_rules, 2, 2, _pool, 0, 123)
+	var entry: Dictionary = d.seats[0][0]
+	entry.reactor_page = {"slot": 1}
+	entry.reserved = true
+	d.set_human(0, 0, false)
+	_check(not entry.reactor_page.is_empty(), "Spire substitute keeps the reserved loadout")
+	entry.reserved = false
+	d.set_human(0, 0, false)
+	_check(entry.reactor_page.is_empty(), "Spire releases the previous player's reactor page")
 	d.set_human(0, 0, true)
 	d.set_human(0, 1, true)
 	d.start()
@@ -78,10 +86,11 @@ func _test_spire() -> void:
 	var allies := d.choices(0, 1)
 	_check(d.lock(0, 0, allies[0]) != "", "a personal pick must come from the seat's own pool")
 	d.lock(0, 0, mine[0])
-	d.tick(9.99)
-	_check(not d.shared, "the personal phase lasts ten seconds")
+	d.tick(_rules.spire_personal_time - 0.01)
+	_check(not d.shared, "the personal phase lasts its full %d seconds" % _rules.spire_personal_time)
 	d.tick(0.02)
 	_check(d.shared and allies.has(d.picks()[0][1]), "timeout reserves an unchosen seat's personal pick")
+	_check(d.time_left == _rules.spire_pool_time, "the team pool has its own clock")
 	var free = allies.filter(func(c): return d.is_free(c))[0]
 	_check(d.lock(0, 0, free) == "" and d.lock(0, 1, free) != "", "teammates can claim an unused offer exactly once")
 	_check(d.state_for_seat(-1, -1).options.is_empty(), "spectators receive no offers")
@@ -93,6 +102,15 @@ func _test_spire() -> void:
 	_check(changes[0] == 1, "confirmed bots stay quiet on later ticks")
 	d.lock(0, 1, d.picks()[0][1])
 	_check(changes[0] == 2 and d.phase == Draft.PHASE_FINAL, "the last lock announces the final phase once")
+	_check(d.time_left == _rules.final_time, "players get the loadout time after The Spire's draft")
+	var bots := Draft.new()
+	bots.setup(_rules, 2, 5, _pool, 0, 123)
+	bots.jammer_enabled = true
+	bots._enter_final()
+	_check(bots.time_left == _rules.final_time_bots, "a draft with only bots doesn't wait for loadouts")
+	bots.set_human(1, 2, true)
+	bots._enter_final()
+	_check(bots.time_left == _rules.final_time and bots.jammer_left == bots.time_left, "one player is enough, and the Jammer clock runs as long")
 	_run_out(d)
 	_check(d.is_done() and _all_unique(d), "Spire bots and timeouts complete a unique roster")
 	d.start()

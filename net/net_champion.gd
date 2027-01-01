@@ -106,6 +106,12 @@ var _snag_prediction_until := 0.0
 var _attack_echoes: Array = []
 ## Until when a Hot Mags we cast counts as on without the server's word (usec).
 var _hot_mags_expected_usec := 0
+## The server's swing came first, so the one we are winding up was already
+## heard and drawn: finish it in silence.
+var _swing_heard := false
+## Until when (usec) the server's next attack event is the echo of a melee
+## swing the model already finished; see consume_model_swing.
+var _model_swung_until_usec := 0
 
 
 func _process(delta: float) -> void:
@@ -142,6 +148,9 @@ func _measure_server_period() -> void:
 		var gap := (now - _server_windup_usec) / 1000000.0
 		if _server_windup_usec > 0 and gap > 0.15 and gap < 3.0:
 			_server_period = gap if _server_period <= 0.0 else lerpf(_server_period, gap, 0.5)
+		elif gap >= 3.0:
+			# After a break the old cadence may be from a buff long gone.
+			_server_period = 0.0
 		_server_windup_usec = now
 	_server_winding = winding
 
@@ -167,7 +176,13 @@ func _predict_windup(delta: float) -> void:
 		if _pred_windup < 0.0:
 			var behind := net.round_trip_ms() / 2000.0 + 1.5 / float(maxi(1, Engine.physics_ticks_per_second))
 			_hold_until_usec = Time.get_ticks_usec() + int(behind * 1000000.0)
-			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self):
+			# The weapon follows through now. Waiting for the server's event would
+			# pull it back first and then strike a second time.
+			if model != null and model.melee_windup > 0.0 and not _swing_heard and not is_stunned() \
+					and attack_target != null and is_instance_valid(attack_target):
+				model.on_attack()
+				_model_swung_until_usec = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.25) * 1000000.0)
+			if attack_target != null and is_instance_valid(attack_target) and not StrafeKit.owns(self) and not _swing_heard:
 				# Strafe plays the authoritative gun sound with its replicated tracer.
 				# The swing's sound too, now; the server's echo of it is skipped.
 				Audio.play_attack(self, projectile_speed > 0.0, bonus_next_attack > 0.0, global_position)
@@ -183,6 +198,7 @@ func _predict_windup(delta: float) -> void:
 	if now - _pred_started_usec < int(period * 1000000.0):
 		return
 	_pred_started_usec = now
+	_swing_heard = false
 	_pred_windup = period * windup_fraction
 	face_point(attack_target.global_position)
 	_faced_usec = now
@@ -266,9 +282,24 @@ func consume_attack_echo() -> bool:
 	while not _attack_echoes.is_empty() and _attack_echoes[0] < now:
 		_attack_echoes.pop_front()
 	if _attack_echoes.is_empty():
+		# Not one of ours yet: the server is ahead of us (it picked the target
+		# itself, our dash ended later here, or the connection is very quick).
+		# A swing we are winding up is this one, and our next one waits as long
+		# as the server's.
+		if not StrafeKit.owns(self):
+			_swing_heard = _pred_windup >= 0.0
+			_pred_started_usec = now - int((_attack_period() * windup_fraction + net.round_trip_ms() / 2000.0) * 1000000.0)
 		return false
 	_attack_echoes.pop_front()
 	return true
+
+
+## True (once) if the server's attack event is the echo of a melee swing our
+## model already finished (see _predict_windup).
+func consume_model_swing() -> bool:
+	var ours := Time.get_ticks_usec() < _model_swung_until_usec
+	_model_swung_until_usec = 0
+	return ours
 
 
 ## True (once) if the server's cast effect `st` is the echo of a cast we
@@ -620,6 +651,9 @@ const CHARGE_ANSWER_GRACE := 0.5
 var _charge_sent_usec := 0
 var _charge_aim_sent_usec := 0
 var _charge_confirmed := false
+var _held_charge := {}
+## Completed taps still waiting for the swing, in input order.
+var _held_taps: Array[Dictionary] = []
 ## A release sent before the server's answer: [key, point], or [].
 var _release_unconfirmed: Array = []
 
@@ -634,13 +668,48 @@ func begin_charge(key: String, target_point: Vector3, _hold := -1.0) -> bool:
 	_charge_sent_usec = Time.get_ticks_usec()
 	_charge_confirmed = false
 	_release_unconfirmed = []
-	net.send_cast(key, target_point)
+	# Keep press and release in order when the last swing is still
+	# winding up on the server. Prediction and audio start immediately.
+	var wait := hold_left()
+	if wait > 0.0:
+		_held_charge = {"key": key, "point": target_point}
+		get_tree().create_timer(wait).timeout.connect(_send_held_charge.bind(_held_charge))
+	else:
+		# The hold can expire before the timer runs at the end of the frame.
+		_send_taps()
+		net.send_cast(key, target_point)
 	Audio.play_charge(self, key)
 	return true
 
 
+func _send_held_charge(order: Dictionary) -> void:
+	if net == null or order.is_empty():
+		return
+	if order.has("release"):
+		_send_taps(order)
+	elif is_same(order, _held_charge):
+		_send_taps()
+		_held_charge = {}
+		_charge_sent_usec = Time.get_ticks_usec()
+		net.send_cast(order.key, order.point)
+
+
+func _send_taps(through: Dictionary = {}) -> void:
+	while not _held_taps.is_empty():
+		var tap: Dictionary = _held_taps.pop_front()
+		_charge_sent_usec = Time.get_ticks_usec()
+		net.send_cast(tap.key, tap.point)
+		net.send_release_charge(tap.key, tap.release)
+		tap.clear()  # its timer may still be pending
+		if is_same(tap, through):
+			break
+
+
 func update_charge_aim(point: Vector3) -> void:
 	super.update_charge_aim(point)
+	if not _held_charge.is_empty():
+		_held_charge.point = point
+		return
 	var now := Time.get_ticks_usec()
 	if net != null and charging_key != "" and now - _charge_aim_sent_usec >= 100000:
 		_charge_aim_sent_usec = now
@@ -655,7 +724,12 @@ func release_charge(target_point = null) -> bool:
 	charging_key = ""
 	charge_held = 0.0
 	Audio.stop_charge(self)
-	net.send_release_charge(key, p)
+	if _held_charge.is_empty():
+		net.send_release_charge(key, p)
+	else:
+		_held_charge["release"] = p
+		_held_taps.append(_held_charge)
+		_held_charge = {}
 	if _charge_confirmed:
 		_show_cast(key, p)
 	else:
@@ -668,6 +742,7 @@ func release_charge(target_point = null) -> bool:
 
 
 func cancel_charge() -> void:
+	_held_charge.clear()
 	charging_key = ""
 	charge_held = 0.0
 	_release_unconfirmed = []
@@ -676,7 +751,7 @@ func cancel_charge() -> void:
 
 ## Drops a charge (or a waiting release) the server never accepted.
 func _check_charge_answer() -> void:
-	if _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
+	if not _held_charge.is_empty() or not _held_taps.is_empty() or _charge_confirmed or (charging_key == "" and _release_unconfirmed.is_empty()):
 		return
 	var wait := (net.round_trip_ms() / 1000.0 if net != null else 0.2) + CHARGE_ANSWER_GRACE
 	if Time.get_ticks_usec() - _charge_sent_usec > int(wait * 1000000.0):
@@ -874,7 +949,7 @@ func order_team_buff(index: int, point := Vector3.INF, lane_index := -1) -> void
 func order_relic_active() -> String:
 	var why := ""
 	if relic == null:
-		why = "No relic yet: win one at the Relay gate"
+		why = "No relic yet: win one at the Relay Gate"
 	elif not relic.active:
 		why = "%s is passive" % relic.display_name
 	elif relic_ready_at > Game.match_time:

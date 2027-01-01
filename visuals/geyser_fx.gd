@@ -33,9 +33,25 @@ const MANTLE_SCALD_R := 2.0
 const ZONE_R := 6.0
 const RING_TIMES := [0.5, 1.0, 1.5]
 
-## Crackline starts by caster: instance id -> {"to": far end, "from": start},
-## so the steam wall rises along the same line the warning drew.
-static var _lines := {}
+## The worn skin's own effects while its event is drawn, when they have
+## plates() and chips() to put in place of the ice (or null).
+static var _dress: FxKit = null
+
+
+## Draws what follows in the skin recipe `rec` was dyed in: the skin's own
+## pieces if it has them, its tones if not. _undress() ends it.
+static func _wear(rec: Dictionary) -> void:
+	if not rec.has("skin"):
+		return
+	var kit := FxKit.script_for(rec)
+	if kit != null and kit.has_method("plates"):
+		_dress = kit
+		SkinKit.painting = null
+
+
+static func _undress() -> void:
+	_dress = null
+	SkinKit.painting = null
 
 
 ## True for a unit built from data/geyser.tres.
@@ -52,14 +68,57 @@ static func _ground(ev: Dictionary, u) -> Vector3:
 	return Vector3.ZERO
 
 
-## Crackline's start: the kit sends it ("sx", "sz"); else where Geyser
-## stands; else (unseen caster) the far end, so nothing stretches across the map.
-static func _line_start(ev: Dictionary, u, at: Vector3) -> Vector3:
-	if ev.has("sx") and ev.has("sz"):
-		return Vector3(float(ev.sx), 0.0, float(ev.sz))
-	if AbilityFx._ok(u):
-		return _ground({}, u)
-	return at
+static func is_ground_event(ev: Dictionary) -> bool:
+	return ev.get("e") == "passive" and ev.get("st") == "passive:geyser" \
+		and ev.get("pe") in ["crack", "erupt", "line", "line_erupt", "jet", "land", "volcano", "ring"]
+
+
+static func is_crackline(ev: Dictionary) -> bool:
+	return is_ground_event(ev) and ev.pe in ["line", "line_erupt"] and ev.has("sx") and ev.has("sz")
+
+
+## Sample the center line every quarter metre. Keep separate runs so a wall
+## between two visible ends never becomes a bridge through fog.
+static func visible_lines(ev: Dictionary, team: int, caster) -> Array:
+	var start := Vector2(ev.sx, ev.sz)
+	var end := Vector2(ev.x, ev.z)
+	var known: bool = is_instance_valid(caster) and caster.alive and Game.can_see(team, caster)
+	var steps := maxi(1, ceili(start.distance_to(end) * 4.0))
+	var runs := []
+	var first := -1
+	var a := start
+	var b := start
+	for i in range(steps + 1):
+		var point := end if i == steps else start.lerp(end, float(i) / steps)
+		# A concealed unit can stand on visible ground. Don't identify its
+		# exact launch point even when the terrain itself is in sight.
+		if i == 0 and not known:
+			point = start.lerp(end, 0.5 / steps)
+		if Game.vision == null or Game.vision.point_seen(team, point):
+			if first < 0:
+				first = i
+				a = point
+			b = point
+			if i < steps:
+				continue
+		if first < 0:
+			continue
+		if known and first == 0 and i == steps and b == end:
+			return [ev]
+		var part := ev.duplicate()
+		for key in ["u", "s", "t", "unit", "src", "tgt"]:
+			part.erase(key)
+		part.sx = a.x
+		part.sz = a.y
+		part.x = b.x
+		part.z = b.y
+		runs.append(part)
+		first = -1
+	return runs
+
+
+static func _line_start(ev: Dictionary, at: Vector3) -> Vector3:
+	return Vector3(ev.get("sx", at.x), 0.0, ev.get("sz", at.z))
 
 
 static func _rng(at: Vector3) -> RandomNumberGenerator:
@@ -75,13 +134,15 @@ static func cast(ev: Dictionary, u, rec: Dictionary) -> bool:
 	var st := str(ev.get("st", ""))
 	if not st in ["geyser:Q", "geyser:W", "geyser:E", "geyser:R"]:
 		return false
-	if AbilityFx._ok(u):
+	if AbilityFx.viewer_sees(u):
 		var o: Vector3 = u.global_position
 		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.2)
 		if root != null:
 			AbilityFx.cast_form(root, rec, AbilityFx._scale(u))
 	if st == "geyser:W":
+		_wear(rec)
 		steam_mantle(u, float(ev.get("dur", MANTLE_SECS)))
+		_undress()
 	return true
 
 
@@ -137,26 +198,29 @@ class MantleWatch extends Node:
 static func on_passive(ev: Dictionary, u) -> bool:
 	if str(ev.get("st", "")) != "passive:geyser":
 		return false
-	var rec := FxCatalog.recipe("passive:geyser")
+	var rec := FxCatalog.recipe("passive:geyser", "", u)
 	var at := _ground(ev, u)
+	_wear(rec)
 	match str(ev.get("pe", "")):
 		"crack":
 			crack(at, float(ev.get("r", CRACK_R)), float(ev.get("dur", CRACK_DELAY)), rec)
 		"erupt":
 			erupt(at, float(ev.get("r", CRACK_R)), rec, 1.0)
 		"line":
-			var from := _line_start(ev, u, at)
-			if AbilityFx._ok(u):
-				_lines[u.get_instance_id()] = {"to": at, "from": from}
-			crackline(from, at, float(ev.get("r", LINE_WIDTH)), float(ev.get("dur", LINE_DELAY)), rec)
+			var from := _line_start(ev, at)
+			var width := float(ev.get("r", LINE_WIDTH))
+			var delay := float(ev.get("dur", LINE_DELAY))
+			if from.distance_to(at) < 0.1:
+				crack(at, width * 0.5, delay, rec)
+			else:
+				crackline(from, at, width, delay, rec)
 		"line_erupt":
-			var from := _line_start(ev, u, at)
-			if AbilityFx._ok(u):
-				var saved: Dictionary = _lines.get(u.get_instance_id(), {})
-				if not saved.is_empty() and Vector2(saved.to.x - at.x, saved.to.z - at.z).length() < 0.6:
-					from = saved.from
-				_lines.erase(u.get_instance_id())
-			steam_wall(from, at, float(ev.get("r", LINE_WIDTH)), rec)
+			var from := _line_start(ev, at)
+			var width := float(ev.get("r", LINE_WIDTH))
+			if from.distance_to(at) < 0.1:
+				erupt(at, width * 0.5, rec, 1.0)
+			else:
+				steam_wall(from, at, width, rec)
 		"jet":
 			jet(u, at, float(ev.get("dur", 0.75)), rec)
 		"land":
@@ -175,7 +239,9 @@ static func on_passive(ev: Dictionary, u) -> bool:
 				if r != null:
 					_steam(r, PuffFx.ring(7, 0.3, 0.5, 1.4, -0.6), 0.7, 0.5)
 		_:
+			_undress()
 			return false
+	_undress()
 	return true
 
 
@@ -304,7 +370,7 @@ static func steam_wall(from: Vector3, to: Vector3, width: float, rec: Dictionary
 ## Blowhole's take-off: a tall column throws him up from where he stood, and
 ## frost gathers at the landing spot (drawn for both teams) for the air time.
 static func jet(u, dest: Vector3, air: float, rec: Dictionary) -> void:
-	if AbilityFx._ok(u):
+	if AbilityFx.viewer_sees(u):
 		var o: Vector3 = u.global_position
 		var root := AbilityFx.spawn_root(Vector3(o.x, 0.0, o.z), 1.6)
 		if root != null:
@@ -399,6 +465,9 @@ static func _seep(count: int, half: Vector3, secs: float) -> Array:
 
 ## Broken crust standing up out of the ground.
 static func _plates(root: Node3D, pieces: Array, life: float) -> void:
+	if _dress != null:
+		_dress.call("plates", root, pieces, life)
+		return
 	RiseFx.up(root, RiseFx.slab(), DEEP, STEAM, pieces, life, 0.3)
 
 
@@ -413,5 +482,8 @@ static func _lifted(at: Vector3, side: float, size: float, lean: float, delay: f
 
 ## Chips of ice thrown up from `at`.
 static func _chips(root: Node3D, count: int, at: Vector3, opts := {}) -> void:
+	if _dress != null:
+		_dress.call("chips", root, count, at, opts)
+		return
 	TossFx.fling(root, TossFx.shard(), DEEP.lerp(STEAM, 0.65), STEAM, maxi(count, 3), at,
 			{"size": 0.42, "out": 2.4, "up": 4.2, "life": 0.95, "heat": 0.5, "metal": 0.0, "rough": 0.25}.merged(opts, true))

@@ -1,6 +1,6 @@
 class_name RelayArena
 extends Node3D
-## Visual only: the Relay gate arena, a separate square deck off the edge of
+## Visual only: the Relay Gate arena, a separate square deck off the edge of
 ## the 5v5 map with an exit portal on each team's side. Also tells Game where
 ## the arena is (Game.arena_rect), so movement there stays inside it. The
 ## fight itself runs in core/team_systems.gd.
@@ -28,7 +28,7 @@ func spawn_point(team: int) -> Vector3:
 
 ## The Relay floor: a violet plate with rings, spokes and a pulse running out
 ## from the middle, darker toward the rim (a shallow pit) with a bright band
-## just inside the edge. Used for the arena's floor and the Relay gate pit on
+## just inside the edge. Used for the arena's floor and the Relay Gate pit on
 ## Relay Prime, so both read as "the Relay" and never as lane or jungle deck.
 const FLOOR_SHADER := """
 shader_type spatial;
@@ -41,6 +41,7 @@ uniform float half_size = 13.0;
 // 0: square, 1: hexagon with corners on the z axis.
 uniform int shape = 0;
 varying vec3 local_pos;
+#SURF
 
 void vertex() {
 	local_pos = VERTEX;
@@ -65,7 +66,12 @@ void fragment() {
 	float core = line(abs(r - 1.6), 0.08);
 	float edge = smoothstep(0.90, 0.975, t) * (1.0 - smoothstep(0.985, 1.0, t));
 	float sink = mix(1.0, 0.5, smoothstep(0.55, 0.97, t));
-	vec3 col = base_col * sink;
+	// Worn deck segments between the rings and spokes, no two alike.
+	float id = fract(sin(floor(ang / seg + 0.5) * 12.9 + floor(r / 2.4 + 0.5) * 78.2) * 437.5);
+	vec3 col = base_col * sink * (0.8 + 0.4 * id);
+	vec2 tilt = vec2(0.0);
+	lay(col, tilt, surf(SURF_PLATE, p, 6.0, id, dFdx(p), dFdy(p)), 1.0, base_col * 0.45, 0.5);
+	NORMAL = normalize((VIEW_MATRIX * vec4(tilt.x * 0.8, 1.0, tilt.y * 0.8, 0.0)).xyz);
 	col = mix(col, line_col, (ring * 0.35 + spoke * 0.25) * sink);
 	ALBEDO = col;
 	ROUGHNESS = 0.45;
@@ -86,8 +92,9 @@ const LIP_HEIGHT := 1.2
 static func floor_material(half_size: float, hex := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	var s := Shader.new()
-	s.code = FLOOR_SHADER
+	s.code = FLOOR_SHADER.replace("#SURF", MapPaint.GLSL)
 	m.shader = s
+	MapPaint.dress(m)
 	m.set_shader_parameter("base_col", DarkRelay.VOID.lerp(DarkRelay.NEBULA, 0.22))
 	m.set_shader_parameter("line_col", DarkRelay.NEBULA.lightened(0.15))
 	m.set_shader_parameter("glow_col", ThreeLaneMap.PIT_GLOW)

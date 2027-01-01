@@ -17,7 +17,7 @@ var _model: Node3D
 func configure_drone(r: TeamRules) -> void:
 	team = Game.TEAM_NEUTRAL
 	is_monster = true
-	unit_name = "Salvage drone"
+	unit_name = "Salvage Drone"
 	max_hp = r.drone_hp
 	hp = max_hp
 	armor = r.drone_armor
@@ -64,10 +64,4 @@ func model_id() -> String:
 
 func death_color() -> Color:
 	return NpcModels.LOOT if is_last else DarkRelay.NEBULA.lightened(0.25)
-
-
-func _on_death(_killer) -> void:
-	Game.emit_fx("monster_died", self, global_position, {"model": model_id(), "lead": false, "radius": radius})
-	show_death()
-	queue_free()
 

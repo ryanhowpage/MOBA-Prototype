@@ -1,6 +1,6 @@
 class_name Relics
 extends RefCounted
-## Relics won at the Relay gate (5v5): loading the eight data files, default
+## Relics won at the Relay Gate (5v5): loading the eight data files, default
 ## loadouts for bots, awarding and upgrading, and every relic's effect. The
 ## simulation calls the on_* hooks below (ability hits, shields and heals
 ## given, attacks, damage taken, takedowns); each does nothing unless the
@@ -57,7 +57,7 @@ static func default_loadout(champion_class: String) -> Array:
 	return out
 
 
-## A win at the Relay gate for `champ`: upgrades the relic they hold, or
+## A win at the Relay Gate for `champ`: upgrades the relic they hold, or
 ## (with none yet) offers their loadout to pick from. Bots pick their first.
 static func award(champ, pick_seconds: float) -> void:
 	if champ.relic != null:
@@ -134,7 +134,7 @@ static func _bastion_field(champ) -> void:
 	var r: RelicData = champ.relic
 	champ.relic_ready_at = Game.match_time + r.at(r.cooldown, t)
 	var amt := r.at(r.amount, t)
-	for u in Game.units:
+	for u in Game.voyagers:
 		if is_instance_valid(u) and u.alive and u.is_champion and u.team == champ.team:
 			if Game.flat_dist(u.global_position, champ.global_position) <= r.radius + u.radius:
 				u.add_timed_stats("bastion_field", {"armor": amt, "energy_resist": amt}, r.at(r.duration, t))
@@ -173,7 +173,7 @@ static func on_ability_hit(caster, target, a: AbilityData, dealt := 1.0) -> void
 	var t := _tier_of(caster, "singularity_lens")
 	if t <= 0 or a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
-	if a.kind in ["area", "field", "engage_dash", "repulse"]:
+	if a.is_area_hit():
 		var r: RelicData = caster.relic
 		var duration := r.at(r.duration, t)
 		target.apply_slow(r.at(r.amount, t) / 100.0, duration)
@@ -278,7 +278,7 @@ static func on_takedown_or_assist(champ) -> void:
 ## Key 8: use an active relic. Returns "" on success, otherwise why not.
 static func use_active(champ) -> String:
 	if champ.relic == null:
-		return "No relic yet: win one at the Relay gate"
+		return "No relic yet: win one at the Relay Gate"
 	if not champ.relic.active:
 		return "%s is passive" % champ.relic.display_name
 	if not champ.alive or champ.is_stunned() or champ.in_stasis():

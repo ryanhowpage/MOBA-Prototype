@@ -66,22 +66,15 @@ static func _build_turret(caster, a: AbilityData, at: Vector3) -> void:
 	Game.emit_fx("truss_build", t, null, {"role": "turret", "ability": a, "source": caster})
 
 
-## The build pulse: damage to enemies around the finished turret.
-static func turret_pulse(t: TrussBuild) -> void:
-	var a := t.ability
+## The turret is finished: sparks at its feet, no damage.
+static func turret_ready(t: TrussBuild) -> void:
 	var src = t.maker if is_instance_valid(t.maker) else null
-	if a == null or src == null:
+	if t.ability == null or src == null:
 		return
-	var dmg := AbilityRunner.scaled_damage(src, a) * a.build_damage_mult
-	for e in Game.enemies_of(t.team):
-		if e.is_ward or not e.alive:
-			continue
-		if Game.flat_dist(e.global_position, t.global_position) <= a.radius + e.radius:
-			AbilityRunner.hit(src, e, dmg * (a.tower_share if e.is_structure else 1.0), a)
-	Game.emit_fx("truss_pulse", t, null, {"ability": a, "source": src, "r": a.radius})
+	Game.emit_fx("truss_pulse", t, null, {"ability": t.ability, "source": src, "r": 0.8})
 
 
-## Bolt priority: the enemy Voyager that hit Truss within retaliate_window,
+## Bolt priority: the enemy Voyager that hit Truss within 3 s,
 ## then the nearest enemy Voyager, then the nearest enemy, all within
 ## bolt_range and seen by Truss's team. Jungle monsters only count while
 ## they are already fighting Truss's team (a turret never pulls a camp).
@@ -92,7 +85,7 @@ static func bolt_target(t: TrussBuild):
 	var pos: Vector3 = t.global_position
 	if src != null and src.alive and src.get("last_hit_by") != null and is_instance_valid(src.last_hit_by):
 		var h = src.last_hit_by
-		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= (a.retaliate_window if a != null else 3.0) \
+		if h.alive and h.targetable and Game.match_time - src.last_hit_at <= 3.0 \
 				and Game.flat_dist(h.global_position, pos) <= reach + h.radius and Game.can_see(t.team, h):
 			return h
 	var best_champ = null
@@ -132,6 +125,7 @@ static func fire_bolt(t: TrussBuild, target) -> void:
 		dmg *= a.tower_share
 	Game.emit_fx("truss_bolt", t, target.global_position, {"target": target, "ability": a, "source": src})
 	var hit_a := a.duplicate()
+	hit_a.single_bolt = true
 	hit_a.slow_pct = 0.0
 	hit_a.stun_duration = 0.0
 	AbilityRunner.hit(src, target, dmg, hit_a)
@@ -155,19 +149,14 @@ static func _raise_wall(caster, a: AbilityData, at: Vector3, dir: Vector3) -> vo
 	Game.world.add_child(wall)
 
 
-## The rise: enemies on the line take the damage and the slow (Hard Stop:
-## a stun instead); every unit on it, allies and Truss too, is pushed to
+## The rise: enemies on the line are slowed (Hard Stop: stunned instead)
+## without taking damage; every unit on it, allies and Truss too, is pushed to
 ## the nearer side.
 static func wall_rise(wall: Construct) -> void:
 	var a := wall.ability
 	var src = wall.caster if (wall.caster != null and is_instance_valid(wall.caster)) else null
 	if a == null:
 		return
-	var hit_a := a
-	if a.stun_duration > 0.0:
-		hit_a = a.duplicate()
-		hit_a.slow_pct = 0.0
-	var dmg := AbilityRunner.scaled_damage(src, a) if src != null else a.damage
 	var line := wall.b - wall.a
 	line.y = 0.0
 	var normal := Vector3(-line.z, 0.0, line.x).normalized()
@@ -179,16 +168,32 @@ static func wall_rise(wall: Construct) -> void:
 		if wall.seg_dist(p) > reach:
 			continue
 		if u.team != wall.team and u.targetable and src != null:
-			AbilityRunner.hit(src, u, dmg, hit_a)
-			if not is_instance_valid(u) or not u.alive:
-				continue
-		if u.move_speed > 0.0 and not u.in_stasis():
+			_rise_control(src, u, a)
+		if u.targetable and u.move_speed > 0.0 and not u.in_stasis():
 			var side := signf((p - wall.a).dot(normal))
 			if side == 0.0:
 				side = 1.0
 			var off := (p - wall.a).dot(normal)
 			var push := normal * side * (reach + 0.1 - absf(off))
 			u.knock_to(p + push, 14.0, 1.0, u.team != wall.team)
+
+
+## The rise's crowd control. It isn't a damaging hit, so on-hit effects stay
+## out of it; a parry blocks it, and Singularity Lens still adds its slow.
+static func _rise_control(src, u, a: AbilityData) -> void:
+	if u.in_stasis():
+		return
+	if u.can_parry_hit(src):
+		u.take_damage_as(a, 0.0, src)
+		return
+	Relics.on_ability_hit(src, u, a, 0.0)
+	if a.stun_duration > 0.0:
+		if u.apply_stun(a.stun_duration):
+			Game.emit_fx("stunned", u, null, {"ability": a})
+		u.mark_cc(src, a.stun_duration, true)
+	else:
+		u.apply_slow(a.slow_pct, a.slow_duration)
+		u.mark_cc(src, a.slow_duration, false)
 
 
 # ------------------------------------------------------------ E Tripwire
@@ -229,10 +234,10 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 	Game.emit_fx("truss_keystone", caster, at, {"ability": a, "source": caster, "delay": a.delay, "r": a.field_radius})
 	var world_ref: WeakRef = weakref(Game.world)
 	var caster_ref: WeakRef = weakref(caster)
-	Game.world.get_tree().create_timer(maxf(a.delay, 0.01), false).timeout.connect(func():
+	Game.match_timer(maxf(a.delay, 0.01)).timeout.connect(func():
 		var w = world_ref.get_ref()
 		var c = caster_ref.get_ref()
-		if w == null or w != Game.world or Game.game_over or c == null:
+		if w == null or w != Game.world or Game.game_over or c == null or not c.is_inside_tree():
 			return
 		var p := TrussBuild.new()
 		p.configure(c.team, "pylon", a.build_hp, a.duration)
@@ -240,13 +245,7 @@ static func _drop_keystone(caster, a: AbilityData, at: Vector3) -> void:
 		p.ability = a
 		p.position = w.to_local(Game.push_out_of_rocks(at, 0.8))
 		w.add_child(p)
-		var dmg := AbilityRunner.scaled_damage(c, a)
-		for e in Game.enemies_of(c.team):
-			if e.is_ward or not e.alive:
-				continue
-			if Game.flat_dist(e.global_position, p.global_position) <= a.radius + e.radius:
-				AbilityRunner.hit(c, e, dmg, a)
-		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": a.radius}))
+		Game.emit_fx("truss_keystone_land", p, null, {"ability": a, "source": c, "r": 1.6}))
 
 
 ## Every 0.25 s while a pylon stands: slow enemies in its field. The slow

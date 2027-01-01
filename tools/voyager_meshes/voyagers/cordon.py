@@ -441,11 +441,6 @@ def across(x0, x1, y0, y1, z, thick, cut=0.0, flare=0.0):
     return bm
 
 
-def folded(bm, z=0.0):
-    """Bends a flat piece back with the shield's wings."""
-    return vm.deform(bm, lambda co: Vector((co.x, co.y, co.z + z + back_of(co.x))))
-
-
 def loop_of(w, h, c, z):
     """The shield's outline as points: corners cut, split at the folds."""
     x, y = w / 2, h / 2

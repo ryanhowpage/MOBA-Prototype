@@ -165,7 +165,7 @@ duration = 5
 residue_gain = 3
 move_speed_pct = 0.3
 strict_shot_range = true
-kit_text = "Throw a javelin through the first enemy Voyager, reveal and mark them, and gain Shark Bar. Move faster toward your quarry."
+kit_text = "Throw a javelin that flies past minions and monsters and stops at the first enemy Voyager. Reveal and mark them, and gain Shark Bar. Move faster toward your quarry."
 form_variant = SubResource("CR")
 
 [sub_resource type="Resource" id="passive"]
@@ -274,7 +274,7 @@ backstory = "Sharkbite was built in 3799 in the repossession yard of Oda Krell, 
 description = "A Corsa bounty hunter marks his quarry with a javelin tipped with Jarvis's broken dorsal fin. When the Shark Bar fills, the robo-shark surfaces and they finish the chase together."
 max_hp = 600
 hp_per_level = 96
-hp_regen = 1.6
+hp_regen = 2.6
 resource_kind = "shark_bar"
 max_mana = 100
 mana_per_level = 0

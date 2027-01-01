@@ -65,7 +65,6 @@ var _root: Node3D
 var _body: Node3D
 var _halo: MeshInstance3D
 var _col := Color.WHITE
-var _accent := Color.WHITE
 
 
 func _ready() -> void:
@@ -143,11 +142,6 @@ func _land() -> void:
 		_body.position.y = 0.0
 	if _halo != null:
 		_halo.visible = true
-	if AbilityFx.enabled() and kind.begins_with("crate") and FxKit.of(fx_style) == null:
-		var root := AbilityFx.spawn_root(global_position, 0.7)
-		if root != null:
-			AbilityFx.shock_ring(root, Vector3(0, 0.05, 0), _col, 1.2 * power, 0.4)
-			AbilityFx.flash(root, Vector3(0, 0.4, 0), _accent, 0.8, 0.25)
 
 
 # ------------------------------------------------------------ logic
@@ -298,9 +292,8 @@ static func kind_color(k: String, fallback: Color) -> Color:
 func _build_visual() -> void:
 	if not AbilityFx.enabled():
 		return
-	var rec := FxCatalog.recipe(fx_style, "pickup")
+	var rec := FxCatalog.recipe(fx_style, "pickup", self)
 	_col = Pickup.kind_color(kind, rec.color)
-	_accent = rec.accent
 	_root = Node3D.new()
 	add_child(_root)
 	_body = Node3D.new()
@@ -323,7 +316,7 @@ func _build_visual() -> void:
 	_halo.position.y = 0.04
 	_halo.visible = delay <= 0.0
 	_root.add_child(_halo)
-	var kit := FxKit.of(fx_style)
+	var kit := FxKit.for_rec(rec)
 	if kit != null:
 		kit.dress(self, _body, rec)
 

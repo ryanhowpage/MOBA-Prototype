@@ -89,6 +89,7 @@ func _run() -> void:
 	Social.stand_in = _service.answer
 	Social.begin()
 	Social.set_process(false)
+	Social.messages.set_process(false)
 	await _look()
 	_check(Social.loaded and Social.friends.size() == 7 and Social.online_count() == 5, "the list arrives")
 	_check(Social.friends[0].name == "Nova Kest" and Social.friends[-1].status == "offline", "joinable friends first, offline last")

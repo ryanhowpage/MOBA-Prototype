@@ -75,8 +75,9 @@ func set_human(team: int, seat: int, human: bool, peer := 0, player_name := "") 
 	entry.human = human
 	entry.peer = peer if human else 0
 	entry.name = player_name if human else ""
-	if not human:
+	if not human and not entry.get("reserved", false):
 		entry.spells = []
+		entry.reactor_page = {}
 	changed.emit()
 
 
@@ -104,7 +105,7 @@ func tick(delta: float) -> void:
 		_enter_final()
 	elif not shared and (time_left <= 0.0 or active_slots().is_empty()):
 		shared = true
-		time_left = rules.pick_time
+		time_left = rules.spire_pool_time
 		changed.emit()
 	elif updated:
 		changed.emit()

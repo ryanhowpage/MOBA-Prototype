@@ -1,6 +1,6 @@
 extends Node
 ## Run headless with res://tests/shared_snapshot_smoke.tscn. Teammates share one
-## snapshot (DedicatedServer.SentView), plain minions skip the status questions
+## snapshot (DedicatedServer.SentView), plain units skip the status questions
 ## (StatusFx.is_plain) and a player's own data is compared once per send. Each
 ## has to send exactly what working it out separately would.
 
@@ -200,6 +200,61 @@ func _differs(state: Dictionary, old: Dictionary, k) -> bool:
 
 
 ## Every status a minion can have, one at a time, against the full answer.
+func _carrier(m: Minion) -> void:
+	var server := DedicatedServer.new()
+	var rider = Game.units.filter(func(u): return u is Champion and u.team != m.team)[0]
+	var one := {"champ":Game.player, "known":{}}
+	var two := {"champ":Game.player, "known":{}}
+	var spec := {"known":{}}
+	var ally := {"known":{}}
+	var was: Vector3 = Game.player.global_position
+	var old_id = m.get_meta("net_id", 0)
+	m.set_meta("net_id", 77)
+	m.stow_rider = rider
+	server._units_by_id[77] = m
+	server._peers = {1:one, 2:two, 3:{"champ":rider}}
+	server._spectators = {4:{"welcomed":true}}
+	var bit := DedicatedServer.STOW_BIT
+	var away = Game.units.filter(func(u): return u is Champion and u.team == m.team and u != Game.player)[0]
+	var before: Vector3 = away.global_position
+	two.champ = away
+	var correct := true
+	for i in 12:
+		server._tick += 1
+		var riding := i >= 2 and i < 9
+		m.stow_carry_left = 1.0 if riding else 0.0
+		Game.player.global_position = m.global_position + Vector3.RIGHT * (3 if i < 5 else 10)
+		away.global_position = m.global_position + Vector3.RIGHT * (10 if i < 5 else 3)
+		server._build_tick_view()
+		for team in [m.team, -1]:
+			server._team_view[team] = [m]
+			server._visible_ids[team] = {77:true}
+		server._describe_cache[77] = {"id":77}
+		for p in ([one, two] if i % 2 else [two, one]):
+			var view := server._view_changes(p, m.team)
+			var expect: bool = riding and ((p.champ == Game.player) == (i < 5))
+			correct = correct and bool(view.last[77][10] & bit) == expect
+			if i == 5 or (i == 2 and p.champ == Game.player) or (i == 9 and p.champ == away):
+				var row: Array = view.last[77]
+				var expected := DedicatedServer._pack_row(row, 512 if server._tick % DedicatedServer.FULL_EVERY != 0 else DedicatedServer.ROW_ALL)
+				correct = correct and view.packets[0] == expected
+		if i in [1, 11]:
+			correct = correct and one.view == two.view
+		if server._visible_ids[rider.team].has(77):
+			correct = correct and bool(server._view_changes(ally, rider.team).last[77][10] & bit) == riding
+		correct = correct and bool(server._view_changes(spec, -1).last[77][10] & bit) == riding
+	_check(correct, "carrier shimmer splits for nearby peers, clears on exit and rejoins shared history")
+	m.stow_rider = null
+	m.stow_carry_left = 0.0
+	if old_id:
+		m.set_meta("net_id", old_id)
+	else:
+		m.remove_meta("net_id")
+	Game.player.global_position = was
+	away.global_position = before
+	server.free()
+
+
 func _plain_minions() -> void:
 	reparent(get_tree().root)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -214,12 +269,37 @@ func _plain_minions() -> void:
 	await get_tree().process_frame
 	var minions := Game.units.filter(func(u): return u is Minion)
 	_check(minions.size() >= 3 and minions.all(func(m): return StatusFx.is_plain(m)), "a fresh minion is plain")
+	_carrier(minions[0])
+	_plain(minions, "minion")
+	# Every other kind of unit that is no Voyager: what the map holds, one of each.
+	var kinds := {}
+	for u in Game.units:
+		if not (u is Champion or u is Minion):
+			kinds[u.get_script().resource_path] = u
+	for path in ["relay_beast", "salvage_drone", "scan_probe", "signal_beacon", "ward", "pet", "monster"]:
+		var file := "res://entities/%s.gd" % path
+		if not kinds.has(file):
+			var u: Unit = load(file).new()
+			u.team = Game.TEAM_NEUTRAL
+			get_tree().current_scene.add_child(u)
+			u.set_process(false)
+			kinds[file] = u
+	_check(kinds.size() >= 10, "%d kinds of unit to try" % kinds.size())
+	for file in kinds:
+		_plain([kinds[file]], file.get_file().get_basename())
+	var rest: Array = kinds.values().filter(func(u): return not u is Pet)
+	_check(rest.any(func(u): return u is Tower and StatusFx.is_plain(u)) and rest.any(func(u): return u is Monster and StatusFx.is_plain(u)), "towers and monsters at rest are plain")
+
+
+## The quick row of each unit in `units` is the full one, also after changing
+## any one of its fields.
+func _plain(units: Array, what: String) -> void:
 	var wrong := []
 	var hidden := []
 	var tried := 0
-	for m in minions:
+	for m in units:
 		if DedicatedServer._quantize_row(7, m) != DedicatedServer._full_row(7, m):
-			wrong.append(m.kind)
+			wrong.append(what)
 		for prop in m.get_property_list():
 			var f: String = prop.name
 			if not prop.usage & PROPERTY_USAGE_SCRIPT_VARIABLE or not prop.type in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT] or f in ["team", "is_champion"]:
@@ -235,5 +315,5 @@ func _plain_minions() -> void:
 				if StatusFx.is_plain(m) and full[10] != plain[10] and f != "teleport_parity":
 					hidden.append(f)
 			m.set(f, was)
-	_check(tried >= 60, "%d fields change a minion's row" % tried)
-	_check(wrong.is_empty() and hidden.is_empty(), "no status is missed on a minion %s %s" % [wrong, hidden])
+	_check(tried >= 20 * units.size(), "%d fields change the row of a %s" % [tried, what])
+	_check(wrong.is_empty() and hidden.is_empty(), "no status is missed on a %s %s %s" % [what, wrong, hidden])

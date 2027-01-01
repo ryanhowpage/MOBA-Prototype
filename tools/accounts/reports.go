@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -67,6 +68,9 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 		Note   string `json:"note"`
 		// Match is the id the game server gave, "" from the friends list.
 		Match string `json:"match"`
+		// Messages: the last messages between the two go along (messages.go).
+		// Such a report is about those, not about a match.
+		Messages bool `json:"messages"`
 	}
 	if e = body(w, r, &in); e != nil {
 		return e
@@ -95,7 +99,14 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 			return fail(429, "too_many", "You've sent a lot of reports today. Try again tomorrow.")
 		}
 		match := in.Match
-		if match == "" {
+		var chat []message
+		if in.Messages {
+			chat, e = s.reportChat(tx, a.ID, in.ID)
+			if e != nil {
+				return e
+			}
+			match = ""
+		} else if match == "" {
 			e = tx.QueryRow(`SELECT id FROM matches
 				WHERE id IN (SELECT match_id FROM match_players WHERE account_id=?1 UNION SELECT match_id FROM match_replaced WHERE account_id=?1)
 				AND id IN (SELECT match_id FROM match_players WHERE account_id=?2 UNION SELECT match_id FROM match_replaced WHERE account_id=?2)
@@ -114,15 +125,24 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 				match = ""
 			}
 		}
-		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)", a.ID, in.ID, match, now-sameReport)
+		n, e = count(tx, "SELECT COUNT(*) FROM reports WHERE reporter_id=?1 AND target_id=?2 AND (match_id<>'' AND match_id=?3 OR match_id='' AND at>?4)"+
+			// An earlier report without their messages doesn't keep these out.
+			" AND (NOT ?5 OR EXISTS(SELECT 1 FROM report_messages m WHERE m.report_id=reports.id))", a.ID, in.ID, match, now-sameReport, len(chat) > 0)
 		if e != nil {
 			return e
 		}
 		if n > 0 {
 			return fail(409, "reported", "You already reported this player.")
 		}
-		_, e = tx.Exec("INSERT INTO reports(at,reporter_id,target_id,target_name,channel,reason,note,match_id) SELECT ?,?,id,display_name,?,?,?,? FROM accounts WHERE id=?", now, a.ID, channel, in.Reason, in.Note, match, in.ID)
-		return e
+		res, e := tx.Exec("INSERT INTO reports(at,reporter_id,target_id,target_name,channel,reason,note,match_id) SELECT ?,?,id,display_name,?,?,?,? FROM accounts WHERE id=?", now, a.ID, channel, in.Reason, in.Note, match, in.ID)
+		if e != nil || len(chat) == 0 {
+			return e
+		}
+		report, e := res.LastInsertId()
+		if e != nil {
+			return e
+		}
+		return s.keepMessages(tx, report, in.ID, chat)
 	})
 	if e == nil {
 		respond(w, 201, map[string]bool{"ok": true})
@@ -131,10 +151,11 @@ func (s *service) reportPlayer(w http.ResponseWriter, r *http.Request) error {
 }
 
 // takeChat removes the chat from a match report before it is stored, so the
-// only copy is the one that expires.
+// only copy is the one that expires. The captain draft goes too: it lists who
+// was there, spectators included, and has done its job by then.
 func takeChat(raw []byte) ([]byte, []chatLine) {
 	var all map[string]json.RawMessage
-	if json.Unmarshal(raw, &all) != nil || all["chat"] == nil {
+	if json.Unmarshal(raw, &all) != nil || all["chat"] == nil && all["captain_draft"] == nil {
 		return raw, nil
 	}
 	var lines []chatLine
@@ -142,6 +163,7 @@ func takeChat(raw []byte) ([]byte, []chatLine) {
 		lines = nil
 	}
 	delete(all, "chat")
+	delete(all, "captain_draft")
 	out, e := json.Marshal(all)
 	if e != nil {
 		return raw, nil
@@ -198,6 +220,8 @@ type reportRow struct {
 	Ally    bool   `json:"ally"`
 	Outcome string `json:"outcome"`
 	Handled int64  `json:"handled_at"`
+	// Messages between the two, if the reporter sent them along.
+	Messages []reportLine `json:"messages"`
 }
 
 type reportMatch struct {
@@ -241,11 +265,20 @@ func (s *service) matchFor(match, target string) (*reportMatch, error) {
 	}
 	var full report
 	if json.Unmarshal([]byte(raw), &full) == nil {
+		// Match savedMatch.ownSeat: prefer the finishing seat, otherwise
+		// keep the first abandoned seat. Use typed rows for idle().
+		found := false
+	seats:
 		for _, t := range full.Teams {
 			for _, p := range t.Players {
-				if p.Account == target {
-					m.Left, m.Idle = p.Left, p.idle()
+				if p.Account != target || (found && p.Left) {
+					continue
 				}
+				m.Left, m.Idle = p.Left, p.idle()
+				if !p.Left {
+					break seats
+				}
+				found = true
 			}
 		}
 	}
@@ -304,7 +337,10 @@ FROM reports r JOIN accounts a ON a.id=r.reporter_id JOIN accounts t ON t.id=r.t
 			return nil, e
 		}
 		seen := map[string]bool{"": true}
-		for _, r := range c.Reports {
+		for i, r := range c.Reports {
+			if c.Reports[i].Messages, e = s.reportedMessages(r.ID); e != nil {
+				return nil, e
+			}
 			if seen[r.Match] {
 				continue
 			}
@@ -320,16 +356,7 @@ FROM reports r JOIN accounts a ON a.id=r.reporter_id JOIN accounts t ON t.id=r.t
 }
 
 func (s *service) reportsPage(w http.ResponseWriter, r *http.Request) error {
-	if _, e := r.Cookie("ra_session"); e != nil {
-		http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-		return nil
-	}
-	if _, e := s.adminIdentity(r); e != nil {
-		var p problem
-		if errors.As(e, &p) && p.status == http.StatusUnauthorized {
-			http.Redirect(w, r, "/auth/discord/start?mode=web", http.StatusFound)
-			return nil
-		}
+	if ok, e := s.adminOnPage(w, r); !ok {
 		return e
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -417,8 +444,58 @@ func (s *service) handleReports(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *service) reportsRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("POST /v1/matches/chat", handle(s.resultsChat))
 	mux.HandleFunc("POST /v1/reports", handle(s.reportPlayer))
 	mux.HandleFunc("GET /admin/reports", handle(s.reportsPage))
 	mux.HandleFunc("GET /admin/reports/api/list", handle(s.reportsList))
 	mux.HandleFunc("POST /admin/reports/api/{action}", handle(s.handleReports))
+}
+
+// resultsChat appends the one results-screen batch without running match
+// scoring again. Keep the original expiry time, even for an empty first batch.
+func (s *service) resultsChat(w http.ResponseWriter, r *http.Request) error {
+	if !s.matchServer(remote(r)) {
+		return fail(403, "forbidden", "A registered game server is required.")
+	}
+	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 512<<10))
+	if err != nil {
+		return fail(413, "too_large", "The chat is too large.")
+	}
+	var m report
+	_, lines := takeChat(raw)
+	if json.Unmarshal(raw, &m) != nil || !uuid4.MatchString(m.ID) || m.Instance == "" || len(lines) == 0 || len(lines) > 600 {
+		return bad()
+	}
+	err = s.transact(r.Context(), func(tx *sql.Tx) error {
+		var at int64
+		var old string
+		e := tx.QueryRow("SELECT finished_at,COALESCE(lines,'[]') FROM matches LEFT JOIN match_chat ON match_id=id WHERE id=? AND instance=? AND finished_at>=?", m.ID, m.Instance, s.now().Unix()-chatDays*86400).Scan(&at, &old)
+		if e == sql.ErrNoRows {
+			return fail(404, "unknown_match", "Match not found.")
+		}
+		if e != nil {
+			return e
+		}
+		_, kept, e := forgetMissing(tx, report{}, []byte("{}"), lines)
+		if e != nil {
+			return e
+		}
+		var before []chatLine
+		if e = json.Unmarshal([]byte(old), &before); e != nil {
+			return e
+		}
+		if len(before)+len(kept) > 1200 {
+			return bad()
+		}
+		data, e := json.Marshal(append(before, kept...))
+		if e != nil {
+			return e
+		}
+		_, e = tx.Exec("INSERT INTO match_chat VALUES(?,?,?) ON CONFLICT(match_id) DO UPDATE SET lines=excluded.lines", m.ID, at, string(data))
+		return e
+	})
+	if err == nil {
+		respond(w, 200, map[string]bool{"ok": true})
+	}
+	return err
 }

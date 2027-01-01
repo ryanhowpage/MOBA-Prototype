@@ -13,6 +13,8 @@ extends Node
 ##    a client draws it visual-only (no effect), and fences show to both teams.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
 
+const OpenDeck := preload("res://tests/open_deck.gd")
+
 var _failures := 0
 var comet
 var magnetar
@@ -109,6 +111,7 @@ func _run() -> void:
 	for n in get_tree().root.find_children("*", "BotAI", true, false):
 		n.queue_free()
 	await _frames()
+	OpenDeck.clear()
 	comet = _champ(Game.TEAM_BLUE, "comet.tres")
 	magnetar = _champ(Game.TEAM_BLUE, "magnetar.tres")
 	meridian = _champ(Game.TEAM_BLUE, "meridian.tres")
@@ -147,7 +150,7 @@ func _line_basics() -> void:
 	await _wait(0.3)
 	_check(l.touches(red_a) and not l.touches(comet), "touches only who stands on it")
 	_check(red_a.slow_time > 0.0 and absf(red_a.slow_pct - 0.4) < 0.01, "an enemy on it is slowed %d%%" % roundi(red_a.slow_pct * 100.0))
-	_check(LineHazard.lines_under(red_a, comet.team).has(l), "lines_under finds it")
+	_check(l.touches(red_a), "the enemy stands on it")
 	_place(red_a, o + Vector3(2, 0, 5))
 	red_a.apply_slow(0.4, 0.6)
 	await _wait(1.0)

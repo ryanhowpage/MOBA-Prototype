@@ -172,7 +172,7 @@ class Seen extends Node:
 
 
 ## A band of light left along the way something moved.
-class Ribbon extends Node3D:
+class Ribbon extends SkinKit.Trail:
 	var lead: Node3D
 	var side := 1.0
 	var colors: Array = []
@@ -181,7 +181,7 @@ class Ribbon extends Node3D:
 	var _t := 0.0
 	var _done := 0.0
 
-	func _process(delta: float) -> void:
+	func _advance(delta: float) -> void:
 		_t += delta
 		if is_instance_valid(lead) and not lead._done and lead.target != null:
 			var u = lead.target
@@ -193,7 +193,7 @@ class Ribbon extends Node3D:
 					if _line != null:
 						_line.multimesh.mesh = StrandFx.strip(_pts)
 					else:
-						_line = StrandFx.up(self, StrandFx.strip(_pts), colors, [[Transform3D.IDENTITY, 0.0, 0.8]], 60.0, {"taper": 0.5})
+						_line = StrandFx.up(self, StrandFx.strip(_pts), colors, [[Transform3D.IDENTITY, 0.0, 0.8]], 60.0, {"taper": 1.0})
 						_line.custom_aabb = AABB(at - Vector3.ONE * 8.0, Vector3.ONE * 16.0)
 			return
 		_done += delta

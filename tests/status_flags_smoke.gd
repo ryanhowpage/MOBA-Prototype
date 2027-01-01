@@ -2,7 +2,9 @@ extends Node
 ## StatusFx.extra_flags reads unit timers directly because the server calls it
 ## for every unit on every tick. This checks that it still says what
 ## StatusFx.active says, for each status alone and for random mixes, on a
-## Voyager, a minion, a pet and a tower. Also checks Game.enemy_towers_of.
+## Voyager, a minion, a pet and a tower. StatusFx.apply_extra_flags2 is checked
+## the same way: every field in the FLAGS2 table a unit has gets its own bit.
+## Also checks Game.enemy_towers_of.
 
 const BITS := {
 	"haste": StatusFx.FLAG_HASTE, "jammed": StatusFx.FLAG_JAMMED, "burn": StatusFx.FLAG_BURN,
@@ -56,6 +58,47 @@ func _apply(u, timers: Array) -> void:
 			u.heal_cuts["test"] = {"key": "test", "pct": 0.3, "until": Game.match_time + 3.0, "heals": true, "shields": false, "owner": null}
 
 
+## The fields of `u` that the second status word `bits` left wrong. `defer_jump`
+## leaves "jump_time" alone.
+func _wrong_fields(u, bits: int, defer_jump: bool) -> Array:
+	var wrong := []
+	for id in StatusFx.FLAGS2:
+		var field: String = StatusFx.FLAGS2[id][1]
+		if field in u:
+			u.set(field, 7.0)
+	StatusFx.apply_extra_flags2(u, bits, defer_jump)
+	for id in StatusFx.FLAGS2:
+		var field: String = StatusFx.FLAGS2[id][1]
+		if not field in u:
+			continue
+		var want := 1.0 if bits & (1 << int(StatusFx.FLAGS2[id][0])) else 0.0
+		if defer_jump and field == "jump_time":
+			want = 7.0
+		if float(u.get(field)) != want:
+			wrong.append(field)
+	return wrong
+
+
+## The FLAGS2 statuses of `u` that active() misses, or shows with no field set.
+## Each one is tried alone, so its field must be in the quick "nothing is on"
+## checks (is_plain, _is_plain_voyager) that active() asks first.
+func _missed_alone(u) -> Array:
+	var missed := []
+	for id in StatusFx.FLAGS2:
+		var field: String = StatusFx.FLAGS2[id][1]
+		if not field in u:
+			continue
+		if StatusFx.active(u).has(id):
+			missed.append("%s without its field" % id)
+		u.set(field, 1.0)
+		var on := StatusFx.active(u)
+		# Only some viewers see the shimmer of a minion that carries Stowaway.
+		if not on.has(id) and not (id == "stow_carrying" and not StatusFx.sees_stow(u)):
+			missed.append(id)
+		u.set(field, 0.0)
+	return missed
+
+
 func _run() -> void:
 	reparent(get_tree().root)
 	var setup: MatchSetup = load("res://data/match_setup.tres")
@@ -102,6 +145,13 @@ func _run() -> void:
 		_check(StatusFx.extra_flags(u) == 0, "%s: a fallen unit sends none" % kind)
 		u.alive = true
 		_apply(u, [])
+		var off := []
+		for i in 200:
+			off.append_array(_wrong_fields(u, rng.randi(), i % 2 == 1))
+		_wrong_fields(u, 0, false)
+		_check(off.is_empty(), "%s: each bit of the second status word sets its own field (%s)" % [kind, off.slice(0, 3)])
+		var alone := _missed_alone(u)
+		_check(alone.is_empty(), "%s: each status of the second word shows when it is the only one (%s)" % [kind, alone])
 	for team in Game.teams():
 		var want := Game.enemies_of(team).filter(func(u): return u is Tower)
 		_check(not want.is_empty() and Game.enemy_towers_of(team) == want, "team %d: the enemy tower list matches the full scan" % team)

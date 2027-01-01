@@ -2,7 +2,7 @@ extends Node
 ## Headless test for the 3v3v3 objectives (step 4). Run from the project folder:
 ##   godot --headless --path . res://tests/three_team_objectives_smoke.tscn
 ## Starts a 3v3v3 match with bots off and checks: no Salvage drones and no
-## Relay gate, base teleport and pool items still open on schedule, lanes and
+## Relay Gate, base teleport and pool items still open on schedule, lanes and
 ## camps pay the Delta's higher gold; a destroyed tower
 ## leaves a ruin any team can take; a team's base teleport reaches ruins it
 ## holds on both of its lanes; a team's one major camp drops a Power Cell and
@@ -58,7 +58,7 @@ func _run() -> void:
 	var pits: Dictionary = Game.map_info["pits"]
 	_check(ts != null and Game.pool != null, "3v3v3 has team systems and a team pool")
 
-	print("\n== No Salvage drones or Relay gate on The Delta")
+	print("\n== No Salvage drones or Relay Gate on The Delta")
 	_check(not ts.drones_on and ts.drone_timer == INF and not pits.has("pockets"), "drones are off: no pack is scheduled and there are no pockets")
 	_check(ts.gate_state == "off" and ts.arena == null and not pits.has("relay"), "The Delta has no Leviathan")
 	_check(not pits.has("hauler") and not ts.hauler_unlocked, "The Delta has no Salvage Hauler")
@@ -123,7 +123,7 @@ func _run() -> void:
 	var dests := ts.teleport_destinations(Game.TEAM_BLUE)
 	var reach_both := ruins.all(func(r): return dests.any(func(d): return d.label == "Ruin" and Game.flat_dist(d.pos, r.global_position) < 4.0))
 	_check(reach_both, "blue's teleport reaches both ruins (%d destinations)" % dests.size())
-	var tower_dests := dests.filter(func(d): return d.label.ends_with("tower"))
+	var tower_dests := dests.filter(func(d): return d.label.ends_with("Tower"))
 	_check(tower_dests.size() == 2, "blue's teleport also reaches a tower on each of its two lanes (%d)" % tower_dests.size())
 	ts.rules.teleport_to_towers = false
 	ts.rules.teleport_to_ruins = false
@@ -141,11 +141,10 @@ func _run() -> void:
 	for i in 2:
 		major._spawn()
 		await _frames(1)
-		var before := get_tree().root.find_children("*", "RelayCell", true, false).size()
+		Game.pool.set_cell_counts(Game.TEAM_RED, [0, 0])
 		for m in major.monsters.duplicate():
 			if is_instance_valid(m) and m.alive:
 				m.die(red)
 		await _frames(1)
-		var cells := get_tree().root.find_children("*", "", true, false).filter(func(n): return n is RelayCell)
-		kinds.append(cells[cells.size() - 1].kind if cells.size() > 0 else "")
-	_check(kinds == ["power", "signal"], "red's major camp drops a Power Cell, then a Signal Cell (%s)" % str(kinds))
+		kinds.append_array(TeamCells.KINDS.filter(func(k): return TeamCells.stored(Game.TEAM_RED, k) == 1))
+	_check(kinds == ["power", "signal"], "red's major camp gives a Power Cell, then a Signal Cell (%s)" % str(kinds))

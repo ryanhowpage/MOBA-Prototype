@@ -14,8 +14,6 @@ To change an orchestral track, edit its notes and run
 - Choir: the MuseScore General soundfont (MIT) and FluidSynth (`apt install fluidsynth musescore-general-soundfont`),
   or set `SOUNDFONT`.
 
-The old 8-bit tracks are kept in `tools/music_gen/tracks.py`, which renders them as `*_chip.ogg`.
-
 | File | Track | When it plays |
 | --- | --- | --- |
 | `menu.ogg` | The Handoff (D minor, 84 BPM, 91 s loop): harp and strings, then solo horn, then the full orchestra and choir | Main menu (title screen) |
