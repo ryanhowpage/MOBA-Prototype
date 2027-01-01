@@ -37,6 +37,7 @@ var _rock := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.86, "hip_w": 0.2, "leg_w": 0.23, "torso_w": 0.72, "torso_h": 0.62, "torso_d": 0.46, "head_r": 0.0, "arm_w": 0.19, "arm_len": 0.62})
@@ -320,3 +321,23 @@ func _death_extra(d: float) -> void:
 		var tumble := lerp_angle(initial, 3.2, scatter)
 		_rocks[i].rotation = Vector3(deg_to_rad(i * 31) + tumble, deg_to_rad(i * 47),
 				lerpf(sin(time + i) * 0.38, 1.0, scatter))
+
+
+## Scoop the orbit up on one side and let it coast over the opposite shoulder.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var haul := ease01((t - 0.13) / 0.36)
+	var coast := ease01((t - 0.24) / 0.48)
+	var tug := sin(PI * ease01((t - 0.28) / 0.32))
+	var brace := (0.53 - 0.1 * haul) * w
+	leg_l.rotation.z += brace
+	leg_r.rotation.z -= brace
+	hips.position.x -= 0.09 * haul * w
+	hips.position.y -= minf(_sole_low(leg_l), _sole_low(leg_r)) * w
+	torso.rotation += Vector3(0.32 - 0.42 * haul, 0.46 - 0.8 * haul, -0.22 + 0.36 * haul) * w
+	head.rotation.y += (0.54 * haul - 0.28 * coast) * w
+	_arm(arm_r, Vector3(-0.58 - 1.94 * haul, -0.23, -0.68 - 0.27 * tug), w)
+	_arm(arm_l, Vector3(-0.84 + 1.09 * haul, 0.0, 0.43 + 0.61 * haul), w)
+	_tilt.rotation.z += (0.18 - 0.86 * coast - 0.21 * tug) * w
+	_tilt.position.y += (0.25 * coast + 0.04 * sin(t * 6.0)) * w
+	_disk.rotation.y += 2.18 * coast * w
