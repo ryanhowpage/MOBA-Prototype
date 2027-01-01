@@ -29,6 +29,9 @@ func _start() -> void:
 	await _until(func() -> bool: return Game.player != null and is_instance_valid(Game.world) and Game.world.get("_started"), 90.0)
 	_hud = Game.world._match_hud
 	_rig = Game.camera
+	# Unlocked, the camera doesn't follow the player by itself.
+	_rig.locked = false
+	_rig.look_at_point(Vector3.ZERO)
 	await _flight()
 	await _skips()
 	_without()
@@ -77,12 +80,16 @@ func _flight() -> void:
 	_check(not FogOverlay.lifted and FogOverlay.share < 1.0, "the fog comes back softly")
 	# The last picture, and the match camera's own.
 	var last := Transform3D()
+	var handed := [Transform3D()]
+	m.finished.connect(func() -> void: handed[0] = _rig.global_transform)
 	while is_instance_valid(m) and not m._over:
 		last = m._cam.global_transform
 		await get_tree().process_frame
 	await get_tree().process_frame
 	_check(MatchIntro.playing == null and _rig.current and _hud.visible and not FogOverlay.lifted and FogOverlay.share == 1.0, "then camera, HUD and fog are back")
-	_check(last.origin.distance_to(_rig.global_position) < 0.6 and last.basis.z.distance_to(_rig.global_basis.z) < 0.05, "without a jump (%.2f m)" % last.origin.distance_to(_rig.global_position))
+	_check(not _rig.locked and _rig.is_processing(), "an unlocked camera stays unlocked")
+	_check(last.origin.distance_to(handed[0].origin) < 0.6 and last.basis.z.distance_to(handed[0].basis.z) < 0.05, "without a jump (%.2f m)" % last.origin.distance_to(handed[0].origin))
+	_rig.locked = true
 	_check(MatchIntro.LENGTH < Game.world.FIRST_WAVE_DELAY - 0.4, "before the first wave")
 
 

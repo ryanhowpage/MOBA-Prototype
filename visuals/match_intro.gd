@@ -95,6 +95,8 @@ func _ready() -> void:
 	_cam.fov = FOV
 	add_child(_cam)
 	_cam.make_current()
+	# It waits at the player: unlocked, a mouse at the screen's edge would move it away unseen.
+	Game.camera.set_process(false)
 	FogOverlay.lifted = true
 	hud.hide()
 	_view = View.new()
@@ -166,6 +168,7 @@ func _place() -> void:
 		if is_instance_valid(n):
 			n.visible = false
 	var at: Vector3 = Game.player.global_position
+	(Game.camera as CameraRig).look_at_point(at)
 	var k := _t / LENGTH
 	var focus := at
 	var off: Vector3
@@ -213,6 +216,7 @@ func finish() -> void:
 			n.visible = _plates[n]
 	_cam.clear_current(false)
 	if is_instance_valid(Game.camera):
+		Game.camera.set_process(true)
 		Game.camera.make_current()
 	if is_instance_valid(hud):
 		hud.show()
