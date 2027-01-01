@@ -88,6 +88,49 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	PuffFx.burst(root, SMOKE[0], SMOKE[1], PuffFx.ring(10, r * 0.35, r * 0.6, 2.6, 1.6, 0.08), 1.0, 0.5)
 
 
+## Hair Trigger: the glow over her stays as long as she lies there, each attack
+## burns along its whole line, and getting up lets the heat out.
+func moment(what: String, ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> void:
+	var sc := AbilityFx._scale(u) if u != null and is_instance_valid(u) else 1.0
+	match what:
+		"down":
+			_let_go(u)
+			if u != null and is_instance_valid(u):
+				u.set_meta("vesper_glow", root)
+			aura(root, rec, float(ev.get("dur", 5.0)), sc)
+		"up", "gone":
+			_let_go(u)
+			if what == "up":
+				cast(root, {"ground": "breech"}, sc)
+		"vent":
+			cast(root, {"ground": "hot_coils"}, sc)
+		"through":
+			through(root, Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 0.0))) - Vector3(root.global_position.x, 0.0, root.global_position.z))
+
+
+func moment_life(what: String) -> float:
+	return 8.0 if what == "down" else 2.0
+
+
+func _let_go(u) -> void:
+	if u == null or not is_instance_valid(u) or not u.has_meta("vesper_glow"):
+		return
+	var was = u.get_meta("vesper_glow")
+	u.remove_meta("vesper_glow")
+	if is_instance_valid(was):
+		was.queue_free()
+
+
+## The line one of her attacks burns from the deck through everyone on it, `way`
+## long. A skin draws it in its own light.
+func through(root: Node3D, way: Vector3) -> void:
+	_burn_line(root, way, PLASMA)
+
+
+func _burn_line(root: Node3D, way: Vector3, glow: Array) -> void:
+	RayFx.light(root, glow, [[Vector3(0, 0.85, 0) + way.normalized() * 0.8, way - way.normalized() * 0.8, 0.3, 0.0]], 0.35, {"flow": 12.0, "foot": 0.3, "tip": 0.3, "taper": 0.5})
+
+
 ## Hair Trigger: the coils cycle over her and the boots vent for as long as
 ## it lasts.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:

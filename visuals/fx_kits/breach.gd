@@ -51,15 +51,13 @@ func _fireball(root: Node3D, r: float, colors: Array, life := 0.5) -> void:
 
 
 ## `count` slabs of armor that shoot in from outside and lock round the body.
-func _plates(root: Node3D, count: int, r: float, size: Vector3, life: float, turn := 0.0) -> Node3D:
+func _plates(root: Node3D, count: int, r: float, size: Vector3, life: float) -> Node3D:
 	var ring := Node3D.new()
 	root.add_child(ring)
 	RiseFx.up(ring, RiseFx.plate(), ARMOR, AMBER, RiseFx.ring(count, r, size, 0.12, 0.0, 0.0), life, 1.0, 0.86)
 	ring.scale = Vector3(1.8, 1.0, 1.8)
 	var tw := ring.create_tween()
 	tw.tween_property(ring, "scale", Vector3.ONE, 0.2).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
-	if turn != 0.0:
-		ring.create_tween().tween_property(ring, "rotation:y", turn * life, life)
 	return ring
 
 
@@ -73,7 +71,8 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_scrap(root, 6, Vector3(0, 0.2, 0), {"size": 0.2, "up": 4.0})
 			_torn(root, RiseFx.ring(6, 0.6 * sc, Vector3(0.45, 0.45, 0.5) * sc, 0.5), 0.4)
 		"hull_plating":
-			_plates(root, 7, 1.15 * sc, Vector3(0.8, 1.35, 0.7) * sc, 0.6)
+			# The door itself is the zone's (door(), below): here his feet dig in.
+			_torn(root, RiseFx.ring(6, 0.7 * sc, Vector3(0.4, 0.3, 0.4) * sc, 0.6), 0.4)
 			_dust(root, PuffFx.ring(9, 1.0 * sc, 0.8, 1.6, 0.6, 0.12), 0.7)
 		"torn_hull":
 			FlameFx.light(root, HULL, FlameFx.ring(9, 0.8 * sc, 1.0, 1.9 * sc), 0.5)
@@ -117,11 +116,6 @@ func _petals(root: Node3D, pieces: Array, life: float) -> void:
 	var mesh := RiseFx.cut("petal", PackedVector2Array([Vector2(-0.5, 0), Vector2(-0.46, 0.42), Vector2(-0.24, 0.62), Vector2(-0.2, 0.9), Vector2(0.06, 0.74),
 		Vector2(0.2, 1.0), Vector2(0.3, 0.6), Vector2(0.48, 0.44), Vector2(0.5, 0)]), 0.16, 0.5)
 	RiseFx.up(root, mesh, DECK, Color("FF6A34"), pieces, life, 1.5, 0.68)
-
-
-## Assault Plating: heavy armor stands round the body, turning, until it is spent.
-func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
-	_plates(root, 6, 1.1 * sc, Vector3(0.78, 0.95, 0.7) * sc, life, 0.7)
 
 
 func help(root: Node3D, _rec: Dictionary, sc: float, _u, _src) -> bool:
@@ -185,3 +179,156 @@ func dash(u, rec: Dictionary) -> bool:
 		if deep:
 			FlameFx.light(root, fire, [[side * 0.35, 0.7, 1.0, 0.02, (Vector3.UP - way * 0.5).normalized()], [-side * 0.35, 0.7, 0.9, 0.05, (Vector3.UP - way * 0.5).normalized()]], 0.5, Vector2.ZERO, false))
 	return true
+
+
+# ------------------------------------------- his kit (abilities/kits/breach_kit.gd)
+
+func moment(what: String, ev: Dictionary, u, _target, root: Node3D, rec: Dictionary) -> void:
+	match what:
+		"charge":
+			if AbilityFx._ok(u) and AbilityFx.viewer_sees(u):
+				dash(u, rec)
+		"crash":
+			breaks(root, 1.5, HULL)
+		"broken":
+			breaks(root, 0.8, BLAST)
+		"block":
+			root.position.y += 0.9
+			_scrap(root, 4, Vector3.ZERO, {"size": 0.14, "up": 2.6, "out": 2.6, "life": 0.5})
+			StrandFx.up(root, StrandFx.hoop(), StrandFx.tint(rim()), [[Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis.from_scale(Vector3.ONE * 0.45), Vector3.ZERO), 0.0, 0.12]], 0.25, {"swell": Vector2(0.3, 1.0)})
+		"grab":
+			hit(root, rec, 1.0, null, null)
+		"shove":
+			var way := Vector3(float(ev.get("px", 0.0)), 0.0, float(ev.get("pz", 1.0)))
+			var wide := float(ev.get("r", 1.1))
+			var far := float(ev.get("n", 3.5))
+			var run := Node3D.new()
+			root.add_child(run)
+			run.rotation.y = atan2(way.x, way.z)
+			var leaf := door_model()
+			run.add_child(leaf)
+			leaf.scale = Vector3.ONE * wide * 2.0
+			leaf.position.z = far - 2.0
+			var tw := leaf.create_tween()
+			tw.tween_property(leaf, "position:z", far, 0.13).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+			tw.tween_property(leaf, "scale", Vector3(wide * 2.0, 0.01, wide * 2.0), 0.16)
+			tw.tween_callback(leaf.hide)
+			_dust(root, PuffFx.ring(8, wide * 0.6, 0.8, 2.4, 0.6), 0.6, 0.45)
+			var at_end := Node3D.new()
+			run.add_child(at_end)
+			at_end.position.z = far
+			breaks(at_end, wide * 0.7, BLAST)
+
+
+func moment_life(_what: String) -> float:
+	return 1.4
+
+
+## A wall or his door gives way, `r` wide.
+func breaks(root: Node3D, r: float, _fire: Array) -> void:
+	_torn(root, RiseFx.ring(6, r * 0.7, Vector3(r * 0.5, r * 0.6, r * 0.5), 0.7), 0.6)
+	_scrap(root, 9, Vector3(0, 0.7, 0), {"out": r * 2.6, "up": 4.5})
+	_dust(root, PuffFx.ring(9, r * 0.5, r * 0.7, r * 2.0, 1.0), 0.8, 0.5)
+
+
+## The light on his door's edges and round him as he picks up speed.
+func rim() -> Color:
+	return AMBER
+
+
+## Assault Plating's door, one unit wide, standing on its origin and facing +Z:
+## a wide leaf and two wings folded back.
+func door_model() -> Node3D:
+	var out := Node3D.new()
+	var leaf := RiseFx.cut("breach_door", PackedVector2Array([Vector2(-0.5, 0.0), Vector2(-0.5, 0.78), Vector2(-0.34, 1.0), Vector2(0.34, 1.0), Vector2(0.5, 0.78), Vector2(0.5, 0.0)]), 0.16)
+	for side: float in [0.0, -1.0, 1.0]:
+		var hold := Node3D.new()
+		out.add_child(hold)
+		hold.transform = Transform3D(Basis(Vector3.UP, side * 0.62), Vector3(side * 0.36, 0, -0.09 * absf(side)))
+		var wide := 0.46 if side == 0.0 else 0.32
+		GearFx.prop(hold, leaf, ARMOR, Transform3D(Basis.from_scale(Vector3(wide, 0.72 if side == 0.0 else 0.62, 0.45)), Vector3.ZERO))
+		GearFx.prop(hold, leaf, ARMOR.darkened(0.3), Transform3D(Basis.from_scale(Vector3(wide * 0.7, 0.45, 0.6)), Vector3(0, 0.08, 0)))
+		for high: float in [0.12, 0.5]:
+			GearFx.prop(hold, GearFx._box(wide * 0.62, 0.035, 0.12), rim(), Transform3D(Basis.IDENTITY, Vector3(0, high, 0)), 2.2, rim())
+	return out
+
+
+## Everything of BreachKit.Door `z`, built the first time it is drawn.
+func door(z) -> DoorLook:
+	var out := DoorLook.new()
+	z.add_child(out)
+	out.leaf = door_model()
+	out.add_child(out.leaf)
+	out.hot = rim()
+	for part in out.leaf.find_children("*", "MeshInstance3D", true, false):
+		var mat = part.material_override
+		if mat is StandardMaterial3D and mat.emission_enabled:
+			out.lamps.append(mat)
+	# What it covers, on the deck, in its team's color.
+	var team := DarkRelay.glow_mat(Game.team_color(z.team), 1.4)
+	var arc := deg_to_rad(float(z.info.get("arc", 100.0)))
+	var pts := []
+	for i in 13:
+		var a := lerpf(-arc * 0.5, arc * 0.5, i / 12.0)
+		pts.append(Vector3(sin(a), 0, cos(a)) * z.radius)
+	for i in 12:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		AbilityFx._mesh(out, GearFx._box(0.07, 0.03, 1.0), team, Vector3.ZERO, Vector3.ZERO).transform = Transform3D(Basis.looking_at(b - a, Vector3.UP) * Basis.from_scale(Vector3(1, 1, a.distance_to(b))), (a + b) * 0.5 + Vector3(0, 0.05, 0))
+	return out
+
+
+## Stands the door up in front of him, and shows how much it can still take.
+class DoorLook extends Node3D:
+	var leaf: Node3D
+	var hot := AMBER
+	var lamps: Array = []
+	var _age := 0.0
+
+	func follow(z, delta: float) -> void:
+		_age += delta
+		visible = z.host != null and is_instance_valid(z.host) and AbilityFx.viewer_sees(z.host)
+		rotation.y = atan2(z.dir.x, z.dir.z)
+		var up := ease(clampf(_age / 0.14, 0.0, 1.0), 0.3)
+		var wide: float = z.half_width() * 2.0
+		leaf.scale = Vector3(wide, maxf(wide * up, 0.01), wide)
+		leaf.position.z = z.radius * 0.72
+		var hp := float(z.info.get("hp", 1.0))
+		# The lights sink with it, and blink in the last half second.
+		var on: float = 0.35 if z.left < 0.5 and fmod(z.left * 8.0, 1.0) < 0.5 else 1.0
+		for m in lamps:
+			m.emission = Color("FF3A20").lerp(hot, hp)
+			m.emission_energy_multiplier = (0.6 + 2.0 * hp) * on
+
+
+## The glow of a run-up round `u`.
+func run_up(u) -> RunUp:
+	var out := RunUp.new()
+	u.add_child(out)
+	for i in 3:
+		var hoop := TorusMesh.new()
+		hoop.outer_radius = 0.95 - 0.17 * i
+		hoop.inner_radius = hoop.outer_radius - 0.07
+		hoop.rings = 28
+		hoop.ring_segments = 6
+		var mat := DarkRelay.glow_mat(rim(), 2.0)
+		out.rings.append(AbilityFx._mesh(out, hoop, mat, Vector3(0, 0.95, 0.35 + 0.42 * i), Vector3(90, 0, 0)))
+	return out
+
+
+## Three rings of pressed air stand up in front of him, one after the other, and
+## beat once he is at full speed.
+class RunUp extends Node3D:
+	var rings: Array = []
+	var _t := 0.0
+	var _now := 0.0
+
+	func follow(k: float, delta: float) -> void:
+		_t += delta
+		_now = move_toward(_now, k, delta * (6.0 if k < _now else 1.0))
+		for i in rings.size():
+			var on := clampf(_now * 3.0 - i, 0.0, 1.0)
+			rings[i].visible = on > 0.02
+			var beat := 0.08 * sin(_t * 11.0 - i * 1.3) if _now >= 0.99 else 0.0
+			rings[i].scale = Vector3.ONE * (1.5 - 0.5 * on + beat)
+			rings[i].transparency = 1.0 - on * 0.75

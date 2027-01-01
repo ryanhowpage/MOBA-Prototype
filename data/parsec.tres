@@ -52,6 +52,9 @@ damage = 0.0
 cast_range = 3.0
 speed = 20.0
 cooldown_per_rank = -0.5
+kit_flags = PackedStringArray("kit_recast", "recast_moves")
+kit_nums = {"drag_radius": 2.6, "drag": 2.0}
+kit_text = "Dashes up to {cast_range} m toward the cursor. Press it in the middle of Ram, once, to bend the rest of Ram toward the cursor. Pressed while Provoke is holding enemies within {drag_radius} m, it drags them {drag} m along. A bent Ram counts as one long dash for Distance."
 
 [sub_resource type="Resource" id="Resource_r"]
 script = ExtResource("2_abil")
@@ -167,7 +170,7 @@ title = "Long-Haul Jumper"
 faction = "Drifter"
 lore = "A Drifter long-haul pilot whose jump drive was never meant to stop inside an atmosphere. Parsec straps it to his back anyway. He arrives from far away, lands hard, and never once has he turned around to see what he hit."
 backstory = "Parsec flew long-haul jumps for the Drifters, skipping cargo across the corridor with a short-range jump drive that was never meant to stop inside an atmosphere. When his ship broke up in Year 42, the drive survived. Parsec strapped it to his back.\n\nHe arrives from far away, lands hard, and never once has he turned around to see what he hit. Parsec likes it that way: he says looking back is for people who are going somewhere. Quasar's beam erupts on whatever he knocks into the air, and Goobler and the Pickler have learned to be standing exactly where it comes down."
-description = "Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Ram and Hop chain into Provoke's taunt, and every dash leaves him harder to kill for a moment."
+description = "Long-range engage. Parsec Jump crashes in from across the map to knock up a group, Hop bends Ram around corners and drags along whoever Provoke is holding, and every dash leaves him harder to kill for a moment."
 max_hp = 670.0
 hp_per_level = 104.0
 hp_regen = 2.8

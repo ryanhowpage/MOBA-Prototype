@@ -172,7 +172,7 @@ func _play(v: Move, cut: bool, delta: float) -> void:
 
 ## Whether the Voyager is doing something the others must be able to read.
 func _busy(u: Unit, m: ChampionModel) -> bool:
-	if u.is_winding_up() or m.cast_pulse > 0.0 or u.in_stasis():
+	if u.is_winding_up() or m.cast_pulse > 0.0 or m.hold_w > 0.0 or u.in_stasis():
 		return true
 	var c := u as Champion
 	return c != null and (c.dashing or c.jump_time > 0.0 or c.charging_key != "" or c.orbit_windup > 0.0

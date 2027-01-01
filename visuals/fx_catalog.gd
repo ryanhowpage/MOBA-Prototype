@@ -431,7 +431,7 @@ const RECIPES := {
 	"keel:R": ["58FFD4", "FFCD54", "cable", "fleet", "kit", ""],
 	"passive:keel": ["62F1C8", "FFF0A5", "cable", "escort", "kit", ""],
 
-	"kite:Q": ["C2FF6A", "FFD26A", "drones", "volley_run", "kit", "drone_trio"],
+	"kite:Q": ["C2FF6A", "FFD26A", "drones", "volley_run", "kit", "survey_drone"],
 	"kite:W": ["AFFF40", "FF4098", "drones", "boost_wash", "kit", ""],
 	"kite:E": ["E0FF6A", "FFFFFF", "drones", "recoil_ring", "kit", ""],
 	"kite:R": ["C2FF6A", "FFD26A", "drones", "strafe_box", "kit", ""],
@@ -719,6 +719,9 @@ static func key_for(caster, a, info := {}) -> String:
 		return "item:" + str(info["item"].id)
 	if a is SpellData:
 		return "spell:" + a.id
+	# A borrowed ability (Wiretap's Playback) keeps the look of its owner.
+	if a is AbilityData and a.has_meta(&"fx_key"):
+		return str(a.get_meta(&"fx_key"))
 	if a == null or caster == null or not is_instance_valid(caster):
 		return ""
 	if caster.get("abilities") is Dictionary:
@@ -756,6 +759,9 @@ static func form_key(caster, champ: String, k: String) -> String:
 		return champ + ":C" + k
 	if k.length() == 1 and k in "QWE" and caster.get("zerus_form") == "condensed" \
 			and RECIPES.has(champ + ":C" + k):
+		return champ + ":C" + k
+	var kit = caster.get("kit")
+	if kit is VoyagerKit and kit.second_form() and RECIPES.has(champ + ":C" + k):
 		return champ + ":C" + k
 	return champ + ":" + k
 

@@ -45,6 +45,13 @@ def patch(r):
     return room(r, mix(peel, at(canvas(r, 0.16), 0.17), at(rubber(r, 165, 0.4), 0.18) * 0.8, at(puff(r, 0.5, 700, [(0, 0), (0.2, 1), (0.5, 0)]), 0.18) * 0.7, at(swell(r, 0.7, [262, 392], None, 900), 0.22) * 0.4), "tight")
 
 
+@sound("champions/bivouac_bubble_pop")
+def bubble_pop(r):
+    # The skin tears: one round pop, a flap of canvas, and the air goes out.
+    pop = mix(tone(glide(0.09, 520, 140, 0.5)) * decay(0.09, 0.025, 0.001), bp(white(r, 0.06), 500, 5000) * decay(0.06, 0.01, 0.001) * 1.6)
+    return room(r, mix(pop, at(canvas(r, 0.16, 0.6), 0.02) * 0.7, at(puff(r, 0.4, 1100), 0.03) * 0.8), "tight")
+
+
 @sound("champions/bivouac_e")
 def bounce(r):
     # Crouch, puff, up in the air, and down again on the cushion at 0.62 s.

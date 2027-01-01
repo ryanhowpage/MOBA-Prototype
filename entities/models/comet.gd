@@ -131,6 +131,8 @@ func _pose(_delta: float) -> void:
 			0.35 * sin(time * 2.35 - 0.7) * stream, 0.21 * sin(time * 1.35) + 0.28 * pulse)
 	_tail.rotation = Vector3(0.14 - stream * 0.2 + 0.16 * pull - 0.12 * follow,
 			sin(time * 1.6) * 0.3 * (1.0 - stream * 0.6) - 0.22 * bank + 0.32 * follow, 0)
+	if time > 0.0:
+		_tail.position = Vector3(0, 0.04, -0.3)
 	_tail.scale = Vector3(1, 1, 1.0 + 0.12 * stream - 0.12 * pull + 0.12 * punch)
 	for i in _tail_bits.size():
 		var seg: Node3D = _tail_bits[i]
@@ -179,20 +181,8 @@ func _pose(_delta: float) -> void:
 			_spin.rotation.z += 0.35 * sin(TAU * t) * curl
 			glow += 2.0 * w
 		"E":
-			# One continuous sweep. Fading the angle would rewind the whole turn.
-			var spin := ease01(t / 0.84)
-			var sweep := sin(PI * spin)
-			var fan := ease01(t / 0.16) * w
-			_core.rotation.y += TAU * spin
-			_core.rotation.z += 0.32 * sin(TAU * spin)
-			_core.position.y += 0.1 * sweep
-			_tail.rotation.x = lerpf(_tail.rotation.x, -_core.rotation.x, fan)
-			_tail.rotation.y = lerpf(_tail.rotation.y, -0.44, sweep)
-			_tail.scale.z += 0.26 * fan
-			for seg in _tail_bits:
-				seg.rotation = seg.rotation.lerp(Vector3(0, -0.115, 0), sweep)
-			for sh in _shards:
-				sh.position.x *= 1.0 + 0.65 * fan
+			if time > 0.0:
+				_tail_swing(t * cast_len)
 		"R":
 			# Long Burn: pitched head-first, tail stretched long behind, the
 			# cracks blazing.
@@ -215,6 +205,45 @@ func _pose(_delta: float) -> void:
 		_crack_mat.emission_energy_multiplier = minf(glow, 7.0) * (0.25 if stunned else 1.0)
 	if stunned:
 		_spin.rotation.z += sin(time * 9.0) * 0.2
+
+
+## The tail rests along -Z. Lead with the nucleus, then sweep the loose
+## links from one edge of the aimed cone to the other in the horizontal plane.
+func _tail_swing(seconds: float) -> void:
+	var side := -1.0 if cast_yaw < 0.0 else 1.0
+	var load_up := ease01(seconds / 0.07)
+	var arc := ease01((seconds - 0.06) / 0.20)
+	var release := ease01((seconds - 0.27) / 0.14)
+	var weight := load_up * (1.0 - release)
+	var whip := sin(PI * arc)
+	var bank := side * (0.3 - 0.62 * arc) * weight
+	_core.rotation.z += bank
+	_core.rotation.y += 0.48 * bank
+	_core.position.y += 0.11 * whip
+	_tow.rotation.z -= 1.3 * bank
+	# Movement keeps the dive through Long Burn and eases out after the dash.
+	var dive := move_blend * weight
+	_core.rotation.x += 0.28 * dive
+	_core.position.z += 0.26 * dive
+	_tow.rotation.x -= 0.9 * dive
+	var yaw := cast_yaw - side * PI * (0.5 + arc)
+	# Choose the return path from the cast direction once. Slerping directly
+	# to a moving rest pose can reverse direction near a half turn.
+	var rest_yaw := -side * TAU if absf(cast_yaw) < PI * 0.25 else 0.0
+	var sweep_yaw := yaw * weight + rest_yaw * release
+	var fold := sin(PI * release)
+	var level := _core.basis.inverse().get_rotation_quaternion()
+	var rest := _tail.quaternion.slerp(Quaternion.IDENTITY, weight)
+	_tail.quaternion = Quaternion.IDENTITY.slerp(level, weight) * Quaternion(Vector3.UP, sweep_yaw) * rest
+	_tail.position = _tail.position.lerp(Vector3.UP * 0.04 - _tail.basis.z.normalized() * 0.3, weight)
+	_tail.scale.z += 0.32 * weight + 0.16 * whip - 0.35 * fold
+	for i in _tail_bits.size():
+		var lag := ease01((seconds - 0.26 - 0.006 * i) / 0.12)
+		var curl := side * (0.105 * whip - 0.17 * sin(PI * lag))
+		var seg := _tail_bits[i]
+		seg.rotation = seg.rotation.lerp(Vector3(0.025 * whip + 0.21 * fold, curl, 0), load_up * (1.0 - lag))
+	for sh in _shards:
+		sh.position.x *= 1.0 + 0.45 * weight
 
 
 ## Death: the tail breaks up, its chunks tumbling loose and dropping, the

@@ -98,6 +98,22 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(12, 1.2, r * 0.36, r * 1.1, 0.8, 0.28), 0.8, 0.45)
 
 
+## Core Collapse's debris slams into him piece by piece: the crushed ring is as
+## wide as it hurts.
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	if what != "crush":
+		return
+	var r := float(ev.get("r", 2.0))
+	_hoops(root, r, 0.35, 0.3, 1.0, 0.4, [0.2])
+	RiseFx.up(root, RiseFx.slab(), HULL, LIT, RiseFx.ring(7, r * 0.8, Vector3(0.6, 0.6, 0.6), 0.7), 0.45, 0.6, 0.86)
+	TossFx.fling(root, OrbitFx.scrap(), HULL, LIT, 8, Vector3(0, 0.7, 0), {"out": 3.6, "up": 3.4, "ring": 0.5, "size": 0.42, "life": 0.6, "heat": 0.7, "metal": 0.3})
+	PuffFx.burst(root, DUST[0], DUST[1], PuffFx.ring(7, r * 0.5, 0.7, 2.0, 0.5), 0.5, 0.4)
+
+
+func moment_life(_what: String) -> float:
+	return 1.0
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground == "gather" or rec.ground == "roll":
 		TossFx.fling(root, OrbitFx.scrap(), HULL, LIT, 9 if rec.ground == "roll" else 5, Vector3.ZERO,

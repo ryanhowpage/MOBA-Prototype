@@ -23,10 +23,11 @@ func _ready() -> void:
 	ward.ally_radius = 3.0
 	ward.splash_share = 0.5
 	_check(AbilityText.effect(ward).contains("within 3 m of the target get 50%"), "D23 Wide Ward")
-	var patch: AbilityData = load("res://data/bivouac.tres").abilities[1].duplicate()
+	# Bivouac's Patch has its own rules now; any plain ally shield says it.
+	var patch: AbilityData = load("res://data/lumen.tres").abilities[2].duplicate()
 	patch.also_caster = true
 	patch.self_shield_share = 0.5
-	_check(AbilityText.effect(patch).contains("another ally, you get 50%"), "D23 Double Patch")
+	_check(AbilityText.effect(patch).contains("another ally, you get 50%"), "D23 half shield for the caster")
 
 	var white_out: AbilityData = load("res://data/albedo.tres").abilities[3]
 	_check(AbilityText.effect(white_out).contains("can't see out of it and take"), "D24 White Out")

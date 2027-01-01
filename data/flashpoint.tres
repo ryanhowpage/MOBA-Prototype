@@ -27,6 +27,8 @@ script = ExtResource("2_abil")
 key = "W"
 display_name = "Plasma Bolt"
 kind = "skillshot"
+kit_nums = {"burn": [20.0, 30.0, 40.0, 50.0], "burn_nrg": 0.12, "burn_time": 3.0}
+kit_text = "Fires a shot up to {cast_range} m that hits the first enemy for {damage} (+{ap_ratio%} NRG) energy damage. If it passes over the scorch mark of a Vent Flare, that spot catches fire for {burn_time} s and burns enemies in it for {burn} (+{burn_nrg%} NRG) energy damage per second."
 cooldown = 7.0
 mana_cost = 35.0
 damage = 80.0
@@ -41,13 +43,18 @@ damage_per_rank = 35.0
 script = ExtResource("2_abil")
 key = "E"
 display_name = "Heat Shield"
-kind = "shield"
+kind = "kit"
+kit_flags = PackedStringArray("area")
+kit_nums = {"ring": 2.0, "ring_hot": 4.0, "push": 1.0, "push_hot": 3.5, "refund": 0.0}
+kit_text = "Shields you for {damage} (+{ap_ratio%} NRG) for {duration} s and dumps all your heat as a ring of steam. The ring reaches {ring} to {ring_hot} m and pushes enemies back {push} to {push_hot} m, depending on the heat spent."
 cooldown = 14.0
 mana_cost = 60.0
-damage = 80.0
-ap_ratio = 0.3
+damage = 60.0
+ap_ratio = 0.25
+cast_range = 0.0
+radius = 2.0
 duration = 2.5
-damage_per_rank = 35.0
+damage_per_rank = 25.0
 cooldown_per_rank = -1.0
 
 [sub_resource type="Resource" id="Resource_r"]
@@ -70,14 +77,10 @@ cooldown_per_rank = -10.0
 [sub_resource type="Resource" id="Resource_passive"]
 script = ExtResource("3_passive")
 display_name = "Residual Heat"
-description = "Hitting an enemy Voyager with an ability scorches them for 15 (+3 per level after 1) (+15% NRG) bonus energy damage (once every 3 s)."
-trigger = "ability_hit"
-effect = "bonus_damage"
-cooldown = 3.0
-amount = 15.0
-amount_per_level = 3.0
-ap_ratio = 0.15
-damage_type = "energy"
+description = "Each ability adds {gain} heat, up to 100. Heat fades by {fade} per second after {hold} s without a cast. Your abilities deal up to {damage%} more damage and are up to {size%} larger, depending on heat. At 100 you overheat: abilities other than Heat Shield cost you {burnback%} of your current health. Vent Flare leaves a scorch mark for {scorch} s that Plasma Bolt sets on fire."
+trigger = "always"
+effect = "stats"
+kit_nums = {"gain": 25.0, "fade": 8.0, "hold": 3.0, "damage": 0.2, "size": 0.2, "burnback": 0.06, "scorch": 4.0}
 
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
@@ -127,8 +130,8 @@ bot_weight = 1.0
 [sub_resource type="Resource" id="talent_20_2"]
 script = ExtResource("t_opt")
 display_name = "Thermal Feedback"
-description = "Heat Shield absorbs 50 more damage and its cooldown is 4 s shorter."
-ability_mods = {"E": {"damage": 50.0, "cooldown": -4.0}}
+description = "Heat Shield refunds up to 4 s of its cooldown, depending on the heat spent."
+ability_mods = {"E": {"refund": 4.0}}
 bot_weight = 0.8
 
 [sub_resource type="Resource" id="talent_tier_20"]
@@ -165,7 +168,7 @@ faction = "Kestrel"
 lore = "Kept Kestrel's reactor from melting down for six years by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire. Since the Darkening the reactor runs hotter every month, and Flashpoint thinks something in the nebula is pulling on it."
 backstory = "During the Long Shutdown in Year 38, Kestrel's reactor ran hot for nine days with its coolant lines cut. Flashpoint stayed in the vent chamber the whole time, bleeding plasma off by hand so the station would not melt. For six years since, they have kept the reactor alive by venting the excess. The crew started calling them Flashpoint after the third time the vents caught fire.\n\nThe suit has never fully cooled, and neither has Flashpoint's temper. Kestrel's engineers used to treat venting as a last resort; Flashpoint turned it into a weapon. Halcyon calls this reckless. Kestrel calls it the reason they still have a reactor to defend. Shear borrows Flashpoint's heat for the plasma saw, and Corona is the only person Flashpoint lets near the vents. Since the Darkening the reactor has run hotter every month, faster than any venting can keep up with, and Flashpoint has started to believe something out in the nebula is pulling on it."
 story_role = "Main Character"
-description = "Burst mage who wins lanes with poke. Land Plasma Bolt, follow with Vent Flare where the target is going, and Heat Shield when they dive you."
+description = "Burst mage who runs hot. Land Vent Flare, fire Plasma Bolt through its scorch mark to set the ground on fire, and dump your heat with Heat Shield before it burns you or when they dive you."
 max_hp = 560.0
 hp_per_level = 90.0
 hp_regen = 1.4

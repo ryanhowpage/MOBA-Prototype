@@ -62,7 +62,6 @@ static func _wind(count: int, r: float, tall: float, width: float) -> Array:
 	return out
 
 
-## Tail Spin: the whole length of his tail goes round, and hooves drum the ring.
 ## Coma Shell's burst: every star he had around him flies off.
 func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 	var f := Heroes.form(rec)
@@ -71,15 +70,22 @@ func land(area, root: Node3D, rec: Dictionary, _mat: ShaderMaterial) -> void:
 		_stars(root, f, 16, Vector3(0, 0.8, 0), r * 0.95, 0.9, 0.38, 0.9)
 		Heroes.hoops(root, GLITTER[f], r * 0.92, 0.2, 2, 0.5, 0.4, 0.26, Vector2(0.2, 1.0))
 		_mist(root, f, PuffFx.ring(10, r * 0.4, 0.9, r * 1.1, 0.4), 0.7)
-		return
-	var arcs := []
-	for i in 3 + 2 * f:
-		var k := float(i) / (3 + 2 * f)
-		arcs.append([Transform3D(Basis(Vector3.UP, TAU * k) * Basis.from_scale(Vector3.ONE * r * (0.94 - 0.28 * k)), Vector3(0, 0.25 + 0.9 * k, 0)), 0.02 * i, 0.62 - 0.2 * k])
-	StrandFx.up(root, StrandFx.arc(2.5), GLITTER[f], arcs, 0.62, {"spin": -12.0, "wisp": 0.7, "swell": Vector2(0.45, 1.0), "wriggle": 0.06, "beads": 5.0})
-	Heroes.prints(root, Heroes.hoof(HOOF[f]), Heroes.round_prints(int(r * 4.5), r * 0.72, 0.5, 0.3), 0.8, 1.4)
-	_stars(root, f, 14, Vector3(0, 0.5, 0), r * 0.9, 1.0, 0.36, 0.85)
-	_mist(root, f, PuffFx.ring(9, r * 0.55, 0.8, r * 0.8, 0.3), 0.6, 0.25)
+
+
+## Tail Spin: the whole length of his tail comes round the side he aims at, and
+## hooves drum along the end of it.
+func cone(cone_, root: Node3D, rec: Dictionary) -> bool:
+	var f := Heroes.form(rec)
+	var r: float = cone_.length
+	var half := deg_to_rad(float(cone_.angle) * 0.5)
+	_lash(root, GLITTER[f], r, half)
+	var prints := []
+	for i in 7:
+		var a := lerpf(-half, half, (i + 0.5) / 7.0)
+		prints.append([Vector3(sin(a), 0.0, cos(a)) * r * 0.78, a + PI * 0.5, 0.5, 0.022 * i])
+	Heroes.prints(root, Heroes.hoof(HOOF[f]), prints, 0.8, 1.4)
+	_stars(root, f, 11, Vector3(0, 0.5, r * 0.45), r * 0.5, 1.0, 0.36, 0.85)
+	return true
 
 
 ## Coma Shell: the wishes people made keep him company while it lasts.

@@ -3,8 +3,8 @@ extends Node
 ## project folder:
 ##   godot --headless --path . res://tests/hit_react_smoke.tscn
 ## 1. Every Voyager flinches and staggers: the body moves, only the joints
-##    HitReactPose may touch do, the boots stay near the floor, and at the end
-##    it stands exactly as one that was never hit. With `-- skins` every skin
+##    HitReactPose may touch do, and at the end it stands exactly as one that
+##    was never hit. With `-- skins` every skin
 ##    that moves in its own way is checked too (about a minute).
 ## 2. In a match: what counts as a hit, a flinch and a stagger; that the
 ##    Voyager's own moves come first; and that the unit itself is untouched.

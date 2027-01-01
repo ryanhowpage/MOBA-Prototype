@@ -214,3 +214,38 @@ func dies(root: Node3D, rec: Dictionary, sc: float) -> bool:
 		Burning.hoops(root, BLUE[f], rows, 0.26, Vector2(0.85, 1.0), {"strength": 0.8})
 		Burning.hoops(root, HAZARD, [[0.08, 0.3 * sc, 0.0, 0.14]], 1.6, Vector2.ONE, {"strength": 0.7}))
 	return true
+
+
+## Straight blue light over a spot, `count` beams of it.
+func _beams(root: Node3D, f: int, count: int, r: float, tall: float, wide: float, life: float) -> RayFx.Rays:
+	var rays := []
+	for i in count:
+		var a := i * 2.39996
+		rays.append([Vector3(cos(a), 0, sin(a)) * r * sqrt((i + 0.5) / count), Vector3(0, tall * (0.7 + 0.6 * RiseFx.odd(i)), 0), wide, 0.0])
+	return RayFx.light(root, BLUE[f], rays, life, {"flow": 5.0, "tip": 0.7, "taper": 0.3, "floor": r * 0.8})
+
+
+## Coolant flashes to vapor, and the rings that held it ride out on it.
+func steam(root: Node3D, r: float, hot: float) -> void:
+	PuffFx.burst(root, VAPOR[0], VAPOR[1], PuffFx.ring(18 + roundi(12.0 * hot), 0.6, 1.3 + 0.6 * hot, (r - 1.2) * 3.0, 0.9), 1.0, 0.85)
+	Burning.hoops(root, BLUE[1], [[0.15, r * 0.95, 0.0, 0.2], [0.35, r * 0.75, 0.06, 0.12]], 0.45, Vector2(0.2, 1.0), {"strength": 0.5 + 0.5 * hot})
+
+
+func ignite(root: Node3D, r: float) -> void:
+	_beams(root, 1, 9, r * 0.8, r * 1.1, 0.4, 0.4)
+
+
+func burn_back(root: Node3D) -> void:
+	Burning.hoops(root, HAZARD, [[0.3, 0.8, 0.0, 0.16], [0.9, 0.7, 0.05, 0.16], [1.5, 0.6, 0.1, 0.16]], 0.4, Vector2(0.4, 1.0))
+
+
+func smolder(z: KitZone):
+	return _beams(z, 0, 4, z.radius * 0.6, 0.4, 0.25, 60.0)
+
+
+func flames(z: KitZone):
+	return _beams(z, 1, 16, z.radius * 0.95, 1.1, 0.4, 60.0)
+
+
+func stack_fires(root: Node3D, tops: Array) -> Array:
+	return tops.map(func(at: Vector3): return RayFx.light(root, BLUE[1], [[at, Vector3(0, 1.1, -0.1), 0.24, 0.0]], 3600.0, {"flow": 7.0, "tip": 0.7, "taper": 0.4}))

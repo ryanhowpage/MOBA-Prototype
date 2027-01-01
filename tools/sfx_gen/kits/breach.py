@@ -62,21 +62,53 @@ def pound(r):
 
 @sound("champions/breach_e")
 def assault_plating(r):
-    # Seven slabs fly in and lock round him by 0.2 s, then the seals take pressure.
-    slabs = mix(*[at(mix(strike(r, "plate", 132 * 1.09 ** i, 0.5, 0.75, 0.5), strike(r, "iron", 260 * 1.09 ** i, 0.3, 0.9, 0.2) * 0.4, smack(r, 0.03, 700, 6000, 0.005) * 0.6), 0.03 + 0.026 * i) * (0.55 + 0.07 * i) for i in range(7)])
-    seal = gas(r, 0.4, glide(0.4, 1400, 4200), 0.9, [(0, 0.3), (0.3, 1), (0.4, 0)], 0.15) * 0.35
-    hum = swell(r, 1.0, [73.4, 110, 146.8], [(0, 0), (0.15, 1), (1.0, 0)], 560) * 0.6
-    return room(r, mix(whoosh(r, 0.22, 180, 700, 0.8) * 0.6, slabs, at(thump(0.4, 125, 45, 0.11), 0.2), at(seal, 0.24), at(hum, 0.2), at(rings(r, 110, 0.07, 0.25), 0.22) * 0.6), "deck", 0.2)
+    # The door swings up in 0.12 s, its foot bites the deck and three bolts go home.
+    bolts = mix(*[at(mix(strike(r, "iron", 240 * 1.12 ** i, 0.3, 0.9, 0.25), smack(r, 0.03, 700, 6000, 0.005) * 0.6), 0.2 + 0.05 * i) * 0.6 for i in range(3)])
+    seal = gas(r, 0.4, glide(0.4, 1400, 4200), 0.9, [(0, 0.3), (0.3, 1), (0.4, 0)], 0.15) * 0.3
+    return room(r, mix(whoosh(r, 0.2, 150, 620, 0.8) * 0.8, at(door(r, 80, 1.1, 0.7), 0.12) * 1.1, bolts, at(seal, 0.32), at(rings(r, 110, 0.07, 0.25), 0.2) * 0.5), "deck", 0.2)
+
+
+@sound("champions/breach_block", "soft", 3)
+def block(r):
+    # A shot stops dead on plate.
+    return room(r, mix(strike(r, "plate", 250 * r.uniform(0.92, 1.1), 0.3, 0.8, 0.35), smack(r, 0.04, 600, 7000, 0.007) * 0.8, thump(0.14, 170, 80, 0.035) * 0.6), "tight")
+
+
+@sound("champions/breach_broken", "land")
+def broken(r):
+    # The door has had enough: it folds and the pieces drop.
+    return room(r, mix(tear(r, 0.45, 1.3) * 0.9, door(r, 112, 0.8, 0.8) * 0.8, at(rubble(r, 0.7, 420, None, "plate"), 0.08) * 0.7), "deck", 0.18)
+
+
+@sound("champions/breach_shove")
+def shove(r):
+    # He puts his shoulder in: the door scrapes 2 m of deck and hits.
+    scrape = groan(r, 0.2, glide(0.2, 120, 240), 1.0, [(0, 0.5), (0.13, 1), (0.2, 0)], (420, 1100, 2100)) * 0.6
+    return room(r, mix(whoosh(r, 0.22, 160, 900, 0.7) * 0.9, scrape, at(door(r, 96, 0.9, 0.9), 0.12) * 1.1, at(smack(r, 0.07, 400, 7000, 0.012), 0.12)), "deck", 0.15)
 
 
 @sound("champions/breach_r", "ult")
 def hull_breach(r):
-    # Coils for 0.04 s, then flies flat with the ram hammering in and out every 0.19 s.
-    d = 0.95
-    burn = mix(fire(r, d, 1.6, [(0, 0), (0.07, 1), (0.6, 0.8), (d, 0)], 0.6) * 1.2, at(boom(r, 0.6, 125, 40, 0.15), 0.04))
-    hammer = mix(*[at(mix(strike(r, "iron", 165 + 12 * i, 0.3, 0.9, 0.25), thump(0.16, 150, 62, 0.04)), 0.14 + 0.19 * i) * (0.9 - 0.12 * i) for i in range(4)])
-    howl = plasma(r, d, glide(d, 98, 262, 0.8), 0.25, [(0, 0.2), (0.45, 1), (d, 0)], 9) * 0.55
-    return room(r, mix(rings(r, 131, 0.03, 0.18) * 1.1, burn, hammer, howl, whoosh(r, 0.7, 150, 950, 0.6, 0.8, 0.9) * 0.9), "hangar", 0.18)
+    # The rings wind up for 0.4 s, then he flies flat with the ram hammering in and out every 0.19 s.
+    d = 0.8
+    go = 0.4
+    wind = mix(rings(r, 98, 0.1, 0.3) * 1.2, sweep_filter(tone(glide(go, 62, 196), shape="saw"), glide(go, 300, 2400), 2.0, "lp") * line(go, (0, 0.1), (go, 1)) * 0.5)
+    burn = mix(fire(r, d, 1.6, [(0, 0), (0.07, 1), (0.5, 0.8), (d, 0)], 0.6) * 1.2, at(boom(r, 0.6, 125, 40, 0.15), 0.02))
+    hammer = mix(*[at(mix(strike(r, "iron", 165 + 12 * i, 0.3, 0.9, 0.25), thump(0.16, 150, 62, 0.04)), 0.08 + 0.19 * i) * (0.9 - 0.12 * i) for i in range(3)])
+    howl = plasma(r, d, glide(d, 98, 262, 0.8), 0.25, [(0, 0.2), (0.4, 1), (d, 0)], 9) * 0.55
+    return room(r, mix(wind, at(mix(burn, hammer, howl, whoosh(r, 0.7, 150, 950, 0.6, 0.8, 0.9) * 0.9), go)), "hangar", 0.18)
+
+
+@sound("champions/breach_grab", "land")
+def grab(r):
+    # Somebody is on the ram now.
+    return room(r, mix(thump(0.2, 160, 60, 0.05), strike(r, "plate", 180, 0.35, 0.6, 0.4), smack(r, 0.06, 350, 5000, 0.012), cloth(r, 0.2, 1.0) * 0.5), "deck")
+
+
+@sound("champions/breach_crash", "land")
+def crash(r):
+    # Clean through a wall: one crack, and the wall comes down behind him.
+    return room(r, mix(smack(r, 0.1, 450, 8000, 0.016) * 1.2, boom(r, 0.7, 120, 40, 0.16), tear(r, 0.4, 0.9) * 0.6, at(rubble(r, 1.0, 340, None, "plate"), 0.05)), "hangar", 0.18)
 
 
 @sound("champions/breach_r_land", "ult_land")
