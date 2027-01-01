@@ -520,6 +520,12 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 		var side := br._ident.get_combined_minimum_size()
 		if side.y > br._ident.get_parent().size.y or side.x > br._ident.custom_minimum_size.x + 0.5:
 			tight.append("%s page %s" % [br.champion().display_name, side])
+		# The skins under it stay in the window, whatever a look's text needs.
+		for skin: String in [""] + AccountProgress.skins_of(AccountProgress.current(), AccountProgress.voyager_id(br.champion())):
+			br.look_at_skin(skin)
+			await get_tree().process_frame
+			if br._page.get_combined_minimum_size().y > br.size.y + 0.5:
+				tight.append("%s skins %s" % [SkinCard.look_name(skin), br._page.get_combined_minimum_size()])
 		for slot in br._entries().size():
 			br._show_slot(slot)
 			if br._kit.get_combined_minimum_size().x > br._kit.custom_minimum_size.x + 0.5 or br._keys.get_combined_minimum_size().x > br._kit.custom_minimum_size.x - 20.0:
@@ -527,6 +533,13 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 		if br._drawer.get_combined_minimum_size().x + br._deed.get_combined_minimum_size().x > br._wall.size.x:
 			tight.append("%s drawer %s" % [br.champion().display_name, br._drawer.get_combined_minimum_size()])
 	_check(tight.is_empty(), "every Voyager fits the drawer and the page at 1280x720 (%s)" % ", ".join(tight))
+	br._say("Could not reach the account service. Try again in a moment.")
+	_check(br._status.is_visible_in_tree() and not br._skin_hint.visible and br._page.get_combined_minimum_size().y <= br.size.y + 0.5, "so does a message")
+	br._status.hide()
+	_check(br._skin_hint.visible and br._open.text == "Spend 1 Key?", "then the skin's text is back")
+	br._say("Could not reach the account service. Try again in a moment.")
+	br.look_at_skin("")
+	_check(br._skin_hint.visible and not br._status.visible, "and another skin's text isn't hidden by an old message")
 	await _set_window(SIZES[1])
 	br._show_slot(0)
 	br.select(at.call("epoch"))
