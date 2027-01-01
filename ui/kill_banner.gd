@@ -13,7 +13,7 @@ signal changed
 signal unplaced(text: String, team: int)
 
 const HEIGHT := 62.0
-const MAX_WIDTH := 500.0
+const MAX_WIDTH := 520.0
 const MIN_WIDTH := 320.0
 ## Seconds on screen for 2, 3, 4 and 5 kills in a row; a wipe counts as 4.
 const SHOW := [2.4, 2.8, 3.2, 3.8]
@@ -217,7 +217,7 @@ func _draw() -> void:
 	var right := size.x - LEAN
 	var x0 := right * 0.5 * (1.0 - open)
 	var x1 := right - x0
-	var art_end := right * 0.42
+	var art_end := right * 0.4
 	var team := Game.team_color(_shown.team)
 	var dark := Color(DarkRelay.VOID, 0.92)
 	_slab(x0, x1, 0.0, HEIGHT, dark, Color(DarkRelay.VOID, 0.72))
