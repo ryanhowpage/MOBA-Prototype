@@ -32,14 +32,15 @@ signal slot_sell_pressed(slot: int)
 ## An item was dragged from item slot `from` onto item slot `to` (both 0-5).
 signal slot_dropped(from: int, to: int)
 
-const SLOT_SIZE := Vector2(56, 64)
+const SLOT_SIZE := Vector2(48, 60)
 ## Height of the number row, and of the strip's band under the picture.
-const NUMBERS_H := 17.0
-const STRIP_BAND := 6.0
+const NUMBERS_H := 15.0
+const STRIP_BAND := 5.0
 ## Side of the square picture between them.
 const PICTURE := SLOT_SIZE.y - NUMBERS_H - STRIP_BAND
-const SEPARATION := 4
+const SEPARATION := 3
 ## Size of the whole grid (three item columns plus the ward column, two rows).
+## Its wells are in the console's picture (tools/match_console/bake.py).
 const GRID_SIZE := Vector2(SLOT_SIZE.x * 4 + SEPARATION * 3, SLOT_SIZE.y * 2 + SEPARATION)
 const COL_EMPTY := Color(1, 1, 1, 0.35)
 const COL_QUEST := DarkRelay.GOLD
@@ -240,7 +241,7 @@ func _make_slot(slot: int) -> Dictionary:
 func _number_label() -> Label:
 	var l := Label.new()
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
+	l.add_theme_font_size_override("font_size", 12)
 	l.add_theme_color_override("font_outline_color", Color(0, 0, 0))
 	l.add_theme_constant_override("outline_size", 4)
 	return l

@@ -56,7 +56,7 @@ func _ready() -> void:
 		_pins.append(b)
 	_next = Button.new()
 	_next.focus_mode = Control.FOCUS_NONE
-	_next.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
+	_next.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL)
 	_next.custom_minimum_size = Vector2(0, PIN_SIZE)
 	_next.clip_text = true
 	_next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
