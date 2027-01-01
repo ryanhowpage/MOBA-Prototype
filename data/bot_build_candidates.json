@@ -831,51 +831,50 @@
       "recommended": true
     },
     {
-      "id": "e35e85e5e73b8348",
+      "id": "3a32d71647c0fe82",
       "items": [
         "pathfinders_pouch",
-        "roaming_greaves",
-        "last_stand_aegis",
+        "plated_greaves",
         "bulwark_plate",
-        "quench_anchor",
+        "coolant_halo",
         "signal_jammer",
-        "frostbound_hull"
-      ],
-      "recommended": false
-    },
-    {
-      "id": "06178c087009b1aa",
-      "items": [
-        "pathfinders_pouch",
-        "plated_greaves",
-        "charge_beacon",
-        "inertia_plating",
-        "gravlock_bulwark",
-        "last_stand_aegis",
-        "reactive_ablative"
-      ],
-      "recommended": false
-    },
-    {
-      "id": "76399a45f2a6ee2d",
-      "items": [
-        "pathfinders_pouch",
-        "plated_greaves",
-        "bulwark_plate",
-        "last_stand_aegis",
-        "leech_furnace",
         "unyielding_core"
       ],
       "recommended": false
     },
     {
-      "id": "a91ae02f4cb2544e",
+      "id": "330eea4f295f7b68",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "resonant_chime",
+        "unyielding_core",
+        "reactive_ablative"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "437b7b691b97239c",
       "items": [
         "pathfinders_pouch",
         "plated_greaves",
         "bulwark_plate",
-        "last_stand_aegis",
-        "sword_of_snow",
+        "nightfall_shard",
+        "signal_jammer",
+        "unyielding_core"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "35242d9b0a5df664",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "bulwark_plate",
+        "nova_lattice",
+        "signal_jammer",
         "unyielding_core"
       ],
       "recommended": false
@@ -5354,31 +5353,6 @@
       "recommended": true
     },
     {
-      "id": "806f4f53ef7cf4a1",
-      "items": [
-        "pathfinders_pouch",
-        "plated_greaves",
-        "faraday_shroud",
-        "reservoir_plating",
-        "signal_jammer",
-        "reactive_ablative"
-      ],
-      "recommended": false
-    },
-    {
-      "id": "4beea405f18e4426",
-      "items": [
-        "pathfinders_pouch",
-        "roaming_greaves",
-        "recovery_matrix",
-        "lifeline_rig",
-        "bulwark_plate",
-        "signal_jammer",
-        "slipstream_mantle"
-      ],
-      "recommended": false
-    },
-    {
       "id": "188d0ae502e24754",
       "items": [
         "pathfinders_pouch",
@@ -5399,6 +5373,32 @@
         "zerus_blade",
         "signal_jammer",
         "wellspring_orb",
+        "frostbound_hull"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "9f5d4ca89a484e43",
+      "items": [
+        "pathfinders_pouch",
+        "plated_greaves",
+        "charge_beacon",
+        "inertia_plating",
+        "gravlock_bulwark",
+        "unyielding_core",
+        "overflow_vessel"
+      ],
+      "recommended": false
+    },
+    {
+      "id": "5b686c33a5474dc0",
+      "items": [
+        "iron_buckler",
+        "focus_greaves",
+        "snare_dynamo",
+        "bulwark_plate",
+        "signal_jammer",
+        "ion_lance",
         "frostbound_hull"
       ],
       "recommended": false

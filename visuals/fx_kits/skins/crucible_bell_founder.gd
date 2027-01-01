@@ -53,12 +53,29 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			FireRock.chime(root, 1.9 * sc, 3, 0.6)
 
 
-## Ladle Sweep: the metal goes out first and the note rolls after it.
-func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
-	var r: float = area.radius
-	_wave(root, r * 0.28, r * 0.76, 0.8, 0.8)
-	FireRock.chime(root, r, 3, 0.55, 0.35, 0.04)
-	FlameFx.light(root, LAVA, FlameFx.ring(9, r * 0.62, 0.6, 0.7, 0.10), 0.5)
+func metal() -> Array:
+	return LAVA
+
+
+## Ladle Sweep: small bells hang along both edges and ring one after another.
+func strip_dress(z: CrucibleKit.Strip, _rec: Dictionary, life: float) -> void:
+	var spots := strip_row(z, 4, Vector3.ONE)
+	PropFx.play(z, FireRock.bell(), spots.size(), life, z.length() + 1.0, func(i: int, t: float) -> Transform3D:
+		var turn := fposmod(t * 1.1 - i / float(spots.size()), 1.0)
+		var tilt := Basis(z.dir, 0.5 * sin(turn * 26.0) * exp(-turn * 6.0))
+		return Transform3D(tilt * Basis.from_scale(Vector3.ONE * 0.42 * PropFx.pop(t - 0.03 * i, life, 0.14)), spots[i][0].origin + Vector3(0, 0.55, 0)), {"rough": 0.3, "metal": 0.7})
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	super.moment(what, ev, u, target, root, rec)
+	FireRock.chime(root, 1.4, 3, 0.5, 0.4)
+
+
+## The bell swings into them.
+func burst_pieces(root: Node3D, way: Vector3) -> void:
+	PropFx.play(root, FireRock.bell(), 1, 0.6, 3.0, func(_i: int, t: float) -> Transform3D:
+		var swing := 1.1 * sin(minf(t * 9.0, PI * 0.5)) * exp(-maxf(t - 0.2, 0.0) * 4.0)
+		return Transform3D(Basis(way.cross(Vector3.UP), -swing) * Basis.from_scale(Vector3.ONE * 0.95 * PropFx.pop(t, 0.6)), Vector3(0, 1.5, 0) - way * 0.6), {"rough": 0.3, "metal": 0.7})
 
 
 ## Forge Ward: a bell is lowered over the ally, only its ribs, so they show,

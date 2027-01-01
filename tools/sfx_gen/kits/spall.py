@@ -63,6 +63,12 @@ def hot_seam(r):
     return room(r, mix(bolt(r, 480) * 0.6, drill(r, d, line(d, (0, 9), (0.4, 31), (d, 26)), 0.6, [(0, 0.3), (0.25, 1), (0.6, 0.6), (d, 0)]) * 1.0, at(mix(ignite(r, 0.45, 1.1), fire(r, 0.9, 0.9, [(0, 1), (0.9, 0)]) * 0.8, thud(0.3, 130, 50, 0.08)), 0.13), at(ice_crack(r, 0.2, 800, 1.2, 7), 0.12) * 0.6), "deck")
 
 
+@sound("champions/spall_splinter", "hit", 2)
+def splinter(r):
+    # Full of cracks, the far side lets go: a snap, then shards skating off.
+    return room(r, mix(thud(0.12, 210, 90, 0.03) * 0.8, ice_crack(r, 0.12, 1500, 1.1, 5) * 0.9, at(scree(r, 0.4, 1900), 0.04) * 0.7, at(strike(r, "glass", 1760, 0.3, 0.9, 0.18), 0.02) * 0.5), "tight")
+
+
 @sound("champions/spall_r", "ult")
 def mother_lode(r):
     # The charge goes up at 0.07 s; the deck shakes until the vein comes out of it at 0.8 s.

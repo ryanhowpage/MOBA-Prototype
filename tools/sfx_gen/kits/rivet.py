@@ -93,6 +93,25 @@ def work_hardened(r):
     return room(r, mix(puff(r, 0.07, 3000) * 0.6, at(driver(r, 0.72, 0.8), 0.03) * 0.8, at(strike(r, "steel", 1250, 0.4, 0.9, 0.3), 0.035) * 0.35), "tight")
 
 
+@sound("champions/rivet_nail", "land")
+def nailed_down(r):
+    # Three rivets go all the way through, one after another, and the plate rings.
+    three = mix(*[at(driver(r, 0.95 + 0.1 * i, 1.1) * (0.85 + 0.12 * i), 0.055 * i) for i in range(3)])
+    return room(r, mix(three, at(strike(r, "plate", 142, 0.9, 0.8, 0.9), 0.12) * 0.8, at(gas(r, 0.5, 3000, 0.8, [(0, 1), (0.5, 0)]), 0.13) * 0.4), "deck")
+
+
+@sound("champions/rivet_vent", "soft")
+def still_going(r):
+    # Both vents open again: he isn't done.
+    return room(r, mix(puff(r, 0.2, 1700), at(puff(r, 0.16, 2000), 0.09) * 0.8, driver(r, 1.4, 0.2) * 0.25), "deck")
+
+
+@sound("champions/rivet_break", "soft")
+def break_time(r):
+    # The pressure runs out of the driver, and the last rivet drops.
+    return room(r, mix(gas(r, 0.8, glide(0.8, 2400, 600), 0.8, [(0, 1), (0.25, 0.6), (0.8, 0)]), at(strike(r, "steel", 1900, 0.16, 0.9, 0.14), 0.42) * 0.5, at(strike(r, "steel", 2100, 0.14, 0.9, 0.12), 0.55) * 0.3), "deck")
+
+
 @sound("champions/rivet_fall", "land")
 def fall(r):
     # His death: the driver slides out of his hand and lands at 1.0 s, he follows at 1.1 s, the air runs out.

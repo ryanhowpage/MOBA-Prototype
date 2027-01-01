@@ -26,6 +26,8 @@ var mirror_moves := true
 var model: ChampionModel = null
 var _last_source_pos := Vector3.INF
 var _model_last_pos := Vector3.INF
+## Seconds it still moves with the weight of the Voyager it copies.
+var _twin_left := 0.6
 var mana_share := -1.0  # Negative means the copied Voyager has no mana bar.
 var _level := 1
 var _name := ""
@@ -224,6 +226,16 @@ func _simulate(delta: float) -> void:
 		_last_source_pos = source.global_position
 
 
+## The Voyager in sight that this is a copy of, while both face the same way;
+## null when there is none. Clients aren't told whose copy it is.
+func _twin() -> Champion:
+	for c in Game.voyagers:
+		if is_instance_valid(c) and c.alive and c.team == team and c.data == data and c.is_visible_in_tree() \
+				and c.model != null and c.model.weight != null and absf(angle_difference(c.rotation.y, rotation.y)) < 0.05:
+			return c
+	return null
+
+
 func _process(delta: float) -> void:
 	super._process(delta)
 	if model != null and alive:
@@ -236,7 +248,19 @@ func _process(delta: float) -> void:
 		_model_last_pos = pos
 		if SkinKit.match_form(self):
 			_show_as_copy()
-		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
+		# A body UltImpact holds catches up after; the walk goes by real time.
+		var paced := model.paced(delta)
+		model.watch_hits(self, paced)
+		_twin_left -= delta
+		# It may stand for a moment first: online its first step comes late.
+		var twin := _twin() if _twin_left > 0.45 or (_twin_left > 0.0 and speed > MoveWeight.GOING) else null
+		if twin != null:
+			if model.weight == null:
+				model.weight = MoveWeight.new()
+			model.weight.take_after(twin.model.weight, global_position, rotation.y)
+		else:
+			model.watch_walk(self, delta, not knocked and not is_stunned())
+		model.update_state(paced, speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
 ## Breaking it: gone at once, with a shimmer, and no reward (no unit_died).

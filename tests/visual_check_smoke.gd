@@ -9,6 +9,7 @@ class Actor extends Node3D:
 	var data: ChampionData
 	var team := Game.TEAM_RED
 	var alive := true
+	var kit = null
 
 
 class Fog extends RefCounted:
@@ -103,7 +104,7 @@ func _run() -> void:
 	var caster := Actor.new()
 	Game.world.add_child(caster)
 	for spec in [["klaxon", "R", 5.0], ["drydock", "R", 5.0], ["roche", "R", 7.0],
-			["ballast", "W", 3.0], ["breach", "E", 0.0], ["spall", "E", 0.0]]:
+			["ballast", "W", 3.0], ["spall", "E", 0.0]]:
 		if Held.out(spec[0]):
 			continue
 		caster.data = load("res://data/%s.tres" % spec[0])
