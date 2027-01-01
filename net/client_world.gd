@@ -278,6 +278,8 @@ func _boot() -> void:
 	_finish_loading(loading)
 	_build_screen = null
 	_started = true
+	if not watching and not net.replaying:
+		MatchIntro.begin(_hud)
 
 
 ## No waves and no bots here: the server runs the match.

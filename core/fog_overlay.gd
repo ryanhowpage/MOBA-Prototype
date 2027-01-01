@@ -44,6 +44,8 @@ var _mask_for: SightBlockers = null
 static var tinted: Array = []
 ## No fog is drawn while the match ending shows both bases (visuals/match_ending.gd).
 static var lifted := false
+## How much of the fog is drawn, 0 to 1: it comes back softly after the match intro.
+static var share := 1.0
 
 ## Works out what the team sees: fog_lit(p) is 1 where ground point p is in
 ## sight and 0 where it isn't. Runs once per refresh, for the sight picture
@@ -322,7 +324,7 @@ func _process(delta: float) -> void:
 	if vt != _viewer:
 		_viewer = vt
 		_snap = 3
-	_send(fog_alpha)
+	_send(fog_alpha * share)
 	_since += delta
 	if _since >= SIGHT_REFRESH or _snap > 0:
 		_refresh(vt)

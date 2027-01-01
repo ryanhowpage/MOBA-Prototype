@@ -164,6 +164,7 @@ const EFFECTS := [
 	["lost_health", "Lost Health On Bars", "Health a Voyager just lost stays on the bar for a moment as a pale chunk."],
 	["ready_glow", "Ability Ready Glow", "Abilities and spells light up when they come off cooldown, and your ultimate glows while it is ready."],
 	["minion_looks", "Later Minion Looks", "Later waves wear heavier plating and carry bigger weapons. Changes from the next wave on. Super minions keep their own look."],
+	["match_intro", "Match Intro", "The short flight over the map to your team at the start of a match. Any key or click skips it."],
 	["match_ending", "Match End Scene", "The short scene of the losing base coming down and the winning team. Off, the results open right away."],
 	["voyager_materials", "Voyager Materials", "Cloth, leather, scratched metal and stains on Voyagers, in matches and close up in the menus. A match keeps what it began with."],
 	["brush_sway", "Parting Brush", "Brush opens round whoever walks through it. Needs Map Atmosphere."],
