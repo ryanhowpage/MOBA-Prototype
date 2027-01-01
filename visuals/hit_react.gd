@@ -95,7 +95,7 @@ func clear() -> void:
 ## model is posed.
 func watch(u: Unit, m: ChampionModel, delta: float) -> void:
 	# What fog hid can't be known: start afresh when it comes back.
-	if not u.alive or not u.is_visible_in_tree():
+	if not Display.effect("hit_reactions") or not u.alive or not u.is_visible_in_tree():
 		if _hp >= 0.0 or active():
 			clear()
 		return

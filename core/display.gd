@@ -15,6 +15,8 @@ signal ability_light_changed(on: bool)
 signal map_atmosphere_changed(on: bool)
 signal splash_motion_changed(on: bool)
 signal mode_changed(mode: int)
+## A switch of EFFECTS changed (key, on).
+signal effect_changed(key: String, on: bool)
 signal brightness_changed(value: float)
 signal antialiasing_changed(level: int)
 ## A Settings > Camera option was switched (key, on).
@@ -146,7 +148,30 @@ const CAMERA_OPTIONS := [
 const PORTRAIT_PLACES := ["minimap", "left", "right"]
 const PORTRAIT_PLACE_NAMES := ["Above Minimap", "Left Edge", "Right Edge"]
 
+## Settings (F10) > Video > Visual Effects: one switch per effect, all on by
+## default: [key, checkbox text, tooltip]. Read with effect(key) where the
+## effect starts its work, so that off costs nothing. What a player needs to
+## read a fight (health, warnings, status signs) never depends on one. The
+## last three also need Map Atmosphere (map_effect).
+const EFFECTS := [
+	["hit_reactions", "Hit Reactions", "Voyagers flinch when a solid hit lands and stagger when something heavy does."],
+	["move_weight", "Movement Weight", "Voyagers lean into turns, push off, brake, and aim at their target while their legs keep running."],
+	["status_bodies", "Ice And Fire On Voyagers", "Ice crusts over frozen Voyagers and flames rise off burning ones. Off, the signs over their heads still show both."],
+	["floor_marks", "Floor Marks", "Big abilities leave scorch, cracks or frost on the floor for a few seconds."],
+	["tower_damage", "Tower Damage", "Towers crack, burn and lean as they lose health. Off, their health bars still show it."],
+	["lost_health", "Lost Health On Bars", "Health a Voyager just lost stays on the bar for a moment as a pale chunk."],
+	["ready_glow", "Ability Ready Glow", "Abilities and spells light up when they come off cooldown, and your ultimate glows while it is ready."],
+	["minion_looks", "Later Minion Looks", "Later waves wear heavier plating and carry bigger weapons. Changes from the next wave on. Super minions keep their own look."],
+	["match_ending", "Match End Scene", "The short scene of the losing base coming down and the winning team. Off, the results open right away."],
+	["voyager_materials", "Voyager Materials", "Cloth, leather, scratched metal and stains on Voyagers, in matches and close up in the menus. Changes on the next Voyager that loads."],
+	["brush_sway", "Parting Brush", "Brush opens round whoever walks through it. Needs Map Atmosphere."],
+	["snow_prints", "Snow Footprints", "Footprints in The Spire's snow. Needs Map Atmosphere."],
+	["base_life", "Base Crews And Ships", "Crews, cranes and passing ships outside the bases. Needs Map Atmosphere."],
+]
+
 var mode := MODE_WINDOWED
+## The EFFECTS that are switched off, as a set of keys.
+var effects_off := {}
 ## One of PORTRAIT_PLACES: a row above the minimap, or a column on the left
 ## or right edge of the screen.
 var portrait_place := "minimap"
@@ -541,6 +566,44 @@ func set_camera_option(key: String, on: bool) -> void:
 	camera_option_changed.emit(key, on)
 
 
+## True when the effect `key` of EFFECTS is on.
+func effect(key: String) -> bool:
+	return not effects_off.has(key)
+
+
+## The same for an effect that is part of the map's atmosphere.
+func map_effect(key: String) -> bool:
+	return map_atmosphere and not effects_off.has(key)
+
+
+## Switches an effect of EFFECTS and saves it.
+func set_effect(key: String, on: bool) -> void:
+	if on == effect(key) or not EFFECTS.any(func(row: Array) -> bool: return row[0] == key):
+		return
+	if on:
+		effects_off.erase(key)
+	else:
+		effects_off[key] = true
+	save_settings()
+	effect_changed.emit(key, on)
+
+
+## Everything under Settings > Video > Visual Effects at once.
+func set_all_effects(on: bool) -> void:
+	_hold_save = true
+	for row in EFFECTS:
+		set_effect(row[0], on)
+	set_map_atmosphere(on)
+	set_map_detail(on)
+	set_ability_light(on)
+	set_splash_motion(on)
+	set_menu_camera(on)
+	set_kill_banners(on)
+	set_camera_option("screen_impact", on)
+	_hold_save = false
+	save_settings()
+
+
 ## Read each setting independently so one malformed entry cannot stop loading.
 static func setting(cfg: ConfigFile, section: String, key: String, fallback: Variant) -> Variant:
 	var value = cfg.get_value(section, key, fallback)
@@ -584,6 +647,10 @@ func load_settings() -> void:
 	map_detail = bool(setting(cfg, "display", "map_detail",
 		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	MapPaint.show_detail(map_detail)
+	effects_off.clear()
+	for row in EFFECTS:
+		if not bool(setting(cfg, "effects", row[0], true)):
+			effects_off[row[0]] = true
 	perf_counter = bool(setting(cfg, "display", "perf_counter", true))
 	# "ui_scale_pick" replaced "ui_scale" when Auto became the default: an old
 	# 100% (the old default) becomes Auto, any other old pick is kept.
@@ -620,7 +687,13 @@ func load_settings() -> void:
 	team_colors_changed.emit()
 
 
+## True while many settings change at once, which are then saved together.
+var _hold_save := false
+
+
 func save_settings() -> void:
+	if _hold_save:
+		return
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "fps_cap", fps_cap)
 	cfg.set_value("display", "vsync", vsync)
@@ -638,6 +711,8 @@ func save_settings() -> void:
 	cfg.set_value("display", "mode", mode)
 	cfg.set_value("display", "brightness", brightness)
 	cfg.set_value("display", "antialiasing", antialiasing)
+	for row in EFFECTS:
+		cfg.set_value("effects", row[0], effect(row[0]))
 	cfg.set_value("combat_text", "damage_numbers", damage_numbers)
 	cfg.set_value("combat_text", "gold_popups", gold_popups)
 	cfg.set_value("combat_text", "kill_effects", kill_effects)

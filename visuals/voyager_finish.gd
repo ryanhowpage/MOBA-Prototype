@@ -44,7 +44,7 @@ static var _studio: Sky
 ## Dresses `m`'s sculpted body for a close view. Call it after the model is
 ## made, and again after its body changes (ChampionModel.set_form does).
 static func close_up(m: ChampionModel) -> void:
-	if not enabled or m == null or m.sculpted == null or not _drawn():
+	if not is_on() or m == null or m.sculpted == null or not _drawn():
 		return
 	m.close_view = true
 	var body := m.sculpted.body
@@ -57,6 +57,10 @@ static func close_up(m: ChampionModel) -> void:
 	for s in roles.size():
 		if kinds[s] != -1:
 			body.set_surface_override_material(s, _dressed(body.get_surface_override_material(s)))
+
+
+static func is_on() -> bool:
+	return enabled and Display.effect("voyager_materials")
 
 
 static func _drawn() -> bool:
@@ -232,7 +236,7 @@ vec3 studio(vec3 d) {
 ## Lets metal and visors in `env`'s world mirror the studio. The background
 ## and the soft light stay as they are.
 static func reflect(env: Environment) -> void:
-	if not enabled:
+	if not is_on():
 		return
 	if _studio == null:
 		_studio = Sky.new()
@@ -251,7 +255,7 @@ static func reflect(env: Environment) -> void:
 ## doesn't crawl over a swinging hammer, and costs one texture read. Glowing
 ## parts, visors and paint with a pattern of its own stay as they are.
 static func wear(m: ChampionModel) -> void:
-	if not enabled or m.sculpted == null or not _drawn():
+	if not is_on() or m.sculpted == null or not _drawn():
 		return
 	var body := m.sculpted.body
 	var roles: PackedStringArray = body.mesh.get_meta("roles", PackedStringArray())

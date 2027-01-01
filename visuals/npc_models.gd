@@ -87,6 +87,9 @@ static func lane_creep(kind: String, team_color: Color, look := 0) -> Node3D:
 	if kind not in ["caster", "cannon"]:
 		kind = "melee"
 	look = clampi(look, 0, CREEP_LOOKS.size() - 1)
+	# A super minion really is stronger, so its look is never switched off.
+	if look != CREEP_LOOKS.size() - 1 and not Display.effect("minion_looks"):
+		look = 0
 	var key := [&"lane", kind, team_color, look]
 	var m := _instance(key)
 	if m == null:

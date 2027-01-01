@@ -162,7 +162,7 @@ static func aims(voyager_id: String, a: AbilityData) -> bool:
 ## model is posed. `walking` is false while something else moves or holds it.
 func watch(u: Unit, m: ChampionModel, delta: float, walking: bool) -> void:
 	# What fog hid can't be known: start afresh when it comes back.
-	if not u.alive or not u.is_visible_in_tree() or m.dying or not enabled:
+	if not enabled or not Display.effect("move_weight") or not u.alive or not u.is_visible_in_tree() or m.dying:
 		if _yaw != INF:
 			clear()
 		return

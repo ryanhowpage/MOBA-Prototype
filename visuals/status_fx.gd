@@ -315,6 +315,11 @@ func _process(delta: float) -> void:
 func _dress_body() -> void:
 	if not (unit is Champion or unit is Decoy or unit is Afterimage):
 		return
+	if not Display.effect("status_bodies"):
+		if is_instance_valid(_body):
+			_body.queue_free()
+		_body = null
+		return
 	var cold := StatusBody.cold_of(unit)
 	var burning: bool = _sample.has("burn")
 	# A skin that changes form drops its old body, and this with it.
