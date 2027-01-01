@@ -209,6 +209,12 @@ func _ready() -> void:
 	light.set_pressed_no_signal(Display.ability_light)
 	light.toggled.connect(Display.set_ability_light)
 	_toggle_row(video, light)
+	var splashes := CheckBox.new()
+	splashes.text = "Animated Splash Art"
+	splashes.tooltip_text = NewContent.tag_feature("Voyagers breathe, capes sway and lights move in the splash art of Voyager select, the menus and the loading screen. Turn off for still pictures. It starts off on computers without a separate graphics card.", "splash_motion")
+	splashes.set_pressed_no_signal(Display.splash_motion)
+	splashes.toggled.connect(Display.set_splash_motion)
+	_toggle_row(video, splashes)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -232,6 +238,7 @@ func _ready() -> void:
 		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 		detail.set_pressed_no_signal(Display.map_detail)
 		light.set_pressed_no_signal(Display.ability_light)
+		splashes.set_pressed_no_signal(Display.splash_motion)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale
 		counter.set_pressed_no_signal(Display.perf_counter)

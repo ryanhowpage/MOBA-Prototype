@@ -1,6 +1,11 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2027-01-04","title":"Splash art that moves","notes":[
+			"Graphics: Splash art now moves for every Voyager and skin. Voyagers breathe, capes and hair sway, lights and fire flicker, and clouds drift behind them. You see it on the loading screen, on The Spire's cards and in the Collection.",
+			"Voyager select now shows the moving splash art of the Voyager you picked, next to its description.",
+			"Settings > Video has a new Animated Splash Art box. Turn it off for still pictures. It starts turned off on computers without a separate graphics card."
+		]},
 		{"date":"2026-12-31","title":"Better swings and deaths, steadier health bars and cleaner visuals: full melee swings, bodies that rest on the floor, true after-images, clearer warnings and healing circles, sharper menus, Title Case labels, lane shadows and ability light, and a game that runs lighter","notes":[
 			"Graphics: Lanes now show shadows. Voyagers, minions and towers stand on the ground instead of floating over it, and the sun has moved so you see more of each shadow.",
 			"Graphics: Abilities and fires now light up the ground around them. Voyagers stay as dark as before, so they stand out more. An effect hidden by fog of war gives no light. You can turn it off with Ability Light under Settings > Video.",
