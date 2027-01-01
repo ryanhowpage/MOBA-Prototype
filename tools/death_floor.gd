@@ -15,7 +15,15 @@ const INTENTIONAL := [
 	"lodestar_aurora", "sable_jackal_of_the_dead",
 	# They rest on what they left on the floor: a museum sign, a pencil.
 	"regolith_bone_digger", "truss_master_builder",
+	# She goes down like a ship, to the waterline.
+	"broadside_ship_of_the_line",
+	# They fold up into the floor: a cone, legs or a quilt goes under, and
+	# lifting the whole body for it would leave it standing in the air.
+	"infall", "stoker_walking_volcano", "torpor_queen_of_dreams", "matriarch_coral_reef",
 ]
+## Power down into a low box as they are: raised, Compactor would stay too tall,
+## and Hoo-Ahn's fall never puts the root back, so a lift would pile up.
+const UNLIFTED := ["compactor", "hoo_ahn"]
 const STEP := 1.0 / 60.0
 var points := {}
 
@@ -81,7 +89,7 @@ func run() -> void:
 		var v: String = id if roster[id] == "" else roster[id]
 		if args.size() > int(bake) and not args.has(v) and not args.has(id):
 			continue
-		if id in INTENTIONAL:
+		if id in INTENTIONAL or (bake and v in UNLIFTED):
 			continue
 		var skin: String = "" if v == id else id
 		var kit := SkinKit.of(skin)

@@ -174,9 +174,9 @@ func _cut(free: float) -> void:
 	leg_r.rotation.x += rear
 	leg_l.rotation.x -= front
 	leg_l.position.y += 0.135 * sin(PI * plant) + hip_height * cos(front) + 0.08 * sin(front) - height
-	_arm(arm_l, Vector3(-1.74, 0.0, 0.44), draw * free)
-	_arm(arm_r, Vector3(-1.74, 0.0, -0.44), draw * free)
-	torso.rotation.x += 0.46 * draw * free
+	_arm(arm_l, Vector3(-1.62, 0.0, 0.41), draw * free)
+	_arm(arm_r, Vector3(-1.62, 0.0, -0.41), draw * free)
+	torso.rotation.x += 0.5 * draw * free
 	var twist := -side * (0.86 + 0.08 * through)
 	var chest := Basis(Vector3.RIGHT, 1.22) * Basis(Vector3.UP, twist)
 	var sweep := -side * (0.115 + 0.85 * through)
