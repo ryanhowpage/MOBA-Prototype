@@ -100,7 +100,6 @@ func open() -> void:
 	_aim()
 	_cam.make_current()
 	FogOverlay.lifted = true
-	_add_model()
 
 
 func close() -> void:
@@ -170,7 +169,9 @@ func _process(_delta: float) -> void:
 	_aim()
 
 
-## One model a frame, the one in front first.
+## One model a frame, the one in front first. None in open() itself: building
+## the results already takes that frame, and the HUD's move to another layer
+## opens the scene twice.
 func _add_model() -> void:
 	var i := _models.size()
 	var who: Dictionary = _cast[i]

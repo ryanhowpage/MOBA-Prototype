@@ -128,8 +128,14 @@ func _delta() -> void:
 	await get_tree().process_frame
 	_check(_core(2) == null and e._gone.size() > 1 and e._falls.size() == e._gone.size(), "its %d buildings have left the match and still fall" % e._gone.size())
 	await _until(func() -> bool: return e._t > MatchEnding.SKIP_AFTER + 0.1)
+	ResultsStage.enabled = true
 	_space()
 	_check(MatchEnding.playing == null and hud._post_game != null, "Space goes straight to the results")
+	var stage := hud._post_game.summary.stage
+	_check(stage.is_open() and stage._cam.current and stage._models.is_empty(), "the results' scene is open and builds no Voyager in that same frame")
+	_check(await _until(func() -> bool: return stage._models.size() == stage._cast.size()) and stage._cast.size() == 3 and not stage._models.has(null), "its three Voyagers follow, one a frame")
+	stage.close()
+	ResultsStage.enabled = false
 
 	print("\n== No ending")
 	var net := DedicatedServer.new()
