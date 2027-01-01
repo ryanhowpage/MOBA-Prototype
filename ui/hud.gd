@@ -774,10 +774,11 @@ func _place_portraits() -> void:
 		_:
 			var s := AllyPortraits.SIZE
 			var bottom := _minimap.offset_top - MatchConsole.MAP_FRAME - 4.0
+			var edge := MatchConsole.MAP_EDGE
 			if Display.minimap_side == "left":
-				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, 6, bottom - s.y, 6 + s.x, bottom)
+				_anchor(_portraits, 0.0, 1.0, 0.0, 1.0, edge, bottom - s.y, edge + s.x, bottom)
 			else:
-				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -6 - s.x, bottom - s.y, -6, bottom)
+				_anchor(_portraits, 1.0, 1.0, 1.0, 1.0, -edge - s.x, bottom - s.y, -edge, bottom)
 
 
 ## Half the width of the announcements under the score bar: FEED_WIDE, or less
