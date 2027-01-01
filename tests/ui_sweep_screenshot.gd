@@ -46,7 +46,6 @@ func _begin() -> void:
 		await _shot(sz, "02_play")
 		menu._show_single_maps()
 		await _shot(sz, "03_single_maps")
-		menu._single_map.hide()
 		menu._show_list()
 		menu._show_join()
 		await _shot(sz, "05_online")

@@ -33,9 +33,8 @@ func _check(ok: bool, what: String) -> void:
 func _check_clip_caption(art: MenuKeyArt, when: String) -> void:
 	var caption := art._caption.get_global_rect()
 	var window := get_viewport().get_visible_rect()
-	_check(window.encloses(caption) and caption.position.x >= window.size.x * 0.62
-		and is_equal_approx(caption.end.x, window.end.x - 24.0),
-		"Fight Clips caption %s stays clear of the backing and 24 px from the right edge (%s in %s)" % [when, caption, window])
+	_check(window.encloses(caption) and is_equal_approx(caption.get_center().x, window.get_center().x) and caption.end.y > window.end.y - 12.0,
+		"Fight Clips caption %s is in the middle of the bottom edge (%s in %s)" % [when, caption, window])
 
 
 func _frames(n: int) -> void:
@@ -83,17 +82,11 @@ func _begin() -> void:
 	_check(scene.get_index() < menu._menu_center.get_index(), "the 3D scene sits under the menu")
 	var first := scene.hero()
 	_check(first != null and scene._hero != null, "a featured Voyager stands on the pedestal")
-	var caption := scene._caption.text
-	_check(caption.begins_with("Featured Voyager") and first != null and first.display_name in caption,
-		"the caption names the featured Voyager (%s)" % caption)
-	var lower := PackedStringArray()
-	for w in caption.split(" "):
-		if w != "" and w[0] != w[0].to_upper():
-			lower.append(w)
-	_check(lower.is_empty(), "the caption is Title Case (%s)" % ", ".join(lower))
+	_check(first != null and menu._main_box.named() == first.display_name and menu._main_box._what.text.begins_with("Featured Voyager"),
+		"the plate names the featured Voyager (%s, %s)" % [menu._main_box._who.text, menu._main_box._what.text])
 	_check(scene._flanks.size() == 2, "two more Voyagers stand behind it")
 	var quit := menu.find_child("QuitButton", true, false) as Button
-	_check(quit != null and quit.text == "Quit", "the menu has a Quit button")
+	_check(quit != null and quit.icon != null and quit.tooltip_text == "Quit", "the bar has a Quit button")
 	if quit != null:
 		var box := quit.get_theme_stylebox("normal") as ShipBox
 		_check(box != null and box.part == &"button",
@@ -127,7 +120,7 @@ func _begin() -> void:
 	_check(art != null, "Fight Clips swaps in the clip background")
 	if art != null:
 		art.set_process(false)
-		var bottom := art.get_child(art._band.get_index() + 1) as TextureRect
+		var bottom := art.get_child(art._caption.get_index() - 1) as TextureRect
 		_check(bottom != null and art._clips.size() > 0, "Fight Clips has a bottom shade and a playable clip")
 		if bottom != null and art._clips.size() > 0:
 			# Headless starts at 64 x 64. Exercise two real menu sizes.
@@ -137,9 +130,9 @@ func _begin() -> void:
 			for change in range(1, 5):
 				art._next()
 				var front := art._front.get_index()
-				_check(art._back.get_index() < front and front < art._band.get_index()
+				_check(art._back.get_index() < front
 					and front < bottom.get_index() and front < art._caption.get_index(),
-					"Fight Clips change %d keeps the new clip above the old one and below both shades and the caption" % change)
+					"Fight Clips change %d keeps the new clip above the old one and below the shade and the caption" % change)
 				await get_tree().create_timer(MenuKeyArt.FADE + 0.1).timeout
 				_check_clip_caption(art, "change %d" % change)
 			get_window().size = Vector2i(1920, 1080)

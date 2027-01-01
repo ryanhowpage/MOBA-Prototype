@@ -148,7 +148,7 @@ func _menu() -> void:
 	await _frames()
 	_check(menu._start_here.is_visible_in_tree() and menu._play_box.get_child(0) == menu._start_here, "Start Here is on top of Play")
 	_check(menu._start_here._line.text == "The Basics, Then Your First Match", "Start Here says what it starts")
-	_check(menu._tutorial_button.is_visible_in_tree() and menu._practice_button.is_visible_in_tree() and menu._play_back.is_visible_in_tree(), "Tutorial, Practice Range and Back stay")
+	_check(menu._tutorial_button.is_visible_in_tree() and menu._practice_button.is_visible_in_tree(), "Tutorial and Practice Range stay")
 	PlayerProfile.finish_lesson("basics", "rime")
 	FirstMatches._save({"first_match": 3})
 	menu._mark_tutorial()
@@ -156,7 +156,7 @@ func _menu() -> void:
 	menu._played_before.pressed.emit()
 	await _frames()
 	_check(FirstMatches.stage() == 0 and menu._start_here.get_parent() == null, "I've Played Before ends the plan")
-	_check(menu._play_box.visible and menu._practice_button.get_parent() == menu._play_box and menu._play_back.get_index() == menu._play_box.get_child_count() - 1, "the normal Play list is back")
+	_check(menu._play_box.is_visible_in_tree() and menu._tutorial_button.get_index() == menu._play_box.get_child_count() - 1, "the normal Play list is back")
 	menu.queue_free()
 	await _frames()
 

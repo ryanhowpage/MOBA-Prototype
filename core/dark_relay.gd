@@ -417,10 +417,7 @@ static func ui_theme() -> Theme:
 	t.set_stylebox("panel", "TabContainer", tab_panel)
 	for type in ["Button", "OptionButton", "MenuButton"]:
 		for state: String in BUTTON_PARTS:
-			var box := _button_box(BUTTON_PARTS[state])
-			if state == "hover":
-				box.glow(Color(UI_LINE, 0.38), 16)
-			t.set_stylebox(state, type, box)
+			t.set_stylebox(state, type, button_box(state))
 		# Keyboard focus: the lit edge alone, over whatever the button shows.
 		t.set_stylebox("focus", type, _focus_box())
 		t.set_color("font_color", type, SIGNAL)
@@ -474,6 +471,15 @@ static func glyph_icon(kind: String) -> Texture2D:
 	var img := Image.new()
 	img.load_svg_from_string(svg, 1.0)
 	return ImageTexture.create_from_image(img)
+
+
+## Every button's box in `state` (a key of BUTTON_PARTS), for a button that
+## wants other margins.
+static func button_box(state: String) -> ShipBox:
+	var box := _button_box(BUTTON_PARTS[state])
+	if state == "hover":
+		box.glow(Color(UI_LINE, 0.38), 16)
+	return box
 
 
 static func _button_box(part: StringName) -> ShipBox:

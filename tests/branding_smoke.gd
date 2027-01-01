@@ -86,21 +86,26 @@ func _run() -> void:
 	_finish()
 
 
-## The logo shrinks in short views, so the menu's last row stays on screen.
+## The bar, the front's panels and the Play screen all fit, with the logo clear
+## of the bar's buttons.
 func _check_logo_fits(menu: MainMenu) -> void:
 	var win := get_window()
 	var size := win.size
 	var factor := win.content_scale_factor
-	for view: Array in [[Vector2i(1600, 900), 1.0], [Vector2i(1280, 720), 1.0], [Vector2i(1600, 900), 1.5]]:
+	menu._show_list()
+	for view: Array in [[Vector2i(1920, 1080), 1.0], [Vector2i(1600, 900), 1.0], [Vector2i(1280, 720), 1.0], [Vector2i(1600, 900), 1.5], [Vector2i(1280, 720), 2.0]]:
 		win.size = view[0]
 		win.content_scale_factor = view[1]
 		for i in 4:
 			await get_tree().process_frame
-		if view[0] == Vector2i(1600, 900) and view[1] == 1.0:
-			_check(menu._title.size.y >= MainMenu.LOGO_HEIGHT - 1.0, "the logo is full height (%.0f)" % menu._title.size.y)
-		var bottom := menu._column.get_global_rect().end.y
-		var room := get_viewport().get_visible_rect().size.y
-		_check(bottom <= room, "the menu fits %s at %d%% (%.0f of %.0f)" % [view[0], view[1] * 100, bottom, room])
+		var room := get_viewport().get_visible_rect()
+		var logo := menu._title.get_global_rect()
+		var first: Rect2 = menu._bar.buttons[MenuTopBar.SHOP].get_global_rect()
+		_check(room.encloses(logo) and logo.end.x < first.position.x, "the logo is clear of the buttons in %s at %d%%" % [view[0], view[1] * 100])
+		_check(room.encloses(menu._column.get_global_rect()) and room.encloses(menu._side.get_global_rect())
+				and menu._column.get_global_rect().end.x < menu._side.position.x * menu._menu_center.scale.x,
+				"Play fits %s at %d%% (%s, %s in %s)" % [view[0], view[1] * 100, menu._column.get_global_rect(), menu._side.get_global_rect(), room])
+	menu._show_main()
 	win.size = size
 	win.content_scale_factor = factor
 	await get_tree().process_frame

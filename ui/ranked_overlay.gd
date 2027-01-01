@@ -176,7 +176,8 @@ func _show_state() -> void:
 	_bar.visible = not online and (not client.watching and (q.state == "queued" or invite != "") or rejoin)
 	if _bar.visible:
 		var selecting := get_tree().get_nodes_in_group("voyager_select").any(func(screen: CanvasLayer) -> bool: return screen.visible)
-		_bar.position.y = TOP_MENU if get_tree().current_scene is MainMenu or selecting else TOP_MATCH
+		var menu := get_tree().current_scene as MainMenu
+		_bar.position.y = TOP_MENU + menu.top_room() if menu != null else TOP_MENU if selecting else TOP_MATCH
 		_bar_text.text = bar_text(q, client.now()) if invite == "" else "%s Invites You To Their Party" % invite
 		_bar_button.text = "Rejoin" if rejoin else "Leave Queue"
 		if invite != "":

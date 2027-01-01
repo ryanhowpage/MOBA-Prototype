@@ -122,6 +122,8 @@ var ui_scale := UI_SCALE_AUTO
 ## Settings > Video > FPS And Ping Counter (ui/perf_counter.gd).
 var perf_counter := true
 var menu_background := MENU_BG_3D
+## The menu's camera flies from room to room as screens open (ui/menu_scene_3d.gd).
+var menu_camera := true
 
 ## Settings (F10) > Camera: the extra camera controls, each switchable for
 ## testing. [key, checkbox text, tooltip, on by default]. Jump to alert and
@@ -339,6 +341,11 @@ func set_shadow_quality(level: int) -> void:
 func set_menu_background(choice: int) -> void:
 	menu_background = clampi(choice, MENU_BG_3D, MENU_BG_CLIPS)
 	menu_background_changed.emit(menu_background)
+	save_settings()
+
+
+func set_menu_camera(on: bool) -> void:
+	menu_camera = on
 	save_settings()
 
 
@@ -571,6 +578,7 @@ func load_settings() -> void:
 	menu_background = clampi(int(setting(cfg, "display", "menu_background", MENU_BG_3D)), MENU_BG_3D, MENU_BG_CLIPS)
 	map_atmosphere = bool(setting(cfg, "display", "map_atmosphere", true))
 	ability_light = bool(setting(cfg, "display", "ability_light", true))
+	menu_camera = bool(setting(cfg, "display", "menu_camera", true))
 	splash_motion = bool(setting(cfg, "display", "splash_motion",
 		RenderingServer.get_video_adapter_type() != RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU))
 	map_detail = bool(setting(cfg, "display", "map_detail",
@@ -622,6 +630,7 @@ func save_settings() -> void:
 	cfg.set_value("display", "menu_background", menu_background)
 	cfg.set_value("display", "map_atmosphere", map_atmosphere)
 	cfg.set_value("display", "ability_light", ability_light)
+	cfg.set_value("display", "menu_camera", menu_camera)
 	cfg.set_value("display", "splash_motion", splash_motion)
 	cfg.set_value("display", "map_detail", map_detail)
 	cfg.set_value("display", "perf_counter", perf_counter)

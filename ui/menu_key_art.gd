@@ -6,9 +6,8 @@ extends Control
 ## cine=1 (a low camera drifting around the fight, no HUD or health bars);
 ## re-record them after big visual changes and list the files in CLIPS.
 ##
-## A dark band behind the menu column, sized in pixels from the column's own
-## width, keeps the menu text readable at any window size. A caption in the
-## bottom-right corner names the map and the Voyagers in the fight. Presentation only.
+## A caption at the bottom names the map and the Voyagers in the fight, where
+## the 3D ship's name plate would be. Presentation only.
 
 ## Seconds the crossfade between two clips takes.
 const FADE := 1.6
@@ -22,14 +21,10 @@ const CLIPS := [
 	["res://art/menu/loops/prime_04_quasar.ogv", "Relay Prime   ·   Ferrite, Tachyon   Vs   Quasar, Comet"],
 ]
 
-## The menu column this art sits behind; the readability band follows its width.
-var column: Control = null
-
 var _clips: Array = []   ## [stream, caption] for each clip that loaded.
 var _pending: Array[int] = []
 var _front: VideoStreamPlayer
 var _back: VideoStreamPlayer
-var _band: TextureRect
 var _caption: Label
 var _index := 0
 var _fading := false
@@ -53,23 +48,19 @@ func _ready() -> void:
 	add_child(void_bg)
 	_back = _player()
 	_front = _player()
-	_band = _make_band()
 	add_child(_shade_bottom())
 	_caption = Label.new()
 	_caption.add_theme_font_size_override("font_size", DarkRelay.FS_BODY)
 	_caption.add_theme_color_override("font_color", Color(DarkRelay.SIGNAL, 0.75))
 	_caption.add_theme_color_override("font_outline_color", Color(DarkRelay.VOID, 0.9))
 	_caption.add_theme_constant_override("outline_size", 6)
-	_caption.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_caption.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_caption.position = Vector2(-24, -40)
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_caption)
-	# The empty label already has a minimum width. Pin its right edge,
-	# not its initial left edge, before the first clip supplies text.
-	_caption.offset_right = -24.0
+	# In the strip under the front's panels.
+	_caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_caption.offset_bottom = -8.0
 	resized.connect(_layout)
 	_layout.call_deferred()
 	if _clips.is_empty():
@@ -100,26 +91,6 @@ func _player() -> VideoStreamPlayer:
 	return v
 
 
-## Dark band from the left edge, behind the left-anchored menu column:
-## solid under the column, fading out toward the fight on the right.
-func _make_band() -> TextureRect:
-	var g := Gradient.new()
-	g.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
-	var c := DarkRelay.VOID
-	g.colors = PackedColorArray([Color(c, 0.82), Color(c, 0.66), Color(c, 0.0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = g
-	gt.width = 256
-	gt.height = 1
-	var t := TextureRect.new()
-	t.texture = gt
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_SCALE
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(t)
-	return t
-
-
 ## A soft shade along the bottom edge so the caption reads.
 func _shade_bottom() -> TextureRect:
 	var g := Gradient.new()
@@ -141,15 +112,6 @@ func _shade_bottom() -> TextureRect:
 
 
 func _layout() -> void:
-	var col_w := 420.0
-	if column != null and is_instance_valid(column):
-		col_w = maxf(col_w, column.size.x)
-	var right := col_w
-	if column != null and is_instance_valid(column):
-		right = column.global_position.x - global_position.x + col_w
-	var w := minf(size.x, right + col_w * 0.9)
-	_band.position = Vector2.ZERO
-	_band.size = Vector2(w, size.y)
 	for v in [_front, _back]:
 		_cover(v)
 

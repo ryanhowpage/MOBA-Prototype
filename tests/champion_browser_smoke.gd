@@ -379,7 +379,8 @@ func _run() -> void:
 		var win := Rect2(Vector2.ZERO, Vector2(size))
 		var tag := "%dx%d" % [size.x, size.y]
 		_check(get_viewport().get_visible_rect().size == Vector2(size), "%s: the window is that size" % tag)
-		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window (%s)" % [tag, screen.get_global_rect()])
+		win = win.grow_side(SIDE_TOP, -menu.top_room())
+		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window under the bar (%s)" % [tag, screen.get_global_rect()])
 		br.show_wall()
 		await _wait(0.1)
 		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
@@ -397,7 +398,7 @@ func _run() -> void:
 		_check(squeezed.is_empty(), "%s: the drawer fits every Voyager's name, abilities and Key question (%s)" % [tag, squeezed])
 		var first: Rect2 = br._cards[0].get_global_rect()
 		var last: Rect2 = br._cards[br._grids["Owned"].columns - 1].get_global_rect()
-		_check(first.size.x >= ChampionBrowser.CARD_MIN and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
+		_check(first.size.x / screen._margin.scale.x >= ChampionBrowser.CARD_MIN - 0.1 and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
 		br.show_page()
 		await _wait(0.1)
 		_fits(tag + " page", win, top.merged({"All Voyagers": br._to_wall, "model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll, "skins": br._skin_scroll, "strip": br._strip_scroll}))
