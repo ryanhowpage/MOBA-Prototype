@@ -23,6 +23,7 @@ var _handset: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose in _pose() (by cast_key), and the death
 	# its own fall (ChampionModel death styles) with a flourish below.
 	custom_casts = ["Q", "W", "E", "R"]
@@ -223,3 +224,31 @@ func _death_extra(d: float) -> void:
 	_wrap.rotation = Vector3(0.13 * cut, 0, -0.19 * drift)
 	_handset.rotation = Vector3(0.06 * cut, 0, 0.08 * drift)
 	_dish.rotation = Vector3(-0.31 * cut, 0.32 * drift, 0)
+
+
+## Tune the dish, then stretch a slanting signal between the palms.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var tune := ease01((t - 0.1) / 0.23)
+	var link := ease01((t - 0.23) / 0.34)
+	var echo := sin(PI * ease01((t - 0.43) / 0.26))
+	leg_l.rotation.z += 0.34 * w
+	leg_r.rotation.z -= 0.16 * w
+	leg_r.rotation.x += 0.24 * w
+	hips.position.x -= 0.09 * w
+	hips.position.y -= 0.026 * w
+	torso.rotation += Vector3(-0.06, 0.35 - 0.64 * link, -0.17 * link) * w
+	head.rotation += Vector3(-0.16 * link, -0.47 + 0.98 * link, 0.17 * tune) * w
+	_arm(arm_l, Vector3(-1.46 - 0.74 * link, 0.0, 0.42 + 0.55 * link), w)
+	_arm(arm_r, Vector3(-1.4 + 0.79 * link, 0.0, -0.31 - 0.72 * link), w)
+	_dish.rotation.y += (1.12 * tune - 0.38 * link) * w
+	_orbs.rotation.y = lerp_angle(_orbs.rotation.y, 0.0, w)
+	_orbs.rotation.z += (0.41 * link + 0.08 * echo) * w
+	_orbs.position += Vector3(0.0, -0.09, 0.48) * w
+	# The Twin Oracles skin fits its own bridge to the gap in _pose().
+	if not _orb_line.visible:
+		return
+	var gap := lerpf(_orb_l.position.x, 0.32 + 0.59 * link + 0.035 * sin(6.0 * t), w)
+	_orb_l.position.x = gap
+	_orb_r.position.x = -gap
+	_orb_line.scale.x = gap * 2.0
