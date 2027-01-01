@@ -36,6 +36,8 @@ func _run() -> void:
 	Game.world = self
 	Game.match_time = 10.0
 	_saving()
+	_presets()
+	await _turns()
 	_bodies()
 	_floor()
 	_tower()
@@ -71,6 +73,69 @@ func _saving() -> void:
 	Display.set_all_effects(true)
 	Display.load_settings()
 	_check(Display.effects_off.is_empty() and Display.map_atmosphere and Display.kill_banners and Display.camera_option("screen_impact"), "all on brings them back")
+
+
+func _presets() -> void:
+	_check(Display.preset() == Display.PRESET_HIGH, "the defaults are the High preset")
+	var covered: Array = Display.PRESETS[0].keys()
+	_check(Display.PRESETS.all(func(p: Dictionary) -> bool: return p.keys() == covered and p.off.all(func(k: String) -> bool:
+		return Display.EFFECTS.any(func(r: Array) -> bool: return r[0] == k))), "every preset covers the same settings and real effects")
+	Display.set_fps_cap(144)
+	Display.set_kill_banners(false)
+	for level in [Display.PRESET_LOW, Display.PRESET_MEDIUM, Display.PRESET_HIGH]:
+		Display.set_preset(level)
+		Display.load_settings()
+		_check(Display.preset() == level, "%s is set and saved" % Display.PRESET_NAMES[level])
+	_check(Display.fps_cap == 144 and not Display.kill_banners, "a preset leaves personal choices alone")
+	Display.set_fps_cap(0)
+	Display.set_kill_banners(true)
+	Display.set_antialiasing(Display.AA_OFF)
+	_check(Display.preset() == Display.PRESET_CUSTOM, "one change of your own makes it Custom")
+	Display.set_preset(Display.PRESET_CUSTOM)
+	_check(Display.antialiasing == Display.AA_OFF, "Custom changes nothing")
+	Display.set_preset(Display.PRESET_HIGH)
+	var own := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
+	var built_in := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var new_cpu := "AMD Ryzen 7 9800X3D 8-Core Processor"
+	for row in [
+		[own, "NVIDIA GeForce RTX 5080", new_cpu, 16, Display.PRESET_HIGH],
+		[own, "NVIDIA GeForce RTX 2070", "AMD Ryzen 7 3800X 8-Core Processor", 16, Display.PRESET_MEDIUM],
+		[own, "NVIDIA GeForce RTX 4070", "AMD Ryzen 7 3800X 8-Core Processor", 16, Display.PRESET_MEDIUM],
+		[own, "NVIDIA GeForce RTX 3060 Laptop GPU", "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz", 16, Display.PRESET_HIGH],
+		[own, "NVIDIA GeForce RTX 3060", "12th Gen Intel(R) Core(TM) i5-12400F", 12, Display.PRESET_HIGH],
+		[own, "NVIDIA GeForce RTX 3060", "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz", 8, Display.PRESET_MEDIUM],
+		[own, "NVIDIA GeForce RTX 3060", "Intel(R) Core(TM) i7-4770K CPU @ 3.50GHz", 8, Display.PRESET_LOW],
+		[own, "NVIDIA GeForce RTX 3060", "Intel(R) Core(TM) i3-7100 CPU @ 3.90GHz", 4, Display.PRESET_LOW],
+		[own, "NVIDIA GeForce GTX 1660 SUPER", new_cpu, 16, Display.PRESET_MEDIUM],
+		[own, "NVIDIA GeForce GTX 1050 Ti", new_cpu, 16, Display.PRESET_LOW],
+		[own, "NVIDIA GeForce MX450", new_cpu, 16, Display.PRESET_LOW],
+		[own, "AMD Radeon RX 580 Series", new_cpu, 16, Display.PRESET_MEDIUM],
+		[own, "Radeon RX 560 Series", new_cpu, 16, Display.PRESET_LOW],
+		[own, "AMD Radeon RX 7800 XT", new_cpu, 16, Display.PRESET_HIGH],
+		[own, "A Card Nobody Listed", "A Processor Nobody Listed", 16, Display.PRESET_HIGH],
+		[built_in, "Intel(R) Iris(R) Xe Graphics", "11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz", 8, Display.PRESET_LOW],
+		[RenderingDevice.DEVICE_TYPE_CPU, "llvmpipe (LLVM 15.0.7, 256 bits)", "", 4, Display.PRESET_HIGH],
+	]:
+		_check(Display.suggested_preset(row[0], row[1], row[2], row[3]) == row[4], "%s with %s starts on %s" % [row[1], row[2], Display.PRESET_NAMES[row[4]]])
+
+
+## Full-Rate Animation off: a minion is posed on every other frame and loses no time.
+func _turns() -> void:
+	var a := Node.new()
+	get_tree().root.add_child(a)
+	_check(not Offstage.skips_turn(a), "on, nothing sits a frame out")
+	Display.set_effect("full_motion", false)
+	var skipped := 0
+	for i in 10:
+		await get_tree().process_frame
+		skipped += int(Offstage.skips_turn(a))
+	_check(skipped == 5, "off, a minion sits out every other frame (%d of 10)" % skipped)
+	Display.set_effect("full_motion", true)
+	a.free()
+	_check(NpcFx.thinned(20) == 20, "all particles show")
+	Display.set_effect("full_particles", false)
+	_check(NpcFx.thinned(20) == 10 and NpcFx.thinned(1) == 1, "off, half do, and a flash stays")
+	Display.set_effect("full_particles", true)
 
 
 func _bodies() -> void:
@@ -264,4 +329,11 @@ func _panel() -> void:
 	_check(mine.all(func(t: String) -> bool: return not boxes[t].button_pressed) and not Display.effect("tower_damage"), "Turn All Off clears every box")
 	(panel.find_child("EffectsOn", true, false) as Button).pressed.emit()
 	_check(mine.all(func(t: String) -> bool: return boxes[t].button_pressed) and Display.effects_off.is_empty(), "Turn All On ticks them")
+	var pick := panel.find_child("GraphicsPreset", true, false) as OptionButton
+	_check(pick.selected == Display.PRESET_HIGH, "the picker shows the preset in use")
+	pick.select(Display.PRESET_LOW)
+	pick.item_selected.emit(Display.PRESET_LOW)
+	_check(Display.preset() == Display.PRESET_LOW and not boxes["Floor Marks"].button_pressed and boxes["Kill Banners"].button_pressed, "Low sets the boxes below")
+	boxes["Floor Marks"].button_pressed = true
+	_check(pick.selected == Display.PRESET_CUSTOM, "and a change of your own shows Custom")
 	panel.free()

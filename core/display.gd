@@ -31,6 +31,8 @@ signal minimap_layout_changed
 signal team_colors_changed
 ## The FPS and ping counter was switched on or off (ui/perf_counter.gd).
 signal perf_counter_changed(on: bool)
+## A setting was changed and saved.
+signal settings_saved
 
 const SETTINGS_PATH := "user://display_settings.cfg"
 const MODE_WINDOWED := 0
@@ -167,6 +169,36 @@ const EFFECTS := [
 	["brush_sway", "Parting Brush", "Brush opens round whoever walks through it. Needs Map Atmosphere."],
 	["snow_prints", "Snow Footprints", "Footprints in The Spire's snow. Needs Map Atmosphere."],
 	["base_life", "Base Crews And Ships", "Crews, cranes and passing ships outside the bases. Needs Map Atmosphere."],
+	["full_motion", "Full-Rate Animation", "Minions, monsters and towers are animated on every frame. Off, on every other frame, which saves processor time. Voyagers always move on every frame."],
+	["full_particles", "Full Particles", "Off, sparks, smoke and embers are half as many. Effects that are already showing keep theirs."],
+]
+
+## Settings (F10) > Video > Graphics Preset: one pick for everything that costs
+## frames. Which preset is on is read from the settings themselves (preset()),
+## so changing a single one shows as Custom. A preset never touches what is
+## personal: window mode, FPS cap, VSync, brightness, UI scale, Screen Impact,
+## Kill Banners. A new setting that costs frames gets a value in each.
+const PRESET_LOW := 0
+const PRESET_MEDIUM := 1
+const PRESET_HIGH := 2
+const PRESET_CUSTOM := 3
+const PRESET_NAMES := ["Low", "Medium", "High", "Custom"]
+## "off" lists the EFFECTS that are off; every other one is on. High is the
+## game's full look and equals the defaults.
+const PRESETS := [
+	{"render_scale": 75, "antialiasing": AA_LOW, "shadow_quality": 0, "post_quality": POST_OFF,
+		"menu_background": MENU_BG_CLIPS, "map_atmosphere": false, "map_detail": false,
+		"ability_light": false, "splash_motion": false, "menu_camera": false,
+		"off": ["hit_reactions", "move_weight", "status_bodies", "floor_marks", "voyager_materials",
+			"brush_sway", "snow_prints", "base_life", "full_motion", "full_particles"]},
+	{"render_scale": 100, "antialiasing": AA_LOW, "shadow_quality": 1, "post_quality": POST_LOW,
+		"menu_background": MENU_BG_3D, "map_atmosphere": false, "map_detail": true,
+		"ability_light": true, "splash_motion": true, "menu_camera": true,
+		"off": ["move_weight", "brush_sway", "snow_prints", "base_life", "full_motion", "full_particles"]},
+	{"render_scale": 100, "antialiasing": AA_HIGH, "shadow_quality": SHADOW_HIGH, "post_quality": POST_HIGH,
+		"menu_background": MENU_BG_3D, "map_atmosphere": true, "map_detail": true,
+		"ability_light": true, "splash_motion": true, "menu_camera": true,
+		"off": []},
 ]
 
 var mode := MODE_WINDOWED
@@ -217,6 +249,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	enabled = not OS.has_feature("dedicated_server") and DisplayServer.get_name() != "headless"
 	load_settings()
+	if enabled and not FileAccess.file_exists(settings_path):
+		set_preset(suggested_preset(RenderingServer.get_video_adapter_type(), RenderingServer.get_video_adapter_name(),
+			OS.get_processor_name(), OS.get_processor_count()))
 	if enabled:
 		_apply.call_deferred()
 		get_window().size_changed.connect(_apply_ui_scale)
@@ -604,6 +639,94 @@ func set_all_effects(on: bool) -> void:
 	save_settings()
 
 
+## Switches everything a preset covers and saves it. Custom changes nothing.
+func set_preset(level: int) -> void:
+	if level < PRESET_LOW or level > PRESET_HIGH:
+		return
+	var p: Dictionary = PRESETS[level]
+	_hold_save = true
+	set_render_scale(p.render_scale)
+	set_antialiasing(p.antialiasing)
+	set_shadow_quality(p.shadow_quality)
+	set_post_quality(p.post_quality)
+	if menu_background != p.menu_background:
+		set_menu_background(p.menu_background)
+	set_map_atmosphere(p.map_atmosphere)
+	set_map_detail(p.map_detail)
+	set_ability_light(p.ability_light)
+	set_splash_motion(p.splash_motion)
+	set_menu_camera(p.menu_camera)
+	for row in EFFECTS:
+		set_effect(row[0], not row[0] in p.off)
+	_hold_save = false
+	save_settings()
+
+
+## The preset the settings match now, or PRESET_CUSTOM.
+func preset() -> int:
+	for level in PRESETS.size():
+		var p: Dictionary = PRESETS[level]
+		if p.keys().all(func(k: String) -> bool: return k == "off" or get(k) == p[k]) \
+				and EFFECTS.all(func(row: Array) -> bool: return effect(row[0]) != (row[0] in p.off)):
+			return level
+	return PRESET_CUSTOM
+
+
+## The preset for a computer, from what it says about itself: the lower of what
+## its graphics card and its processor can carry. Names nobody listed count as
+## new, and get High. Used once, when the game starts without saved settings.
+static func suggested_preset(gpu_type: int, gpu: String, cpu: String, threads: int) -> int:
+	# A software renderer is a test or a picture tool, which want the full look.
+	if gpu_type == RenderingDevice.DEVICE_TYPE_CPU:
+		return PRESET_HIGH
+	return mini(_gpu_preset(gpu_type, gpu.to_lower()), _cpu_preset(cpu.to_lower(), threads))
+
+
+static func _gpu_preset(type: int, gpu: String) -> int:
+	if type == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
+		return PRESET_LOW
+	if _model(gpu, "\\b(?:gt|mx) ?(\\d+)") > 0 or _model(gpu, "\\b(?:hd|r[579]) ?(\\d+)") > 0:
+		return PRESET_LOW
+	var gtx := _model(gpu, "\\bgtx ?(\\d+)")
+	if gtx > 0:
+		return PRESET_LOW if gtx < 970 or gtx == 1050 else PRESET_MEDIUM
+	var rtx := _model(gpu, "\\brtx ?(\\d{4})\\b")
+	if rtx > 0:
+		return PRESET_MEDIUM if rtx < 3000 or rtx == 3050 else PRESET_HIGH
+	var rx := _model(gpu, "\\brx ?(\\d+)")
+	if rx > 0:
+		if rx < 1000:
+			return PRESET_LOW if rx % 100 < 70 and rx != 590 else PRESET_MEDIUM
+		return PRESET_MEDIUM if rx < 6600 else PRESET_HIGH
+	return PRESET_HIGH
+
+
+static func _cpu_preset(cpu: String, threads: int) -> int:
+	if threads <= 4:
+		return PRESET_LOW
+	var ryzen := _model(cpu, "\\bryzen \\d (?:pro )?(\\d{4})")
+	if ryzen > 0:
+		return PRESET_MEDIUM if ryzen < 5000 else PRESET_HIGH
+	var core := _model(cpu, "\\bi[3579]-(\\d{3,5})")
+	if core > 0:
+		# i7-9700K is the 9th generation, i5-12400 the 12th, i7-1165G7 the 11th.
+		var generation := core / 1000
+		if core < 1000:
+			generation = 1
+		elif core < 2000:
+			generation = core / 100
+		if generation <= 5:
+			return PRESET_LOW
+		return PRESET_MEDIUM if generation <= 10 else PRESET_HIGH
+	return PRESET_HIGH
+
+
+## The first number `pattern` finds in `text`, or 0.
+static func _model(text: String, pattern: String) -> int:
+	var hit := RegEx.create_from_string(pattern).search(text)
+	return hit.get_string(1).to_int() if hit != null else 0
+
+
 ## Read each setting independently so one malformed entry cannot stop loading.
 static func setting(cfg: ConfigFile, section: String, key: String, fallback: Variant) -> Variant:
 	var value = cfg.get_value(section, key, fallback)
@@ -731,3 +854,4 @@ func save_settings() -> void:
 	cfg.set_value("minimap", "portraits", minimap_portraits)
 	cfg.set_value("team_colors", "set", team_colors)
 	cfg.save(settings_path)
+	settings_saved.emit()

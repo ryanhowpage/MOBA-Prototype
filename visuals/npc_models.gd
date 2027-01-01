@@ -956,7 +956,7 @@ class Rig extends Node3D:
 	func _process(delta: float) -> void:
 		if _anims.is_empty():
 			return
-		if Offstage.away(global_position) and Offstage.in_match(self):
+		if Offstage.away(global_position) and Offstage.in_match(self) or Offstage.skips_turn(self):
 			_missed += delta
 			return
 		delta += _missed

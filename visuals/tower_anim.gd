@@ -64,6 +64,9 @@ func _process(delta: float) -> void:
 		_missed += delta
 		_watched = false
 		return
+	if Offstage.skips_turn(self):
+		_missed += delta
+		return
 	delta += _missed
 	_missed = 0.0
 	_t += delta

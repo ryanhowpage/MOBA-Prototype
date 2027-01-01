@@ -14,6 +14,9 @@ extends Node
 ## sees the horizon, and any world without the match camera (menus, tests),
 ## rests nothing.
 ##
+## With Settings > Video > Full-Rate Animation off, the same animators also rest
+## on every other frame on screen (skips_turn), half of them on each.
+##
 ## One lives in each match world with a display (FxDirector.attach).
 
 ## Meters past the edge of the visible ground where things still move.
@@ -67,6 +70,11 @@ static func away(at: Vector3) -> bool:
 ## menus' own little worlds are not where they seem to be.
 static func in_match(n: Node) -> bool:
 	return n.is_inside_tree() and n.get_viewport() == n.get_tree().root
+
+
+## Whether `n`, in view, sits this frame out because Full-Rate Animation is off.
+static func skips_turn(n: Node) -> bool:
+	return not Display.effect("full_motion") and (Engine.get_process_frames() + n.get_instance_id()) % 2 == 0 and in_match(n)
 
 
 ## Lets the looping particles `p` stand still while they are out of view.

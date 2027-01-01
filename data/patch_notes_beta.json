@@ -3,8 +3,9 @@
 	"entries": [
 		{"date":"2027-01-01","title":"27 Voyagers reworked, with 52 new abilities, and fights that feel heavier: hits that stagger, movement with weight, marks on the floor, towers that show damage, kill banners, moving splash art, and a real ending to every match","notes":[
 			"Talents: The point you get at level 10, 15, 20 and 25 is now saved for your talent. Leveling an ability can no longer use it up, it waits until you choose, and the game never picks a talent for you, not even in your first match.",
+			"New: Settings > Video has a Graphics Preset: Low for laptops and older computers, Medium for computers a few years old, and High for the full look. It sets every graphics option and visual effect at once, and you can still change each one. A new player's game starts on the preset that fits their computer. Your own settings stay as they are.",
 			"New: Voyager select has a new look. The Voyager you choose stands large in front of their own backdrop, both teams line up along the top, and every Voyager fits on one screen.",
-			"New: Settings > Video has a Visual Effects list with a box for every new effect: hit reactions, movement weight, ice and fire on Voyagers, floor marks, tower damage, the match end scene and more. Turn All Off switches every one at once. An effect that is off does no work, which gives more frames in big fights. Health bars, warnings and status signs always stay.",
+			"New: Settings > Video has a Visual Effects list with a box for every new effect: hit reactions, movement weight, ice and fire on Voyagers, floor marks, tower damage, the match end scene and more. Turn All Off switches every one at once. Turning them off can help a little on slower computers. Health bars, warnings and status signs always stay.",
 			"New: Filter Voyagers by the damage their abilities deal, Kinetic or Energy, together with reach and class.",
 			"New: After the last pick you choose your skin, spells and Reactor page on one big panel while the clock runs.",
 			"New: Playing with bots, click a bot's card to choose its Voyager from the same grid.",

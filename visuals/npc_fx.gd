@@ -488,7 +488,7 @@ static func _drop(parent: Node, n: Node3D, pos: Vector3, size: float) -> void:
 static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.position = s.get("pos", Vector3.ZERO)
-	p.amount = s.get("amount", 8)
+	p.amount = thinned(s.get("amount", 8))
 	p.lifetime = s.get("life", 1.0)
 	p.one_shot = s.get("once", false)
 	p.explosiveness = 1.0 if p.one_shot else s.get("explosive", 0.0)
@@ -545,6 +545,12 @@ static func _emit(parent: Node3D, s: Dictionary) -> CPUParticles3D:
 	if parent != null:
 		parent.add_child(p)
 	return p
+
+
+## How many of `n` particles to show: half with Settings > Video > Full
+## Particles off. One or two are a flash or a ring, and stay.
+static func thinned(n: int) -> int:
+	return n if n <= 2 or Display.effect("full_particles") else ceili(n * 0.5)
 
 
 static func _texture(kind: String) -> Texture2D:
