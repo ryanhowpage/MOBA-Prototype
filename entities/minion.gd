@@ -373,6 +373,7 @@ func _release_attack(t) -> void:
 
 ## Visual only: the model's strike (melee lunge, caster cast, cannon recoil).
 func play_strike() -> void:
+	unpark()  # the flash belongs where it stands now
 	var a := CreepAnim.of(self)
 	if a != null:
 		a.strike()
@@ -387,11 +388,54 @@ func show_death() -> void:
 	if _death_shown or not Game.presentation:
 		return
 	_death_shown = true
+	unpark()
 	var world := get_parent()
 	NpcFx.death(world, global_position, kind, team_color, radius)
 	var a := CreepAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
 		a.die_in(world)
+
+
+## Its model, bar and status signs while it walks out of view: [node, its own
+## transform] each, or empty. They stay where they were, so moving the minion
+## doesn't move some 25 nodes with it. Presentation only.
+var _parked: Array = []
+
+
+func _process(delta: float) -> void:
+	if Game.presentation:
+		if not Offstage.away(global_position) or not Offstage.in_match(self):
+			unpark()
+		elif _parked.is_empty():
+			_park()
+	super(delta)
+
+
+func _park() -> void:
+	for n in get_children():
+		if n is Node3D and not n.top_level:
+			_parked.append([n, n.transform])
+			n.top_level = true
+	Offstage.parked[self] = Offstage.ground(global_position)
+
+
+## The model is back on the minion. Called when it comes into view, when the
+## view reaches it or the spot it was left at (Offstage), and before anything
+## that uses the model.
+func unpark() -> void:
+	if _parked.is_empty():
+		return
+	for row in _parked:
+		if is_instance_valid(row[0]) and row[0].get_parent() == self:
+			row[0].top_level = false
+			row[0].transform = row[1]
+	_parked.clear()
+	Offstage.parked.erase(self)
+
+
+func _exit_tree() -> void:
+	unpark()
+	super()
 
 
 func _collide_with_units(delta: float) -> void:

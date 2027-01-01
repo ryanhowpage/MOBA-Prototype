@@ -8,6 +8,7 @@ extends Node
 ## Animators ask away() and skip the frame, keeping the seconds they missed;
 ## back in view they catch up in one step. Looping particles (NpcFx._emit)
 ## are handed to rest_loop() and stand still until the view reaches them.
+## A minion's model doesn't follow it there either (Minion._park).
 ##
 ## The view is the ground the match camera shows, taken from the corners of
 ## the screen, plus MARGIN for tall bodies and long shadows. A camera that
@@ -35,6 +36,10 @@ const LOOPS := &"offstage_loops"
 ## Off in tests and tools that watch a model the match camera isn't on.
 static var enabled := true
 
+## Minions whose model was left behind out of view (Minion._park), with the
+## spot on the ground where it stands.
+static var parked := {}
+
 static var _frame := -1
 static var _on := false
 static var _view := Rect2()
@@ -51,11 +56,21 @@ var _looked_on := false
 func _ready() -> void:
 	# After the camera has moved this frame (CameraRig, 100).
 	process_priority = 102
+	# A paused match stands still, but its camera may still move.
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _exit_tree() -> void:
 	_frame = -1
 	_on = false
+	for m in parked.keys():
+		if is_instance_valid(m):
+			m.unpark()
+	parked.clear()
+
+
+static func ground(at: Vector3) -> Vector2:
+	return Vector2(at.x, at.z)
 
 
 ## Whether `at` is too far outside the match camera's view to matter.
@@ -89,6 +104,7 @@ func _process(delta: float) -> void:
 	# Measured again here: the camera has moved since the animators asked.
 	_frame = Engine.get_process_frames()
 	_find_view()
+	_fetch_parked()
 	var on := enabled and _on
 	if _until_look > 0.0 and on == _looked_on and _looked_at.encloses(_view):
 		return
@@ -106,6 +122,17 @@ func _process(delta: float) -> void:
 		elif _resting.has(id):
 			p.set_process_internal(true)
 	_resting = resting
+
+
+## The camera may just have jumped: the models of minions it now sees go back
+## to them before this frame is drawn, and a model it would find at its old
+## spot leaves it.
+static func _fetch_parked() -> void:
+	for m in parked.keys():
+		if not is_instance_valid(m):
+			parked.erase(m)
+		elif not enabled or not _on or _view.has_point(parked[m]) or _view.has_point(ground(m.global_position)):
+			m.unpark()
 
 
 static func _find_view() -> void:
