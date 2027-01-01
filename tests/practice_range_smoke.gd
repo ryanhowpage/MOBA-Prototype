@@ -19,7 +19,7 @@ extends Node
 ##    bots and items; Remove bots clears them.
 ## 7b. Passives that need an enemy Voyager work on the dummies: Training
 ##    Bolts knock Accretor's debris loose, a lethal hit counts as a takedown
-##    (Null's refund), Flashpoint scorches a dummy, Albedo reflects a bolt.
+##    (Null's refund), Flashpoint's fire burns a dummy, Albedo reflects a bolt.
 ## 8. The main menu has a Practice Range button, the panel has its key (F4),
 ##    and the BETA patch notes mention the range. Settings (Esc) shows
 ##    Leave Match in the range.
@@ -412,15 +412,19 @@ func _run() -> void:
 	_check(victim.alive and r.player.cooldowns[nk] < 20.0, "a lethal hit on a dummy counts as a takedown (Null's refund: %.1f)" % r.player.cooldowns[nk])
 
 	r = await _swap_named(r, "Flashpoint")
-	var fk: String = r.player.ability_order[0]
-	r.player.ranks[fk] = 1
-	r.player._refresh_ability(fk)
-	r.meter.reset()
 	victim = _dummy(r, TrainingDummy.Kind.STATIONARY)
-	AbilityRunner.hit(r.player, victim, 100.0, r.player.abilities[fk])
-	await _frames(3)
+	r.player.global_position = victim.global_position + Vector3(-5, 0, 0)
+	for fk in ["Q", "W"]:
+		r.player.ranks[fk] = 1
+		r.player._refresh_ability(fk)
+	r.player.cast("Q", victim.global_position)
+	await get_tree().create_timer(1.0).timeout
+	r.player.cast("W", victim.global_position)
+	await get_tree().create_timer(0.5).timeout
+	r.meter.reset()
+	await get_tree().create_timer(1.0).timeout
 	_check(_row(r.meter, PracticeLog.OTHER).get("damage", 0.0) > 0.0,
-		"Flashpoint's Residual Heat scorches a dummy (%s)" % ", ".join(r.meter.view_rows("session").map(func(row): return row[0])))
+		"Flashpoint's burning scorch mark burns a dummy (%s)" % ", ".join(r.meter.view_rows("session").map(func(row): return row[0])))
 
 	r = await _swap_named(r, "Albedo")
 	var shooter: TrainingDummy = _dummy(r, TrainingDummy.Kind.FIGHTER)

@@ -75,6 +75,18 @@ func cast(root: Node3D, rec: Dictionary, sc: float) -> void:
 			_signs(root, 3, 0.95 * sc, 1.0 * sc, 0.6, Vector2(0.7, 1.05), 0.08)
 
 
+## A Hop that bends Ram lights the jets again in midair, and one that drags a
+## crowd along folds space around each of them. Drawn with cast(), so a skin
+## shows them its own way.
+func moment(what: String, _ev: Dictionary, _u, target, root: Node3D, _rec: Dictionary) -> void:
+	var sc := AbilityFx._scale(target) if target != null else 1.0
+	match what:
+		"bend":
+			cast(root, {"ground": "ram"}, sc)
+		"drag":
+			cast(root, {"ground": "provoke"}, 0.75 * sc)
+
+
 ## Provoke holds for three seconds: the hatch plates stay up around him.
 func acted(ev: Dictionary, u, _root: Node3D, rec: Dictionary) -> void:
 	if rec.ground != "provoke":

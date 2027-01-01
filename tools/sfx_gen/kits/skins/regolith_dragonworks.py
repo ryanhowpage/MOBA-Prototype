@@ -68,29 +68,29 @@ def attack(r, form):
 
 @each("q")
 def headbutt(r, form):
-    # Kicks off with its claws, head down, embers rushing past.
+    # Digs in with its claws, head down, embers rushing past.
     d = 0.8
     wind = whoosh(r, 0.6, 110, 620, 0.4) * 0.8
     burn = fire(r, 0.65, 0.5 + 0.2 * form, [(0, 0), (0.08, 1), (0.65, 0)], 1.0) * (0.2 + 0.15 * form)
     return room(r, mix(scrape(r, 0.16), foot(r, form, 0.3) * 0.5, voice(r, form, 0.55, 1.05) * 1.7, bit(r, form, d) * 0.45, wind, at(burn, 0.03)), "deck")
 
 
-@each("q_impact", "hit", 2)
-def headbutt_hit(r, form):
-    # Horn on hull.
+@each("surface", "land")
+def surface(r, form):
+    # Up through the deck, horn first.
     horn = strike(r, "stone", 360 - 70 * form, 0.4, 0.95, 0.9)
-    return room(r, mix(foot(r, form, 0.45), horn * 0.8, strike(r, "plate", 290 - 20 * form, 0.4, 0.9, 0.5) * 0.85, at(rubble(r, 0.3, 700), 0.02) * 0.35), "deck")
+    return room(r, mix(foot(r, form, 0.45), horn * 0.8, strike(r, "plate", 290 - 20 * form, 0.4, 0.9, 0.5) * 0.85, burst(r, 0.7, 104 - 8 * form, 36, 0.18) * 0.7, at(rubble(r, 0.6, 600), 0.02) * 0.6), "deck")
 
 
 @each("w")
 def stamp(r, form):
-    # Rears up and both front feet come down; the claw marks hiss until they blow at 0.35 s.
+    # Rears up and both front feet come down; the claw marks are left hissing.
     d = 0.42
     hiss = gas(r, d, 2600, 0.8, [(0, 0), (0.1, 0.6), (0.34, 1), (d, 0)])
     return room(r, mix(foot(r, form, 0.35), at(foot(r, form, 0.3), 0.05) * 0.8, at(scrape(r, 0.28), 0.06), voice(r, form, 0.3, 0.9), bit(r, form, d) * 0.5, hiss * 0.5), "deck")
 
 
-@each("w_land", "land")
+@each("blast", "land")
 def claw_marks_burn(r, form):
     d = 0.9
     walls = mix(ignite(r, 0.35, 0.7 + 0.2 * form), at(fire(r, d, 0.6 + 0.25 * form, [(0, 1), (0.3, 0.8), (d, 0)], 1.2), 0.03))
@@ -112,17 +112,17 @@ def scales(r, form):
 
 @each("r", "ult", 1, (2, 3))
 def dive(r, form):
-    # One beat of the wings, a roar with the bit screaming under it, and the landing goes up in fire at 0.3 s.
+    # One beat of the wings, and it dives in with a roar, the bit screaming under it.
     d = 1.45
     beat = mix(cloth(r, 0.25, 1.0) * 1.6, whoosh(r, 0.32, 70, 420, 0.4, 0.9, 0.9) * 1.3)
     roar = voice(r, form, 1.1, 1.08, [(0, 0), (0.05, 1), (0.55, 0.9), (1.1, 0)])
-    crash = mix(burst(r, 1.0, 88, 31, 0.3), foot(r, form, 0.7), ignite(r, 0.4, 1.0), fire(r, 1.2, 1.1, [(0, 1), (0.4, 0.8), (1.2, 0)], 1.2) * 0.9)
-    return room(r, mix(beat, roar * 2.0, bit(r, form, d, 10, 1.2) * 0.5, at(crash, 0.29), at(rubble(r, 0.9, 420), 0.33) * 0.5), "hangar", 0.17)
+    return room(r, mix(beat, roar * 2.0, bit(r, form, d, 10, 1.2) * 0.5, at(foot(r, form, 0.6), 0.2) * 0.9, at(rubble(r, 0.9, 420), 0.22) * 0.6), "hangar", 0.17)
 
 
-@each("r_impact", "hit", 2, (2, 3))
-def dive_hit(r, form):
-    return room(r, mix(foot(r, form, 0.5), bit(r, form, 0.3) * 0.8, fire(r, 0.5, 1.0, [(0, 1), (0.5, 0)], 1.2) * 0.6, rubble(r, 0.4, 540) * 0.45), "deck")
+@each("breakout", "ult_land", 1, (2, 3))
+def breakout(r, form):
+    # The deck goes up in fire around it.
+    return room(r, mix(burst(r, 1.0, 88, 31, 0.3) * 1.2, ignite(r, 0.4, 1.0), foot(r, form, 0.5), bit(r, form, 0.3) * 0.8, fire(r, 1.0, 1.1, [(0, 1), (0.4, 0.8), (1.0, 0)], 1.2) * 0.9, rubble(r, 0.8, 480) * 0.5), "hangar", 0.17)
 
 
 @each("fall", "land")

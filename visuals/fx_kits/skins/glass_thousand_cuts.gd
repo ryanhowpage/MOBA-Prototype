@@ -241,3 +241,22 @@ static func petal(hex: String) -> ArrayMesh:
 			for s in [-1.0, 1.0]:
 				PropFx.face(st, [spot.call(rows[k], 0.0), spot.call(rows[k + 1], 0.0), spot.call(rows[k + 1], s * 0.8), spot.call(rows[k], s * 0.8)], vein if s > 0.0 else body)
 				PropFx.face(st, [spot.call(rows[k], s * 0.8), spot.call(rows[k + 1], s * 0.8), spot.call(rows[k + 1], s), spot.call(rows[k], s)], rim))
+
+
+## A closed flower on a long cut marks where the petal stuck.
+func stuck(root: Node3D, rec: Dictionary, way: Vector3, life: float) -> void:
+	var f := _f(rec)
+	var hang := Node3D.new()
+	hang.position = Vector3(0, 0.8, 0)
+	hang.basis = RiftFx.turned((Vector3(0, 0.75, 0) - way).normalized())
+	root.add_child(hang)
+	_flower(hang, f, 5 + f, 0.1, 1.0, 0.18, life)
+	_cuts(root, f, [[Vector3(0, 0.9, 0), (Vector3(0, 0.75, 0) - way).normalized() * 2.2, 0.0]], 0.16, life)
+
+
+## It opens all at once.
+func pulled(root: Node3D, rec: Dictionary, r: float) -> void:
+	var f := _f(rec)
+	_flower(root, f, 9 + 2 * f, r * 0.3, r * 0.7, 1.25, 0.5)
+	_shed(root, f, 10 + 4 * f, Vector3(0, 0.9, 0), 2.8, 3.0, 0.28, 0.8)
+	StrokeFx.sweep(root, CUT[f], 6.0, 0.14, [[StrokeFx.at(Vector3(0, 0.9, 0), r), 0.0]], 0.35)

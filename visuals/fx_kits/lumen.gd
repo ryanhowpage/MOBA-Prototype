@@ -1,7 +1,11 @@
+class_name LumenFx
 extends FxKit
 ## Lumen's effects: clean surgical light. Nanites that swarm to a wound,
 ## crosses that rise off the mended, a halo that comes down over the body, and
-## a power sign in the air when everyone restarts.
+## a power sign in the air when everyone restarts. What the kit keeps up
+## (abilities/kits/lumen_kit.gd) is drawn here too: beam() and clock(), called
+## each frame with the zone. A skin overrides beam_look(), clock_look() or only
+## their colors, light() and _tick_color().
 
 const MINT := ["129C7C", "7FFFDA", "FFFFFF"]
 const LILAC := ["7A3BD0", "D7A6FF", "FFFFFF"]
@@ -123,13 +127,14 @@ func help(root: Node3D, rec: Dictionary, sc: float, u, src) -> bool:
 			_crosses(root, sc, 5, 0.5, 1.1)
 			RayFx.light(root, MINT, [[Vector3(0, 0, -0.2), Vector3(0, 4.5 * sc, 0), 1.2 * sc]], 0.7, {"floor": 0.9 * sc}).power = 0.8
 		"nanite_mend":
-			_swarm(root, 0.95 * sc, 1.9 * sc, 0.8, 34)
-			_crosses(root, sc, 4, 0.55, 1.0)
-			_wrap(root, sc, 3, 0.9)
+			# Once a second while the beam holds.
+			_swarm(root, 0.95 * sc, 1.9 * sc, 0.8, 22)
+			_crosses(root, sc, 3, 0.5, 0.9)
+			_wrap(root, sc, 2, 0.9)
 		_:
 			_swarm(root, 0.6 * sc, 1.3 * sc, 0.6, 10)
 			_crosses(root, sc, 1, 0.38, 0.7)
-	if rec.ground in ["halo_field", "nanite_mend"] and AbilityFx._ok(src) and src != u:
+	if rec.ground == "halo_field" and AbilityFx._ok(src) and src != u:
 		var stream := StrandFx.cord(src, u, 0.6, MINT, [], 0.3)
 		if stream != null:
 			for l in stream.lines:
@@ -160,6 +165,162 @@ func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground == "triage_glint":
 		_flare(root, Vector3.ZERO, 1.9 * sc, 0.45)
 		StrandFx.up(root, StrandFx.hoop(), LILAC, [[Transform3D(Basis.from_scale(Vector3.ONE * 1.3 * sc), Vector3(0, -0.5 * sc, 0)), 0.0, 0.2 * sc]], 0.5, {"swell": Vector2(0.2, 1.0), "taper": 0.0})
+
+
+# ------------------------------------------------------ what the kit keeps up
+
+## The look of zone `z` in the effects of the skin its Lumen wears.
+static func _of_zone(z: KitZone, key: String) -> FxKit:
+	if not z.has_meta("rec"):
+		z.set_meta("rec", FxCatalog.recipe(key, "", z))
+	return FxKit.script_for(z.get_meta("rec"))
+
+
+static func beam(z: LumenKit.Beam, delta: float) -> void:
+	_of_zone(z, "lumen:W").beam_look(z, delta)
+	SkinKit.painting = null
+
+
+static func clock(z: LumenKit.Clock, delta: float) -> void:
+	_of_zone(z, "lumen:R").clock_look(z, delta)
+	SkinKit.painting = null
+
+
+## The light Nanite Mend's beam is made of.
+func light() -> Array:
+	return MINT
+
+
+## The strokes and the hand of Mass Reboot's clock.
+func _tick_color() -> Color:
+	return Color(MINT[1])
+
+
+## Nanite Mend: a cord of light with nanites running down it, and under it a
+## strip on the deck in the team's color, as wide as what cuts it.
+func beam_look(z: LumenKit.Beam, _delta: float) -> void:
+	var look: Dictionary = z.get_meta("look", {})
+	var tied: bool = AbilityFx._ok(z.caster) and AbilityFx._ok(z.host) and z.caster != z.host
+	if look.get("on") != z.host:
+		if look.has("cord") and is_instance_valid(look.cord):
+			look.cord.queue_free()
+		look.on = z.host
+		look.erase("cord")
+		if tied:
+			look.cord = StrandFx.cord(z.caster, z.host, 600.0, light(), [], 0.55)
+			if look.cord != null:
+				var cord: WeakRef = weakref(look.cord)
+				z.tree_exiting.connect(func() -> void:
+					if cord.get_ref() != null:
+						cord.get_ref().queue_free())
+				for l in look.cord.lines:
+					l.mat.set_shader_parameter("beads", 10.0)
+					l.mat.set_shader_parameter("bead_speed", 3.0)
+					l.mat.set_shader_parameter("bead_power", 1.4)
+		if not look.has("strip"):
+			look.strip = _strip(z, Color(Game.team_color(z.team), 0.55))
+	look.strip.visible = tied
+	if tied:
+		var from: Vector3 = z.caster.global_position
+		var to: Vector3 = z.host.global_position
+		var span := Game.flat_dist(from, to)
+		look.strip.global_transform = Transform3D(Basis(Vector3.UP, atan2(to.x - from.x, to.z - from.z)) * Basis.from_scale(Vector3(z.radius * 2.0, 1.0, maxf(span, 0.01))), Vector3((from.x + to.x) * 0.5, 0.06, (from.z + to.z) * 0.5))
+	z.set_meta("look", look)
+
+
+static func _strip(root: Node3D, col: Color) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = PlaneMesh.new()
+	mi.mesh.size = Vector2.ONE
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.material_override = _flat(col)
+	mi.top_level = true
+	root.add_child(mi)
+	return mi
+
+
+static func _flat(col: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = col
+	return m
+
+
+## Mass Reboot: a clock on the ally's left, where what helps them hangs, clear
+## of the health bar. Its face is soft light, not a plate. Its twelve strokes go
+## out one by one until it ends. Someone who collapsed has a cross on it, and
+## the light that will lift them winds up round the body.
+func clock_look(z: LumenKit.Clock, _delta: float) -> void:
+	if z.host == null:
+		return
+	var sc := AbilityFx._scale(z.host)
+	var look: Dictionary = z.get_meta("look", {})
+	if look.is_empty():
+		var face := Node3D.new()
+		face.position = Vector3(-1.15, 1.35, 0.35) * sc
+		face.basis = Basis(Vector3.RIGHT, -0.6)
+		z.add_child(face)
+		face.add_child(AbilityFx.sprite(Color(_tick_color(), 0.35), 1.5, "dot", Vector3(0, 0, -0.06)))
+		StrandFx.up(face, StrandFx.hoop(), light(), [[Transform3D(Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3.ONE * 0.58)), 0.0, 0.14]], z.left + 0.2, {"taper": 0.0, "beads": 3.0, "bead_speed": 0.8})
+		look.strokes = []
+		var lit := _flat(_tick_color())
+		for i in 12:
+			var a := TAU * (i + 0.5) / 12.0
+			look.strokes.append(_stroke(face, Vector2(0.09, 0.2), Vector3(sin(a), cos(a), 0) * 0.42, -a, lit))
+		look.hand = Node3D.new()
+		face.add_child(look.hand)
+		_stroke(look.hand, Vector2(0.06, 0.28), Vector3(0, 0.13, 0.01), 0.0, _flat(Color.WHITE))
+		look.face = face
+		z.set_meta("look", look)
+	var gone := clampf(1.0 - z.left / maxf(z.total, 0.1), 0.0, 1.0)
+	for i in 12:
+		look.strokes[i].visible = gone * 12.0 < i + 1
+	look.hand.rotation.z = -TAU * gone
+	look.face.scale = Vector3.ONE * 0.72 * sc * clampf((z.total - z.left) / 0.15, 0.05, 1.0)
+	if z.info.get("d", 0) == 1 and not look.has("down"):
+		look.down = true
+		look.hand.visible = false
+		var cross := Node3D.new()
+		look.face.add_child(cross)
+		for turn in 2:
+			_stroke(cross, Vector2(0.13, 0.42), Vector3(0, 0, 0.01), PI / 2.0 * turn, _flat(Color.WHITE))
+		StrandFx.up(z, StrandFx.helix(2.0, 0.6), light(), [[Transform3D(Basis.from_scale(Vector3(1.0, 1.6, 1.0) * sc), Vector3(0, 0.1, 0)), 0.0, 0.2 * sc]], maxf(z.left, 0.2) + 0.3,
+			{"draw_time": maxf(z.left, 0.1), "spin": 2.0, "beads": 4.0, "bead_speed": 1.0})
+
+
+static func _stroke(root: Node3D, size: Vector2, at: Vector3, turn: float, mat: StandardMaterial3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = size
+	mi.mesh = q
+	mi.position = at
+	mi.rotation.z = turn
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(mi)
+	return mi
+
+
+func moment(what: String, ev: Dictionary, _u, _target, root: Node3D, _rec: Dictionary) -> void:
+	var glow := light()
+	match what:
+		"bounce":
+			_flare(root, Vector3(0, 1.0, 0), 1.1, 0.35)
+			var way := Vector3(ev.get("px", 0.0), 0, ev.get("pz", 1.0))
+			RayFx.light(root, glow, [[Vector3(0, 1.0, 0), way * 2.2, 0.3, 0.0]], 0.3, {"tip": 0.9, "taper": 0.8})
+		"snap":
+			# The beam is cut: its light sprays out where they stand.
+			_flare(root, Vector3(0, 1.0, 0), 1.3, 0.35)
+			AbilityFx.particles(root, {"tex": "dot", "col": Color(glow[1]) * 1.4, "pos": Vector3(0, 1.0, 0), "sphere": 0.2, "amount": 18, "life": 0.6, "speed": 3.0, "spread": 180.0,
+				"gravity": Vector3(0, -5, 0), "size": 0.1, "once": true})
+		"collapse":
+			# Everything about them goes dark, falling to the deck.
+			StrandFx.up(root, StrandFx.hoop(), glow, [[Transform3D(Basis.from_scale(Vector3(1.0, 1, 1.0)), Vector3(0, 1.9, 0)), 0.0, 0.3], [Transform3D(Basis.from_scale(Vector3(1.2, 1, 1.2)), Vector3(0, 1.3, 0)), 0.08, 0.22]], 0.5, {"climb": -3.0, "taper": 0.0})
+			AbilityFx.particles(root, {"tex": "dot", "col": Color(LILAC[1]) * 1.3, "pos": Vector3(0, 1.4, 0), "sphere": 0.5, "amount": 16, "life": 0.7, "speed": 0.8, "dir": Vector3.DOWN, "spread": 40.0,
+				"gravity": Vector3(0, -6, 0), "size": 0.1, "once": true})
+		"reboot":
+			WaveFx.roll(root, glow, [[7.0, 0.7, 0.0], [7.0, 0.45, 0.14]], 0.7, {"depth": 0.1, "swell": Vector2(0.12, 1.0), "veil": 0.6})
 
 
 # ------------------------------------------------------------------ signs

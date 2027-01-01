@@ -110,13 +110,17 @@ func acted(ev: Dictionary, u, root: Node3D, rec: Dictionary) -> void:
 	cracker(root, from, 0.7 * sc)
 
 
-## Boost Pack: a paper dragon chases its tail round her feet while it lasts.
-func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
+func drone_body(node: Node3D, _rec: Dictionary, size: float) -> void:
 	SkinKit.painting = null
-	if rec.ground != "boost_wash":
-		return
-	DanceFx.dragon(root, lap(1.05 * sc, 0.4 * sc, 0.85), 8, 0.46 * sc, life, 7.4 * sc)
-	StrandFx.up(root, StrandFx.hoop(), LAMP, [[Transform3D(Basis.from_scale(Vector3.ONE * 0.7 * sc), Vector3(0, 0.1, 0)), 0.0, 0.16 * sc]], life, {"taper": 0.0, "spin": 8.0, "wisp": 0.4})
+	_flier(node, size * 0.7, 7, 3600.0)
+
+
+func drone_light(_rec: Dictionary) -> Array:
+	return LAMP
+
+
+func thrust_colors(_rec: Dictionary) -> Array:
+	return LAMP
 
 
 ## One little dragon with its body streaming behind it.

@@ -1,4 +1,4 @@
-extends FxKit
+extends "res://visuals/fx_kits/corona.gd"
 ## Sun Eater's effects, which change with her: a yellow sun's gold loops, a red
 ## giant's tall orange fire, and light falling into a black hole.
 
@@ -205,6 +205,33 @@ func aura(root: Node3D, rec: Dictionary, life: float, sc: float) -> void:
 	StrandFx.up(root, StrandFx.hoop(), STAR[f], belts, maxf(life - 0.24, 0.2), {"spin": -1.4, "beads": 2.0, "bead_speed": 0.8, "taper": 0.0, "wriggle": 0.015})
 	if f == 1:
 		FlameFx.light(root, STAR[f], FlameFx.ring(8, 0.8 * sc, 0.45, 0.6 * sc, 0.1), life * 1.05)
+
+
+func star(rec: Dictionary) -> Array:
+	return STAR[_f(rec)]
+
+
+## Afterglow: her own star, small, circling them, with its field round it.
+func glow_look(root: Node3D, life: float, sc: float, rec: Dictionary) -> void:
+	var f := _f(rec)
+	var seat := glow_seat(root, sc)
+	OrbFx.hang(seat, OrbFx.ECLIPSE if f == 2 else OrbFx.SUN, STAR[f], [[Vector3.ZERO, [0.18, 0.26, 0.22][f] * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.6})
+	var line := {"spin": 1.8, "beads": 2.0, "bead_speed": 1.2, "taper": 0.0, "wriggle": 0.02}
+	StrandFx.up(seat, StrandFx.hoop(), LINES[f], [[Transform3D(Basis(Vector3.RIGHT, 0.35) * Basis.from_scale(Vector3.ONE * 0.36 * sc)), 0.1, 0.12]], life, line)
+	StrandFx.up(root, StrandFx.hoop(), LINES[f], [[Transform3D(Basis.from_scale(Vector3.ONE * 0.75 * sc), Vector3(0, 0.25, 0)), 0.0, 0.16]], life, line)
+
+
+## Flux Shield's flare: the bars fly out to the edge; a black hole's fall in
+## first.
+func flare_out(root: Node3D, rec: Dictionary, r: float, strong: float) -> void:
+	var f := _f(rec)
+	_hoops(root, STAR[f], 3, r * 0.94, 0.2, 0.55, Vector2(0.15, 1.0), 0.24 + 0.1 * strong)
+	FlameFx.light(root, STAR[f], FlameFx.ring(12, r * 0.76, r * 0.26, r * [0.24, 0.42, 0.2][f] * (1.0 + 0.6 * strong), 0.06), 0.6)
+	if f < 2:
+		_arches(root, STAR[f], 7, r * 0.55, r * 0.4, r * 0.4, 0.6, 0.18, 0.03)
+	else:
+		_hoops(root, LINES[f], 2, r * 0.9, 0.3, 0.3, Vector2(1.0, 0.1), 0.16)
+	_sparks(root, r * 0.3, 18 + roundi(26 * strong), 6.0)
 
 
 func hit(root: Node3D, rec: Dictionary, sc: float, u, _src) -> void:

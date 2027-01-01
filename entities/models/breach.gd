@@ -136,38 +136,21 @@ func _pose(_delta: float) -> void:
 				vent += 6.0 * pound * w
 				rings += 3.0 * w
 			"E":
-				# Assault Plating: braces behind the ram held upright before his
-				# chest like a bulkhead, right fist pressed to it, chest vent
-				# blazing.
-				var brace := ease01(t / 0.16)
-				_brace(0.37 * brace * w * idle_weight())
-				_arm(arm_l, Vector3(-1.25, 0.0, -0.55), brace * w)
-				_arm(arm_r, Vector3(-1.2, 0.0, 0.6), brace * w)
-				torso.rotation.x -= (0.1 + 0.11 * lag) * brace * w
-				head.rotation.x += 0.15 * brace * w
-				_ram.rotation.x = -0.35 * brace * w
-				vent += 7.0 * brace * w
+				vent += 7.0 * ease01(t / 0.16) * w
 				rings += 2.0 * w
 			"R":
-				# Hull Breach: a coiled crouch, then he flies ram-first nearly
-				# flat, legs trailing, the ram jack-hammering out and back as he
-				# punches through, rings blazing.
-				var coil := ease01(t / 0.05) * (1.0 - ease01((t - 0.05) / 0.05))
-				var fly := ease01((t - 0.05) / 0.14)
-				var hammer := (0.5 + 0.5 * cos((t - 0.19) * TAU * 4.0)) * fly
-				_brace(0.32 * coil * w * idle_weight(), true)
-				hips.position.y += 0.28 * fly * w
-				_tow.rotation.x += 0.61 * fly * w
-				torso.rotation.x += (1.04 * fly + 0.3 * coil) * w
-				leg_l.rotation.x = lerpf(leg_l.rotation.x, 0.99, fly * w)
-				leg_r.rotation.x = lerpf(leg_r.rotation.x, 1.21, fly * w)
-				_arm(arm_l, Vector3(-2.72, 0.0, -0.1), fly * w)
-				_arm(arm_r, Vector3(0.9, 0.0, -0.3), fly * w)
-				head.rotation.x -= 0.6 * fly * w
-				_ram.rotation.x = PI * 0.5 * fly * w
-				_ram.position = _ram.position.lerp(Vector3(0.0, -0.25 - 0.3 * hammer, 0.0), fly * w)
 				vent += 8.0 * w
 				rings += 6.0 * w
+	if time > 0.0 and not dying:
+		var run := kit as BreachKit
+		if run != null:
+			var load_w := float(run.shown) / BreachKit.STEPS * move_blend
+			torso.rotation.x += 0.29 * load_w
+			head.rotation.x -= 0.22 * load_w
+			arm_l.rotation.x -= 0.38 * load_w
+			_tow.rotation.x += 0.32 * load_w
+		_door_pose()
+		_hull_breach()
 	# Hunched in, peering ahead: the ram comes up and the vent smoulders.
 	var f := flourish()
 	if f > 0.0:
@@ -175,6 +158,91 @@ func _pose(_delta: float) -> void:
 		vent += 1.8 * f
 	_vent_mat.emission_energy_multiplier = vent
 	_ring_mat.emission_energy_multiplier = rings
+
+
+func _door_pose() -> void:
+	# The second press removes the door immediately. Carry the shoulder
+	# through that release, even if the original E pulse has long expired.
+	var push := 0.0
+	var brace := hold_w if hold == "door" else 0.0
+	if act == "shove" and act_t < 0.29:
+		var recover := 1.0 - ease01((act_t - 0.15) / 0.14)
+		brace = maxf(brace, recover)
+		push = ease01(act_t / 0.13) * recover
+	elif cast_key == "E" and cast_pulse > 0.0 and (act != "shove" or act_t > cast_len) and hold != "door":
+		brace = maxf(brace, ease01(cast_t() / 0.22) * cast_env())
+	if brace <= 0.0:
+		return
+	var hit := sin(PI * act_t / 0.19) if act == "block" and act_t < 0.19 else 0.0
+	var heave := 0.035 * sin(hold_t * 4.2) - 0.15 * hit
+	_brace(0.36 * brace * idle_weight())
+	torso.rotation.x += (0.17 + heave) * brace + 0.36 * push
+	torso.rotation.y -= 0.32 * push
+	head.rotation.x -= 0.14 * brace + 0.23 * push
+	_arm(arm_l, Vector3(-1.53 - heave, 0, -0.48), brace)
+	_arm(arm_r, Vector3(-1.47 - heave, 0, 0.53), brace)
+	arm_l.rotation.x -= 0.7 * push
+	arm_r.rotation.x -= 0.49 * push
+	_ram.rotation.x = lerpf(_ram.rotation.x, -0.32, brace) + 0.34 * push
+	_tow.rotation.x += 0.45 * push - 0.22 * hit * brace
+
+
+# A grab or a wall impact replaces the last cue, and the dash can outlast
+# the cast pulse. Keep their event times so neither restarts the charge.
+var _launched_at := -INF
+var _caught_at := -INF
+var _stopped_at := INF
+
+
+func _hull_breach() -> void:
+	if cast_key != "R":
+		_launched_at = -INF
+		_caught_at = -INF
+		return
+	var secs := cast_t() * cast_len
+	if act == "charge" and act_t < 0.75:
+		if absf(time - act_t - _launched_at) > 0.01:
+			_stopped_at = INF
+		_launched_at = time - act_t
+		_caught_at = -INF
+	elif act == "grab" and act_t < 0.75:
+		_caught_at = time - act_t
+	# Two cues can arrive in one frame when the first contact is point blank.
+	if (act == "grab" or act == "crash") and act_t < 0.6 and _launched_at < time - secs - 0.01 and cast_pulse > 0.0:
+		_launched_at = time - maxf(act_t, secs - 0.4)
+		_stopped_at = INF
+	var age := time - _launched_at
+	var run := kit as BreachKit
+	if age > 0.09 and age < 0.75 and run != null and is_instance_valid(run.c) and not run.c.dashing:
+		_stopped_at = minf(_stopped_at, time)
+	var fly := ease01(age / 0.09) * (1.0 - ease01(maxf(age - 0.59, time - _stopped_at) / 0.14))
+	# Until this cast's charge starts, the last launch is from an earlier one.
+	var off := ease01(age / 0.09) if _launched_at > time - secs - 0.01 else 0.0
+	var wind := ease01(secs / 0.34) * cast_env() * (1.0 - off)
+	if wind > 0.0:
+		_brace(0.41 * wind * idle_weight(), true)
+		torso.rotation.x += 0.43 * wind
+		torso.rotation.y += 0.44 * wind
+		head.rotation.x -= 0.29 * wind
+		_arm(arm_l, Vector3(-1.38, 0, 0.33), wind)
+		_arm(arm_r, Vector3(-1.72, 0, -0.65), wind)
+		_ram.rotation.x = lerpf(_ram.rotation.x, 0.84, wind)
+	if fly <= 0.0:
+		return
+	var caught := ease01((time - _caught_at) / 0.09) if _caught_at >= _launched_at else 0.0
+	var impact := sin(PI * act_t / 0.15) if act == "crash" and act_t < 0.15 else 0.0
+	hips.position.y += 0.25 * fly
+	torso.rotation.x = lerpf(torso.rotation.x, 1.19 - 0.14 * impact, fly)
+	head.rotation.x -= 0.74 * fly
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(1.02, 0, 0.13), fly)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(1.24, 0, -0.19), fly)
+	_arm(arm_l, Vector3(-2.76 + 0.14 * impact, 0, -0.16), fly)
+	# Hook the free arm around the rider and lock the piston in place.
+	_arm(arm_r, Vector3(lerpf(0.6, -2.53, caught), 0, -0.5 + 0.99 * caught), fly)
+	_ram.rotation.x = lerpf(_ram.rotation.x, PI * 0.5, fly)
+	_ram.position.y -= (0.19 - 0.09 * impact + 0.08 * caught) * fly
+	_tow.rotation.x += 0.68 * fly
+	_tags.rotation.z += 0.49 * impact * fly
 
 
 func _brace(angle: float, wide := false) -> void:

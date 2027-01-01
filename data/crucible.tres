@@ -10,15 +10,19 @@
 script = ExtResource("2_abil")
 key = "Q"
 display_name = "Ladle Sweep"
-kind = "repulse"
+kind = "kit"
+kit_flags = PackedStringArray("damage", "aim_line", "area", "farm")
+kit_nums = {"slow": 0.25, "bot_range": 8.0}
+kit_text = "Pours a strip of molten metal {cast_range} m long in front of you after {delay} s, dealing {damage} (+{ap_ratio%} NRG) energy damage to enemies on it. The strip stays for {duration} s. Enemies who walk on it are slowed by {slow%}, and enemies who dash into it stop at its edge."
 cooldown = 10.0
 mana_cost = 45.0
 damage = 65.0
 ap_ratio = 0.4
 damage_type = "energy"
-radius = 2.5
-knockback = 2.0
-speed = 14.0
+cast_range = 5.0
+width = 2.0
+delay = 0.25
+duration = 3.0
 damage_per_rank = 30.0
 cooldown_per_rank = -0.5
 
@@ -26,14 +30,18 @@ cooldown_per_rank = -0.5
 script = ExtResource("2_abil")
 key = "W"
 display_name = "Forge Ward"
-kind = "ally_shield"
+kind = "kit"
+radius = 0.0
+kit_nums = {"ward_radius": 2.5, "throw": 3.0, "throw_speed": 14.0, "throw_damage": [40.0, 60.0, 80.0, 100.0], "throw_nrg": 0.25, "bot_range": 8.0}
+kit_text = "Wards the ally nearest the cursor within {cast_range} m (or you) for {duration} s with a shield of {damage} (+{ap_ratio%} NRG). The first enemy Voyager who dashes or blinks to within {ward_radius} m of them is thrown {throw} m back and takes {throw_damage} (+{throw_nrg%} NRG) energy damage."
 cooldown = 13.0
 mana_cost = 55.0
-damage = 85.0
-ap_ratio = 0.35
+damage = 60.0
+ap_ratio = 0.25
+damage_type = "energy"
 cast_range = 7.0
-duration = 3.0
-damage_per_rank = 40.0
+duration = 4.0
+damage_per_rank = 30.0
 
 [sub_resource type="Resource" id="Resource_e"]
 script = ExtResource("2_abil")
@@ -89,14 +97,14 @@ ap_ratio = 0.2
 [sub_resource type="Resource" id="talent_10_1"]
 script = ExtResource("t_opt")
 display_name = "Wide Sweep"
-description = "Ladle Sweep knocks enemies 1 m farther."
-ability_mods = {"Q": {"knockback": 1.0}}
+description = "Ladle Sweep's strip is 2 m longer."
+ability_mods = {"Q": {"cast_range": 2.0}}
 bot_weight = 1.0
 
 [sub_resource type="Resource" id="talent_10_2"]
 script = ExtResource("t_opt")
 display_name = "Thick Ward"
-description = "Forge Ward shields for 40 more."
+description = "Forge Ward's shield absorbs 40 more damage."
 ability_mods = {"W": {"damage": 40.0}}
 bot_weight = 0.8
 
@@ -172,7 +180,7 @@ title = "Foundry Warden"
 faction = "Kestrel"
 lore = "Walked into a nebula pocket to drag out a lost crew and came back an hour later, alone and unharmed, with a ring of violet glass orbiting her. Things that move fast near her stall, like metal cooling."
 backstory = "Crucible was foundry warden at Kestrel, the one who decides when molten ore is safe to pour. When a mining crew went missing in a nebula pocket on Anvil's far side, she walked in after them in a heat suit. She came back an hour later, alone and unharmed, with a ring of violet glass orbiting her. She does not talk about what she saw.\n\nThings that move fast near her stall, like metal cooling. The foundry crews say the ring is a little bigger every month. Drydock lets her work beside it in the yard, and Vigil, who carries the same glass in her arm, is the only other Voyager whose shards hum when Crucible is near. She is one of the Nebula-Touched, and she guards the foundry like it is the last warm place in the corridor."
-description = "Anti-dive warden. Heat Sink shields you when an enemy dashes near you, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink."
+description = "Anti-dive warden. Ladle Sweep pours metal nobody can dash through, Forge Ward throws back whoever dashes at your ally, Quench stuns anyone who just dashed, and Crucible makes a zone where nobody can dash or blink."
 max_hp = 720.0
 hp_per_level = 105.0
 hp_regen = 2.8

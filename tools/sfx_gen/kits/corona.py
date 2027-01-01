@@ -60,6 +60,19 @@ def flux_shield(r):
     return room(r, mix(suck(r, 0.1, 200, 1800, 1.0) * 0.5, lines * 1.3, loop(r, d, line(d, (0, 74), (0.2, 147), (d, 110)), [(0, 0.3), (0.15, 1), (d, 0)], 0.4) * 0.8, at(mix(thud(0.2, 160, 80, 0.05) * 0.6, strike(r, "iron", 294, 0.8, 0.5, 0.6) * 0.5), 0.08)), "deck")
 
 
+@sound("champions/corona_flare", "land")
+def shield_flares(r):
+    # The cage lets go all at once: a crack, fire running out, the field ringing off.
+    d = 0.8
+    return room(r, mix(smack(r, 0.07, 400, 7000, 0.014), burst(r, 0.7, 150, 48, 0.16), ignite(r, 0.45, 1.6), loop(r, d, glide(d, 220, 80), [(0, 1), (0.25, 0.6), (d, 0)]) * 0.9, field(r, d, 294, [(0, 1), (d, 0)]) * 0.5), "deck")
+
+
+@sound("champions/corona_glow", "soft")
+def afterglow(r):
+    # A small sun lights over their head.
+    return room(r, mix(ignite(r, 0.3, 0.6), at(field(r, 0.7, 440, [(0, 0), (0.08, 1), (0.7, 0)]), 0.04) * 0.9, strike(r, "glass", 1175, 0.4, 0.5, 0.3) * 0.3), "deck")
+
+
 @sound("champions/corona_r", "ult")
 def supernova(r):
     # The star burns through its fuel and falls in on itself for 1.2 s.

@@ -88,9 +88,25 @@ def core_meltdown_land(r):
     return room(r, mix(blast, at(burn, 0.03), at(molten, 0.12), at(sizzle(r, 1.2), 0.5) * 0.4), "hangar", 0.22)
 
 
-@sound("champions/flashpoint_passive", "soft", 2)
-def residual_heat(r):
-    return room(r, mix(ignite(r, 0.2, 0.4) * 0.6, sizzle(r, 0.45)), "tight")
+@sound("champions/flashpoint_overheat", "soft")
+def overheat(r):
+    # Past the red line: a valve clacks open, fire bites back and the paint sizzles.
+    return room(r, mix(valve(r, 700) * 0.6, at(ignite(r, 0.3, 0.7), 0.03), at(sizzle(r, 0.6), 0.05), at(gas(r, 0.35, 3200, 0.8, [(0, 1), (0.35, 0)]), 0.02) * 0.4), "tight")
+
+
+@sound("champions/flashpoint_steam", "land")
+def steam(r):
+    # Every valve opens at once and the pressure rolls outward.
+    d = 1.1
+    roll = whoosh(r, 0.55, 160, 1300, 0.25, 0.8, 1.0)
+    jet = gas(r, d, 2900, 0.7, [(0, 0), (0.02, 1), (0.25, 0.7), (d, 0)], 0.5)
+    return room(r, mix(valve(r, 420), thump(0.4, 140, 46, 0.11) * 1.1, roll * 1.2, jet * 0.9, at(gas(r, 0.7, 1500, 0.7, [(0, 1), (0.7, 0)]), 0.06) * 0.6), "deck")
+
+
+@sound("champions/flashpoint_ignite", "land")
+def scorch_catches(r):
+    # The bolt drags its heat over the scorch mark and the whole spot goes up.
+    return room(r, mix(ignite(r, 0.6, 1.3) * 1.2, thump(0.3, 150, 52, 0.09) * 0.7, at(fire(r, 2.6, 1.1, [(0, 0), (0.08, 1), (1.6, 0.6), (2.6, 0)], 1.3), 0.03) * 0.9), "deck")
 
 
 @sound("bodies/flashpoint_loop", "loop", 1, True)

@@ -105,6 +105,19 @@ func _pose(_delta: float) -> void:
 		head.rotation.y += 0.33 * idle_f
 	if cast_pulse > 0.0:
 		fan_open = _cast_pose()
+	if time > 0.0 and not dying and act == "pull" and act_t < 0.25:
+		# Reach outside the stride with the free hand, then rake the knife
+		# back past the hip. The fan stays folded through Slipstream.
+		var reach := ease01(act_t / 0.065) * (1.0 - ease01((act_t - 0.15) / 0.1))
+		var rake := ease01((act_t - 0.065) / 0.11)
+		torso.rotation.y += lerpf(0.48, -0.36, rake) * reach
+		head.rotation.y -= 0.36 * reach
+		_arm(arm_r, Vector3(lerpf(-1.74, 0.68, rake), 0.0, -0.97), reach)
+		# Guide the trailing blade by its grip through the catch.
+		var grip := hips.transform * torso.transform * arm_r.transform * hand_r.position
+		var heading := lerpf(PI, PI * 0.5, rake)
+		_aim_blade(_hover[0], grip - Basis(Vector3.UP, heading).z * 0.14, heading, reach)
+		_tether.rotation.z -= 0.46 * sin(PI * ease01(act_t / 0.25))
 	fan_open = clampf(fan_open, 0.0, 2.1)
 	for i in _blades.size():
 		_blades[i].rotation.z = _blade_angle(i, fan_open)
