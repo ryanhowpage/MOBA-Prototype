@@ -43,6 +43,7 @@ func _run() -> void:
 	_learns(menu)
 	await _bar(menu)
 	await _flights(menu)
+	await _narrow(menu)
 	_words()
 	menu.queue_free()
 	await get_tree().process_frame
@@ -131,6 +132,24 @@ func _flights(menu: MainMenu) -> void:
 	_check(await _until(func() -> bool: return menu._play_page.modulate.a == 1.0), "and the screen fades in")
 	MenuScene3D.drawn = false
 	Display.menu_camera = was
+
+
+## At 1280x720: the queue's bar clears the titles of the Play screen, and the
+## season fits under the menu bar.
+func _narrow(menu: MainMenu) -> void:
+	menu._on_bar(MenuTopBar.PLAY)
+	var overlay := RankedClient.instance(get_tree()).overlay
+	overlay._bar.show()
+	await get_tree().process_frame
+	_check(menu._side.get_global_rect().position.y >= overlay._bar.get_global_rect().end.y, "the queue's bar is clear of the Play screen's right side")
+	overlay._bar.hide()
+	menu.open_season()
+	for i in 10:
+		await get_tree().process_frame
+	for c in menu.get_children():
+		if c is ProfileScreen:
+			_check(c._margin.get_global_rect().end.y <= menu.size.y + 1.0, "the season page fits the window (%s)" % c._margin.get_global_rect())
+	menu._on_bar(MenuTopBar.HOME)
 
 
 func _words() -> void:
