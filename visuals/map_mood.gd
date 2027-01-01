@@ -79,17 +79,29 @@ float mood_peril(vec2 p) {
 	}
 	return most;
 }
-float mood_flash(vec2 p, float amount) {
-	float lit = 0.0;
+float mood_jag(float x) {
+	float i = floor(x);
+	return mix(mood_hash(vec2(i, 3.1)), mood_hash(vec2(i + 1.0, 3.1)), x - i) - 0.5;
+}
+// x: glow in the cloud round `p`, y: the bolt itself.
+vec2 mood_flash(vec2 p, float amount) {
+	vec2 lit = vec2(0.0);
 	for (int i = 0; i < 2; i++) {
-		vec2 at = p / 30.0 + float(i) * vec2(0.5, 0.37);
+		vec2 at = p / 18.0 + float(i) * vec2(0.5, 0.37);
 		vec2 cell = floor(at);
 		float own = mood_hash(cell + float(i) * 19.0);
 		float beat = TIME / 5.0 + own * 31.0;
 		float age = fract(beat);
-		float on = step(1.0 - 0.45 * amount, mood_hash(cell + floor(beat) * 1.37));
-		vec2 mid = vec2(0.5) + (vec2(own, mood_hash(cell + 5.3)) - 0.5) * 0.3;
-		lit += on * smoothstep(0.0, 0.04, age) * exp(-age * 12.0) * (1.0 - smoothstep(0.0, 0.35, distance(fract(at), mid)));
+		float turn = mood_hash(cell + floor(beat) * 1.37);
+		float on = step(1.0 - 0.6 * amount, turn) * smoothstep(0.0, 0.04, age) * exp(-age * 12.0);
+		if (on > 0.004) {
+			vec2 q = fract(at) - vec2(0.5) - (vec2(own, mood_hash(cell + 5.3)) - 0.5) * 0.3;
+			lit.x += on * (1.0 - smoothstep(0.0, 0.42, length(q)));
+			vec2 along = vec2(cos(turn * 40.0), sin(turn * 40.0));
+			float x = dot(q, along);
+			float y = abs(dot(q, vec2(-along.y, along.x)) - 0.16 * mood_jag(x * 9.0 + own * 90.0) - 0.07 * mood_jag(x * 31.0 + own * 50.0));
+			lit.y += on * (1.0 - smoothstep(0.003, 0.013, y)) * (1.0 - smoothstep(0.12, 0.32, abs(x)));
+		}
 	}
 	return lit * amount;
 }

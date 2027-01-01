@@ -812,7 +812,8 @@ void fragment() {
 		float roll = texture(grain, p * 0.011 + bend * 0.3 + vec2(-TIME * 0.0035, TIME * 0.0022)).r;
 		bank = smoothstep(0.75 - 0.4 * storm, 1.05 - 0.3 * storm, roll * 0.75 + fine * 0.4) * storm;
 		col = mix(col, storm_col * (0.35 + 0.75 * fine), bank * 0.85);
-		col += flash_col * mood_flash(p, peril) * (0.15 + 0.6 * roll * fine);
+		vec2 flash = mood_flash(p, peril);
+		col += flash_col * (flash.x * smoothstep(0.3, 0.8, roll * 0.5 + fine * 0.6) * 0.6 + flash.y * 0.9);
 	}
 	float star = stars(p * 0.7, 0.86) + stars(p * 0.27 + 9.0, 0.9) * 1.3;
 	col += vec3(0.78, 0.8, 1.0) * star * 0.75 * (1.0 - haze * 0.5) * (1.0 - bank);

@@ -494,7 +494,8 @@ void fragment() {
 	}
 	col = mix(col, mix(crest_col, storm_col * 2.2, storm * 0.7), crest * 0.75);
 	if (peril > 0.0) {
-		col += flash_col * mood_flash(world_pos.xz, peril) * (0.08 + 0.7 * body * bank);
+		vec2 flash = mood_flash(world_pos.xz * 0.6, peril);
+		col += flash_col * (flash.x * smoothstep(0.35, 0.7, bank) * 0.5 + flash.y * 0.7 * body);
 	}
 	ALBEDO = col;
 }

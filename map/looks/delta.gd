@@ -1226,7 +1226,7 @@ void fragment() {
 	col += melt_col * (river * (0.18 + 0.3 * heat) + bank * bank * (0.08 + 0.2 * heat)) * (1.0 - cover * (0.92 - 0.25 * heat));
 	col += melt_col * heat * 0.12 * smoothstep(0.35, 0.75, smoke) * (0.4 + 0.6 * bank);
 	if (peril > 0.0) {
-		col += melt_col * vec3(1.0, 1.25, 1.5) * mood_flash(world_pos.xz, peril) * (0.1 + 0.55 * smoke);
+		col += melt_col * vec3(1.0, 1.25, 1.5) * mood_flash(world_pos.xz, peril).x * (0.15 * smoke + 1.3 * bank);
 	}
 	ALBEDO = col;
 }
