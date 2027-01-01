@@ -1294,7 +1294,7 @@ func _fill_skins() -> void:
 	_free_children(_skin_cards)
 	var signed_in := state.get("skins") is Dictionary
 	var id := AccountProgress.voyager_id(d)
-	var looks: Array = [""] + (AccountProgress.skins_of(state, id) if signed_in else Array(VoyagerSkins.of(id)))
+	var looks: Array = [""] + AccountProgress.skins_of(state, id)
 	# All of them side by side when they fit, and a bit of the next one when not.
 	var wide := SKIN_W if size.y >= ROOMY_FROM else SKIN_W_SMALL
 	wide = minf(wide, maxf(SKIN_W_SMALL * 0.9, floorf((size.x + DarkRelay.SP_3) / looks.size()) - DarkRelay.SP_3))

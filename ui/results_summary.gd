@@ -221,7 +221,7 @@ static func new_skins(last: Dictionary, state: Dictionary) -> Array:
 	var at := int(state.mastery.skin_rank) if state.get("mastery") is Dictionary else 0
 	if at > 0 and int(earned.get("rank_before", 0)) < at and int(earned.get("rank", 0)) >= at:
 		for skin: String in AccountProgress.skins_of(state, str(last.get("voyager", ""))):
-			if int(VoyagerSkins.catalog()[skin].get("tier", 0)) == 0 and not skin in state.skins.get("season_only", []):
+			if int(VoyagerSkins.catalog()[skin].get("tier", 0)) == 0 and not skin in state.skins.get("season_only", []) and not skin in state.skins.get("later", []):
 				out.append(skin)
 	return out.filter(func(skin: String) -> bool: return VoyagerSkins.catalog().has(skin))
 

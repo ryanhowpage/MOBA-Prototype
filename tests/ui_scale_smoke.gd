@@ -55,12 +55,15 @@ func _run() -> void:
 			_check(seat.tooltip_text.contains("\nPicking · Comet") and tag.text == "Taken"
 					and lobby._team_boxes[1].seats.get_child(2).tooltip_text.contains("\nBanning"),
 					"E90 draft states precede names and fit taken cards")
-			var version := menu.get_node("VersionLabel") as Label
-			var room := menu._column.size.y <= menu.size.y
-			_check(version.visible == room and menu._art._caption.visible == room
-					and (not room or (not version.get_global_rect().intersects(menu._main_box.get_global_rect())
-					and not menu._art._caption.get_global_rect().intersects(menu._main_box.get_global_rect()))),
-					"E91 corner labels follow the space below the buttons")
+			var front := menu._main_box
+			var view := get_viewport().get_visible_rect()
+			var parts: Array = [menu._version, front._news, front._plate, front._season, menu._bar.buttons[MenuTopBar.QUIT], menu._title]
+			front._season.show()
+			var clear := parts.all(func(c: Control) -> bool: return view.encloses(c.get_global_rect()))
+			for i in parts.size():
+				for j in i:
+					clear = clear and not parts[i].get_global_rect().intersects(parts[j].get_global_rect())
+			_check(clear, "E91 the front's panels, the version and the bar fit and never overlap")
 			_check(browser.find_child("Board", true, false).is_ancestor_of(browser._stats), "E92 the stats stand on a dark board, off the splash")
 			seat_card.unit_scale = get_viewport().get_visible_rect().size.y / 1080.0
 			var px := maxi(9, roundi(11 * seat_card.unit_scale))

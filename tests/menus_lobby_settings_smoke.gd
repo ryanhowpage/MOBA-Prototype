@@ -229,14 +229,8 @@ func _replays_esc() -> void:
 	get_window().size = Vector2i(1280, 720)
 	get_window().content_scale_factor = 1.3
 	await _frames(3)
-	var menu_scroll: ScrollContainer = menu._menu_center
-	var bar := menu_scroll.get_v_scroll_bar()
-	# The six-button menu may fit at 130%; if it doesn't, it must scroll.
-	var overflows: bool = bar.max_value > bar.page
-	_check(menu_scroll.get_rect().size.y <= get_viewport().get_visible_rect().size.y + 1, "The main menu fits the window or scrolls at 130%")
-	menu_scroll.scroll_vertical = 10000
-	await _frames(1)
-	_check(menu_scroll.scroll_vertical > 0 if overflows else get_viewport().get_visible_rect().encloses(menu._main_box.get_global_rect()), "Lower menu actions remain reachable")
+	var room := get_viewport().get_visible_rect()
+	_check(menu._bar.buttons.values().all(func(b: Button) -> bool: return room.encloses(b.get_global_rect())), "Every button of the bar fits at 130%")
 	get_window().content_scale_factor = old_factor
 	menu._show_join()
 	var saved := ConfigFile.new()
@@ -319,9 +313,7 @@ func _replays_esc() -> void:
 	_check(not menu._replay_box.visible and menu._join_box.visible, "Esc on Replays goes back to Multiplayer")
 	menu._unhandled_input(esc)
 	await _frames(1)
-	_check(menu._play_box.visible, "Esc from Online returns to Play")
-	menu._unhandled_input(esc)
-	_check(menu._main_box.visible and menu._play_button.has_focus(), "Esc from Play returns focus to Play")
+	_check(menu._main_box.visible and not menu._play_page.visible and menu._play_button.has_focus(), "Esc from Online goes to the front, with Play in focus")
 	menu._direct_toggle.button_pressed = true
 	remove_child(menu)
 	await _frames(2)

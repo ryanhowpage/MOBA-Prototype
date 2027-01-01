@@ -103,7 +103,7 @@ func _show_state() -> void:
 		var now := SkinCard.status(state, card.voyager, card.skin)
 		var mine: bool = now.kind in ["worn", "owned"]
 		# The service may not offer a skin this build already has.
-		var offered: bool = not signed_in or card.skin in known.all
+		var offered: bool = card.skin in AccountProgress.skins_of(state, AccountProgress.voyager_id(card.voyager))
 		total += int(offered)
 		yours += int(offered and mine)
 		var season: bool = signed_in and card.skin in known.get("season_only", [])

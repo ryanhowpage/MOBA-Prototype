@@ -122,6 +122,7 @@ func _run() -> void:
 ## The Collection and the Profile stay usable under the queue's bar, and Match
 ## Found keeps the keys away from them.
 func _browse_while_queued(overlay: RankedOverlay, queued: Dictionary) -> void:
+	get_window().size = Vector2i(1280, 720)
 	_give(answer())
 	_menu.open_collection()
 	await _frames(3)

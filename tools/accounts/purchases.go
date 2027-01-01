@@ -340,6 +340,11 @@ func (s *service) startPurchase(w http.ResponseWriter, r *http.Request) error {
 	if !ok || cents == 0 || k.Season != "" || !out {
 		return fail(404, "unknown_skin", "That skin isn't for sale.")
 	}
+	if ok, e = s.released(s.db, k, channel); e != nil {
+		return e
+	} else if !ok {
+		return fail(404, "unknown_skin", "That skin isn't for sale yet.")
+	}
 	if !input.Agree {
 		return fail(409, "agree", "Agree to the terms first. If you don't see them, update the game in the launcher.")
 	}

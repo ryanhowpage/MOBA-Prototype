@@ -169,6 +169,12 @@ func _ready() -> void:
 		bright_value.text = "%d%%" % roundi(v * 100.0))
 	var menu_background := _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
 	menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
+	var flight := CheckBox.new()
+	flight.text = "Menu Camera Movement"
+	flight.tooltip_text = NewContent.tag_feature("The main menu's camera flies through the ship to the screen you open. Turn off to open every screen at once.", "menu_camera")
+	flight.set_pressed_no_signal(Display.menu_camera)
+	flight.toggled.connect(Display.set_menu_camera)
+	_toggle_row(video, flight)
 	video.add_child(_heading("Graphics"))
 	var scale_row := _labeled_row(video, "3D Render Scale")
 	_render_scale = HSlider.new()
@@ -231,6 +237,7 @@ func _ready() -> void:
 		_ui_scale.select(Display.UI_SCALES.find(Display.ui_scale))
 		_brightness.set_value_no_signal(Display.brightness)
 		menu_background.select(Display.menu_background)
+		flight.set_pressed_no_signal(Display.menu_camera)
 		_render_scale.set_value_no_signal(Display.render_scale)
 		_antialiasing.select(Display.antialiasing)
 		_shadows.select(Display.shadow_quality)

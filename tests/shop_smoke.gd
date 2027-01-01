@@ -277,6 +277,19 @@ func _check_money(p: ShopBrowsePage) -> void:
 	AccountProgress.state.store = null
 	p._show_state()
 	_check(_action(p).text == "Coming Later", "without prices it isn't for sale")
+	# What the Skin Releases admin page does.
+	AccountProgress.state.store = {"cents": {"4": 5000.0}, "test": true, "credits_per_dollar": 100.0, "return_days": 14.0}
+	AccountProgress.state.skins.later = [SKIN]
+	p._show_state()
+	_check(_action(p).text == "Coming Later" and _action(p).disabled, "a skin that isn't released yet has no price")
+	var all: Array = AccountProgress.state.skins.all
+	AccountProgress.state.skins.all = all.filter(func(id: String) -> bool: return id != SKIN)
+	p.set_chip(0)
+	_check(_shown(p).size() == VoyagerSkins.catalog().size() - 1 and not p._picked.visible, "a skin that is off isn't in the Shop")
+	AccountProgress.state.skins.all = all
+	AccountProgress.state.skins.later = []
+	AccountProgress.state.store = null
+	p._show_state()
 
 
 func _check_signed_out(menu: MainMenu) -> void:
@@ -287,3 +300,4 @@ func _check_signed_out(menu: MainMenu) -> void:
 	menu._shop.show_tab(ShopScreen.SKINS)
 	var p: ShopBrowsePage = menu._shop.page(ShopScreen.SKINS)
 	_check(not menu._shop._wallet.visible and not _action(p).visible and p._preview._hint.text.begins_with("Sign in"), "signed out: browse only, and how to sign in")
+	_check(not _shown(p).is_empty() and _shown(p).all(func(c: ShopCard) -> bool: return c.offer.tier() == 0), "signed out: paid skins stay hidden")

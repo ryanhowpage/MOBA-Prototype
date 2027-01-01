@@ -124,7 +124,7 @@ func _recall_pose(w: float) -> void:
 		var yaw := -(1.27 + i) * arc
 		yaw += 0.21 * sin(3.0 * t - i * 0.7) * (1.0 - close)
 		var next := wheel * Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -1.54 * peel)
-		seg.basis = seg.basis.slerp(frame.transposed() * next, w * smoothstep(0.0, 0.55, t - i * 0.055))
+		seg.basis = seg.basis.orthonormalized().slerp(frame.transposed() * next, w * smoothstep(0.0, 0.55, t - i * 0.055))
 		frame = next
 	_jaw.rotation.x = lerpf(_jaw.rotation.x, 0.18 + 0.35 * close - 0.4 * rise, w)
 	_fin_l.rotation.z = lerpf(_fin_l.rotation.z, 0.48 - rise, w)

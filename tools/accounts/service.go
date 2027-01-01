@@ -60,6 +60,7 @@ type service struct {
 	paypal         *paypal
 	cup            *cup
 	prog           *progression
+	releasePlan    releasePlan
 	social         *social
 	messenger      *messenger
 	drafts         *drafts
@@ -105,7 +106,7 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema + purchasesSchema); e != nil {
+	if _, e = db.Exec(friendsSchema + reportsSchema + messagesSchema + draftsSchema + profilesSchema + purchasesSchema + releasesSchema); e != nil {
 		db.Close()
 		return nil, e
 	}
@@ -127,7 +128,12 @@ func openService(cfg config) (*service, error) {
 		db.Close()
 		return nil, e
 	}
-	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), paypal: newPaypal(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+	plan, e := loadReleasePlan(releasesJSON)
+	if e != nil {
+		db.Close()
+		return nil, e
+	}
+	s := &service{cfg: cfg, db: db, keys: k, cup: c, prog: p, releasePlan: plan, social: newSocial(), messenger: newMessenger(), drafts: newDrafts(), paypal: newPaypal(), now: time.Now, limits: map[string]bucket{}, client: &http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 	if e = s.initRoles(); e != nil {
 		db.Close()
 		return nil, e
@@ -324,6 +330,7 @@ func (s *service) routes() http.Handler {
 	s.rankedRoutes(mux)
 	s.draftsRoutes(mux)
 	s.purchaseRoutes(mux)
+	s.releasesRoutes(mux)
 	mux.HandleFunc("/cup/", s.cupHandler)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
