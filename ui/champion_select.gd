@@ -583,6 +583,8 @@ func _lock_jammer_setup(locked: bool) -> void:
 	_mode_pick.disabled = locked
 	_mode_pick.queue_redraw()
 	_random_box.visible = not locked and not _three() and not _guided
+	if locked:
+		_trained_box.hide()
 	for team in _bot_controls:
 		for bot in team:
 			if bot != null:

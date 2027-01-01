@@ -80,6 +80,18 @@ func _duel() -> void:
 	for i in 60:
 		await get_tree().process_frame
 	_check(pilot.piloted == made, "after ten minutes the normal bot plays")
+	# Online a bot takes over the seat of a player who leaves, also late or with the outer tower gone.
+	var late: BotAI = Game.world._new_bot(bots[0].champ, 0)
+	_check(late.lane_pilot == null, "a bot that takes over after ten minutes is a normal bot")
+	late.free()
+	Game.match_time = 60.0
+	late = Game.world._new_bot(bots[0].champ, 0)
+	_check(late.lane_pilot != null, "one that takes over during the first ten is not")
+	late.free()
+	pilot.lane.structures[bots[0].champ.team][0].free()
+	late = Game.world._new_bot(bots[0].champ, 0)
+	_check(late.lane_pilot == null, "without its outer tower it is a normal bot")
+	late.free()
 
 
 ## 5v5: bots alone on a lane, and nobody else.

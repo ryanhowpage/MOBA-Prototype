@@ -49,6 +49,9 @@ static func allowed() -> bool:
 static func give(helper: BotAI) -> void:
 	if not allowed() or helper.lane == null or not helper.lane.has_team(helper.champ.team):
 		return
+	# A bot can take over a seat at any time: too late for the policy, or with the tower gone.
+	if Game.match_time >= MINUTES * 60.0 or not is_instance_valid(helper.lane.structures[helper.champ.team][0]):
+		return
 	if _shipped.is_empty():
 		_shipped = load_model(POLICY)
 	var id: String = helper.champ.data.resource_path.get_file().get_basename()
