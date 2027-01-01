@@ -426,7 +426,7 @@ func _hold_cell() -> void:
 		Game.pool.store_cell(BLUE, "power", player)
 
 
-## Spending the point on an ability can't lock the talent step.
+## The talent step always has a point to spend.
 func _hold_talent_point() -> void:
 	if player.open_talent_tier() != null:
 		player.skill_points = maxi(player.skill_points, 1)

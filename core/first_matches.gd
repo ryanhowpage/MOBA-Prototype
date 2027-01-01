@@ -3,7 +3,7 @@ extends RefCounted
 ## The first four matches of a new player: matches against bots on Relay Prime
 ## that show a few new things at a time and set the rest to the defaults the
 ## game already has. Match 1 is eight easy Voyagers and a small shop; match 2
-## adds every Voyager, talents and the full shop; match 3 adds spells, relics,
+## adds every Voyager and the full shop; match 3 adds spells, relics,
 ## the Jammer and Ordnance; match 4 adds the Reactor and bot seats, and from
 ## there it is the normal game.
 ##
@@ -17,7 +17,7 @@ extends RefCounted
 const LAST := 4
 const DONE := 5
 ## The first match that shows each thing. Before it, the game sets it.
-const OPENS := {"voyagers": 2, "talents": 2, "shop": 2, "spells": 3, "relics": 3, "jammer": 3,
+const OPENS := {"voyagers": 2, "shop": 2, "spells": 3, "relics": 3, "jammer": 3,
 	"ordnance": 3, "timers": 3, "reactor": 4, "bots": 4}
 ## The easy Voyagers of match 1: what each does in a few words, then how to play it.
 const EASY := {
@@ -33,7 +33,6 @@ const EASY := {
 ## What each match adds, for the results screen of the match before it.
 const NEWS := {
 	2: [["All %d Voyagers", "Pick anyone. Your last one is marked."],
-		["Talents", "At level 10, 15, 20 and 25 you choose how an ability changes."],
 		["The Full Shop", "Swap any item. The recommended build stays on top."]],
 	3: [["Spells", "Pick two spells, such as a short jump or a heal."],
 		["Relics", "Win the Relay Gate and pick a free bonus you keep all match."],
@@ -43,7 +42,7 @@ const NEWS := {
 		["Every Mode", "Change the map and team size on Voyager select. From here it's the normal game."]],
 }
 ## The Start Here card's line for each match.
-const LINES := {1: "Your First Match", 2: "All Voyagers, Talents And The Full Shop",
+const LINES := {1: "Your First Match", 2: "All Voyagers And The Full Shop",
 	3: "Spells, Relics And The Jammer", 4: "The Reactor, Bot Seats And Lanes"}
 
 ## Off in headless runs (servers and tests), which start with an empty profile.
@@ -146,7 +145,7 @@ static func last_voyager() -> String:
 
 ## What the game sets in the current match, for Voyager select's bottom bar.
 static func set_for_you() -> String:
-	return {1: "Spells, items, talents, relic and Reactor", 2: "Spells, relic, Jammer and Reactor", 3: "Reactor"}.get(current, "")
+	return {1: "Spells, items, relic and Reactor", 2: "Spells, relic, Jammer and Reactor", 3: "Reactor"}.get(current, "")
 
 
 static func _load() -> ConfigFile:

@@ -3,8 +3,8 @@ extends Node
 ## Helps a new player through the first matches plan (core/first_matches.gd)
 ## from inside the match. In match 1 it shows the Next Step card, a gold frame
 ## around Buy Next and the player's lane on the minimap. While the plan sets
-## talents and relics, it takes the recommended ones through the Voyager's
-## orders, the same ones the pickers send.
+## the relic, it takes the recommended one through the Voyager's orders, the
+## same one the picker sends. Talents are always the player's choice.
 
 const LAYOUT: MapLayout = preload("res://data/map/three_lane.tres")
 const LAST_HITS := 3
@@ -66,12 +66,6 @@ func _process(delta: float) -> void:
 
 
 func _pick_for_player() -> void:
-	if FirstMatches.hides("talents"):
-		var tier: TalentTier = champ.pending_talent_tier()
-		if tier != null:
-			var i := Recommended.talent(champ.data, tier)
-			if champ.order_pick_talent(i):
-				hud.notice("Talent picked for you: %s" % tier.options[i].display_name, DarkRelay.GOLD)
 	if FirstMatches.hides("relics") and champ.relic_choice_pending and champ.order_pick_relic(0):
 		hud.notice("Relic picked for you: %s" % champ.relic.display_name, DarkRelay.GOLD)
 
