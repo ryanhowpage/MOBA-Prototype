@@ -77,6 +77,9 @@ func _build_words(col: Node) -> void:
 	_status = _wrapped(DarkRelay.FS_BODY, DarkRelay.WARN)
 	_status.hide()
 	_words.add_child(_status)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = DarkRelay.SP_2
+	_words.add_child(gap)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", DarkRelay.SP_3)
 	_words.add_child(row)
@@ -92,7 +95,7 @@ func _build_words(col: Node) -> void:
 
 func _big_button(text: String, action: Callable) -> Button:
 	var b := _button(text, action)
-	b.custom_minimum_size = Vector2(190, DarkRelay.H_LG)
+	b.custom_minimum_size = Vector2(225, DarkRelay.H_LG)
 	b.add_theme_font_size_override("font_size", DarkRelay.FS_SUB)
 	return b
 
