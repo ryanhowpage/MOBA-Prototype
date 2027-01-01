@@ -28,7 +28,7 @@ extends Node
 ##   --build-weights=PATH (sim-only provisional scores for teams with learned_builds enabled)
 ##   --lane-policy=PATH (a trained lane bot, tools/rl) with --lane-policy-team=T
 ##   (0 or 1): that team's solo lane bots play the first ten minutes with it
-##   (tests/lane_policy_pilot.gd). The summary's "solo_lanes" compares both teams.
+##   (core/trained_laner.gd). The summary's "solo_lanes" compares both teams.
 ##   --tune-team=T:name=value (only team T; repeatable), --team-metrics (per-team outnumbered deaths)
 ##   --knockout=N (3v3v3: red is knocked out at N game minutes, to look at the
 ##   final duel without waiting for one)
@@ -48,7 +48,6 @@ extends Node
 ## - objective contest: both teams with a living champion within 16 m of a
 ##   live neutral objective at once (one per objective spawn), fight or not.
 
-const LanePolicyPilot := preload("res://tests/lane_policy_pilot.gd")
 const SAMPLE := 0.5
 const ENGAGED_WINDOW := 2.0
 const FIGHT_RADIUS := 12.0
@@ -316,7 +315,7 @@ func _start() -> void:
 ## Watches both bots of every lane that has one laner a team, and lets the
 ## chosen team's play it with the trained policy (none if the team is -1).
 func _start_lane_pilots() -> bool:
-	var model := LanePolicyPilot.load_model(_lane_policy)
+	var model := TrainedLaner.load_model(_lane_policy)
 	if model.is_empty() or _lane_policy_team not in [-1, 0, 1] or Game.team_count != 2:
 		return false
 	var laners := {}
@@ -330,7 +329,7 @@ func _start_lane_pilots() -> bool:
 		if pair[0].size() != 1 or pair[1].size() != 1:
 			continue
 		for team in 2:
-			var pilot := LanePolicyPilot.new()
+			var pilot := TrainedLaner.new()
 			pilot.setup(pair[team][0], pair[1 - team][0].champ, model, team == _lane_policy_team)
 			pair[team][0].add_child(pilot)
 			_solo_lanes.append(pilot)
@@ -1012,7 +1011,7 @@ func _pick_random_rosters() -> bool:
 ## --lane-policy: gives both teams' solo lanes (Middle and Bottom) to Voyagers the
 ## policy trained on, still by --roster-seed. `pool` starts with the two teams.
 func _seat_trained_laners(pool: Array) -> void:
-	var known: Array = LanePolicyPilot.load_model(_lane_policy).get("voyagers", []).map(func(id): return LanePolicyPilot.roster[id])
+	var known: Array = TrainedLaner.load_model(_lane_policy).get("voyagers", []).map(func(id): return TrainedLaner.roster[id])
 	var trained := pool.filter(func(d): return known.has(d))
 	if trained.size() < 4:
 		return

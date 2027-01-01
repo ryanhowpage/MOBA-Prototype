@@ -1,9 +1,9 @@
 extends Node3D
-## A trained lane bot in full bot matches (tests/lane_policy_pilot.gd): when it plays,
+## A trained lane bot in full bot matches (core/trained_laner.gd): when it plays,
 ## when it passes, and that a side lane looks to it like the middle lane it trained on.
 ##   godot --headless --path . res://tests/lane_policy_pilot_smoke.tscn
 
-const Pilot := preload("res://tests/lane_policy_pilot.gd")
+const Pilot := preload("res://core/trained_laner.gd")
 const MODEL := "user://lane_policy_pilot_smoke.json"
 var failures := 0
 

@@ -319,6 +319,7 @@ TIMEOUTS: dict[str, float] = {
 # changes their runtime without changing attack and movement timing. Not for
 # tests that join a server or measure real time.
 FIXED_FPS: dict[str, int] = {
+	"trained_laner_smoke": 30,
 	"ult_impact_smoke": 30,
 	"jungle_bot_smoke": 15,
 	**dict.fromkeys(("ability_fx_smoke", "bot_roster_smoke", "champion_smoke", "delta_tutorial_smoke", "item_fx_smoke",
@@ -348,6 +349,8 @@ def all_tests() -> dict[str, list[dict]]:
 			tests[name] = [{"kind": "run", "scene": t(name), "args": []}]
 	if "playtest_note_smoke" in tests:
 		tests["playtest_note_smoke"].append({"kind": "run", "scene": t("playtest_note_smoke"), "args": ["--channel=dev"]})
+	if "trained_laner_smoke" in tests:
+		tests["trained_laner_smoke"][0]["args"] = ["--channel=dev"]
 	tests.update(ONLINE)
 	for name in SKIP:
 		tests.pop(name, None)

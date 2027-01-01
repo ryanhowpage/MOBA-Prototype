@@ -40,6 +40,8 @@ var picked_map := ""
 ## 1v1 practice option: enemy cooldowns over their heads. Off by default; the
 ## check box only shows for 1v1.
 var show_enemy_cooldowns := false
+## DEV client: bots alone on a lane play it with the trained lane bot.
+var trained_laners := true
 var random_bots := false
 ## Bot picks, per team and team slot: a ChampionData (null = the roster's usual
 ## one) and a MatchSetup lane choice. core/main.gd copies them to Game when the
@@ -97,6 +99,7 @@ var _relic_row := _loadout.relics
 var _relic_picks := _loadout.relic_picks
 var _random_box: CheckBox
 var _enemy_cd_box: CheckBox
+var _trained_box: CheckBox
 var _start := Button.new()
 ## Gives a bot back to the game's own pick, while you choose for it.
 var _auto := Button.new()
@@ -270,6 +273,17 @@ func _build_boxes() -> void:
 			settings.save(BOT_SETUP_CONFIG)
 		_refresh())
 	_stage.under.add_child(_random_box)
+	trained_laners = Game.picked_trained_laners
+	if DisplayServer.get_name() != "headless":
+		trained_laners = settings.get_value("bots", "trained_laners", true) != false
+	_trained_box = VoyagerSelectStage.check_chip("Trained Bots", "A bot alone on its lane plays the first ten minutes there the way it learned in practice lanes. Off: normal bots on every lane.")
+	_trained_box.button_pressed = trained_laners
+	_trained_box.toggled.connect(func(on: bool) -> void:
+		trained_laners = on
+		if DisplayServer.get_name() != "headless":
+			settings.set_value("bots", "trained_laners", on)
+			settings.save(BOT_SETUP_CONFIG))
+	_stage.under.add_child(_trained_box)
 
 
 ## What the game sets for a new player, and the link to every option, before
@@ -569,6 +583,8 @@ func _lock_jammer_setup(locked: bool) -> void:
 	_mode_pick.disabled = locked
 	_mode_pick.queue_redraw()
 	_random_box.visible = not locked and not _three() and not _guided
+	if locked:
+		_trained_box.hide()
 	for team in _bot_controls:
 		for bot in team:
 			if bot != null:
@@ -702,6 +718,7 @@ func _refresh() -> void:
 	_draw_mode(map_id)
 	_enemy_cd_box.visible = Game.enemy_cooldowns_allowed(_team_size, false) and not _three()
 	_random_box.visible = not _three() and not _guided and not _is_spire_mode() and not _jammer_on
+	_trained_box.visible = BuildChannel.is_dev() and BotTuning.get_rules().trained_laners and not _three() and not _guided and not _jammer_on
 	if setup == null or _champions.is_empty():
 		return
 	var pick: ChampionData = _champions[_selected]

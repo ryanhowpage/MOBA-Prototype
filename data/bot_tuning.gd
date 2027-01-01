@@ -18,6 +18,12 @@ static var _by_team := {}
 ## Use approved per-Voyager build scores when available. Off by default.
 @export var learned_builds := false
 
+## DEV builds: a bot alone on its lane plays the first ten minutes there with the
+## trained lane bot (core/trained_laner.gd), which learned by playing lanes.
+@export var trained_laners := true
+## Voyagers (data file names) the trained lane bot plays worse than the normal bot.
+@export var trained_laner_skips: PackedStringArray = ["astronaut", "ballast", "drogue", "glass", "shear"]
+
 ## Average time before reacting to a visible Leviathan warning, in seconds.
 @export var beast_dodge_react := 0.2
 
