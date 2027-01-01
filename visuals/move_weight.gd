@@ -29,6 +29,9 @@ const CARRY := 6.5
 const FEEL := 22.0
 ## Most `push` may be.
 const PUSH_MAX := 1.2
+## Online a steady walk arrives a little uneven, which feels like up to 0.05:
+## nothing shows below the first, all of it above the second.
+const SHOWS := Vector2(0.04, 0.12)
 ## Walking and standing, in m/s.
 const GOING := 0.6
 const STILL := 0.15
@@ -218,6 +221,7 @@ func _feel(vel: Vector3, delta: float, walking: bool) -> void:
 		_felt = Vector3.ZERO
 	var seen := _felt.rotated(Vector3.UP, -(_yaw + lag))
 	push = Vector2(seen.x, seen.z).limit_length(PUSH_MAX)
+	push *= smoothstep(SHOWS.x, SHOWS.y, push.length())
 
 
 func _aim(m: ChampionModel, delta: float, walking: bool) -> void:
