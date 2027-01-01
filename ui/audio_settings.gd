@@ -37,6 +37,7 @@ var _refreshers: Array[Callable] = []
 var _fps: OptionButton
 var _vsync: CheckBox
 var _post_quality: OptionButton
+var _preset: OptionButton
 var _render_scale: HSlider
 var _shadows: OptionButton
 var _ui_scale: OptionButton
@@ -170,17 +171,15 @@ func _ready() -> void:
 	var menu_background := _picker(video, "Menu Background", Display.MENU_BG_NAMES, Display.menu_background, Display.set_menu_background)
 	menu_background.tooltip_text = "The main menu's background: a live 3D scene with a featured Voyager, or looping fight clips (lighter on slower graphics cards)."
 	video.add_child(_heading("Graphics"))
-	var preset := _picker(video, "Graphics Preset", Display.PRESET_NAMES, Display.preset(), func(level: int) -> void:
+	_preset = _picker(video, "Graphics Preset", Display.PRESET_NAMES, Display.preset(), func(level: int) -> void:
 		Display.set_preset(level)
 		for r in _refreshers:
 			r.call())
-	preset.name = "GraphicsPreset"
-	preset.set_item_disabled(Display.PRESET_CUSTOM, true)
-	preset.tooltip_text = NewContent.tag_feature("Sets everything in this section and the Visual Effects below at once. Low is for laptops and older computers, Medium for computers a few years old, High is the full look.\nIt shows Custom once you change a setting yourself. The first time the game starts, it picks one for your computer.", "graphics_preset")
-	var show_preset := func() -> void: preset.select(Display.preset())
-	Display.settings_saved.connect(show_preset)
-	preset.tree_exiting.connect(func() -> void: Display.settings_saved.disconnect(show_preset), CONNECT_ONE_SHOT)
-	_refreshers.append(show_preset)
+	_preset.name = "GraphicsPreset"
+	_preset.set_item_disabled(Display.PRESET_CUSTOM, true)
+	_preset.tooltip_text = NewContent.tag_feature("Sets everything in this section and the Visual Effects below at once. Low is for laptops and older computers, Medium for computers a few years old, High is the full look.\nIt shows Custom once you change a setting yourself. The first time the game starts, it picks one for your computer.", "graphics_preset")
+	Display.settings_saved.connect(_show_preset)
+	_refreshers.append(_show_preset)
 	var scale_row := _labeled_row(video, "3D Render Scale")
 	_render_scale = HSlider.new()
 	_render_scale.min_value = 50
@@ -442,6 +441,11 @@ func _page(tab_name: String) -> VBoxContainer:
 	page.add_theme_constant_override("separation", 8)
 	margin.add_child(page)
 	return page
+
+
+## The preset the settings match now: a change of your own shows Custom.
+func _show_preset() -> void:
+	_preset.select(Display.preset())
 
 
 ## Settings > Video > Visual Effects: a box for everything that only changes how
