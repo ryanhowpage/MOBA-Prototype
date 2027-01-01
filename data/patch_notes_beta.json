@@ -11,6 +11,7 @@
 			"New: Filter Voyagers by the damage their abilities deal, Kinetic or Energy, together with reach and class.",
 			"New: After the last pick you choose your skin, spells and Reactor page on one big panel while the clock runs.",
 			"New: Playing with bots, click a bot's card to choose its Voyager from the same grid.",
+			"Bots: A bot alone on its lane now plays the first ten minutes with what it learned in practice lanes. It takes more last hits than the normal bots. In matches against bots, turn it off with Trained Bots in Voyager select.",
 			"New: Multikills and team wipes get their own animated banner under the score bar, with the Voyager's art and the faces of who fell. Turn it off with Kill Banners under Settings > Video > Visual Effects.",
 			"New: Abilities and utility spells light up when they come off cooldown, and the ultimate glows in your Voyager's color while it is ready.",
 			"New: Health you lose now stays on the bar for a moment as a pale chunk, then drains away, on your own panel and over every Voyager.",

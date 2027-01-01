@@ -122,7 +122,7 @@ var _build_picked := false
 ## What its last decision was ("last_hit", "trade", "retreat"...), for the
 ## sims activity report and lane-specific responses to incoming damage.
 var note := ""
-## Bot sims only: plays the lane with a trained policy (tests/lane_policy_pilot.gd). Never set in the game.
+## Plays the lane with a trained policy while it can (core/trained_laner.gd), else null.
 var lane_pilot = null
 var _beast_reaction := 0.2
 var _avoiding_beast := false
