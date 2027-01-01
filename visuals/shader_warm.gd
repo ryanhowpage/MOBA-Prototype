@@ -40,7 +40,7 @@ const SHARED := {
 	"fx_pad_post": [_FULL], "fx_pane": [_BOTH], "fx_progress_ring": [_FULL], "fx_prop": [_SOLID | _COLOR, _BEAST], "fx_puff": [_FULL], "fx_quasar_core": [_FULL],
 	"fx_ray": [_FULL], "fx_ribbon": [_FULL, _FULL | _COLOR], "fx_rift": [_FULL], "fx_ring": [_FULL], "fx_scan": [_MODEL], "fx_shot": [_FULL, _V | _UV],
 	"fx_slash": [_V | _UV], "fx_solid": [_FULL, _SOLID, _SOLID | _COLOR], "fx_spray": [_FULL], "fx_strand": [_BOTH], "fx_stroke": [_V | _UV],
-	"fx_swarm": [_SOLID | _COLOR], "fx_swing": [_V | _UV, _V | _UV | STRIP], "fx_tide": [_V | _UV], "fx_toss": [_FULL, _SOLID, _SOLID | _COLOR],
+	"fx_swarm": [_SOLID | _COLOR], "fx_swing": [_V | _UV, _V | _UV | STRIP], "fx_tide": [_V | _UV], "fx_tower_cracks": [_SOLID | _COLOR], "fx_toss": [_FULL, _SOLID, _SOLID | _COLOR],
 	"fx_veil": [_V], "fx_wave": [_FULL],
 	"model_fx_arc": [_MODEL], "model_fx_blade": [_MODEL], "model_fx_flame": [_MODEL], "model_fx_gas": [_MODEL],
 	"model_fx_jet": [_MODEL], "model_fx_mote": [_MODEL], "model_fx_orb": [_MODEL],
