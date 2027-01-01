@@ -342,7 +342,8 @@ signal disconnected
 ##      rpc_lobby_draft and rpc_lobby_draft_remove, and the lobby's "loaded".
 ## 154: The Spire's new map (LaneMap), so both ends need the same build, and
 ##      the Beacon's "site" in its state (CaptureReactor.state_dict).
-## 155: the reworked kits (abilities/kits): "kits" in the team state (each kit's
+## 155: Patch 0.19 on LIVE (main only: DEV 154 minus what is held).
+## 156: the reworked kits (abilities/kits): "kits" in the team state (each kit's
 ##      own state, who is carried, scared or asleep, zones and props), "kit_prop"
 ##      spawns, "kit" events, and "kit_own" and "kit_recasts" in the private state.
 ## 200: Voyager Test only: Sapper, Gemini (the twin unit), Airlock, Launchpad and
@@ -351,7 +352,7 @@ signal disconnected
 ## 203: DEV's 151 joins Voyager Test, and Hoo-Ahn's two forms.
 ## 204: DEV's 152 joins Voyager Test.
 ## 205: DEV's 153 joins Voyager Test.
-## 206: DEV's 154 and 155 join Voyager Test, and 32 Voyagers play reworked abilities.
+## 206: DEV's 154 and 156 join Voyager Test, and 32 Voyagers play reworked abilities.
 const PROTOCOL_VERSION := 206
 const TournamentFingerprint = preload("res://net/tournament_fingerprint.gd")
 const TournamentIntegrityReport = preload("res://net/tournament_integrity_report.gd")

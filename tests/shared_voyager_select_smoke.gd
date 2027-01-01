@@ -70,15 +70,13 @@ func run() -> void:
 	select._apply_filter()
 	check(select._start.disabled, "An empty normal grid disables Start")
 	select._set_team_size(4)
-	check(not select._start.disabled, "Changing to Spire enables Start despite an empty grid")
-	select._start.pressed.emit()
+	check(select._spire != null and not select._start.visible, "Spire opens despite an empty grid")
 	await settle()
 	check(select._spire_panel.get_parent() == select._board.selection, "Spire uses the shared board")
 	check(select._spire_panel._choices.get_child_count() == 3, "The personal pool has three portrait cards")
 	check(bounds.encloses(on_screen(select, select._spell_picker)) and bounds.encloses(on_screen(select, select._back)), "Offline 4v4 Spire spells and Back fit")
 	var offers = select._spire_panel._choices.get_children()
 	check(offers[0].global_position.y == offers[2].global_position.y, "All three offline offers fit across one row")
-	select._close_spire()
 	select._set_team_size(5)
 	check(select._start.disabled, "Returning to an empty normal grid disables Start again")
 	await settle()
@@ -86,9 +84,10 @@ func run() -> void:
 	# A confirmed draft frees the select screen without returning to the bot picker.
 	select.picked_map = MatchSetup.MAP_SPIRE
 	select._set_team_size(5)
-	select._confirm()
-	select._close_spire()
-	select._confirm()
+	select._set_three_teams()
+	check(select._spire == null and select._filter.visible and select._board.opponents.get_child_count() == 2,
+			"Delta restores the grid and both opposing teams")
+	select._set_team_size(5)
 	var toggle := weakref(select._random_box) as WeakRef
 	select.confirmed.connect(func(_pick, _size): select.queue_free())
 	select._spire.tick(select._spire.time_left)

@@ -67,6 +67,9 @@ func _start() -> void:
 		methods[str(m[1])] = true
 	_check(methods.has("_lobby") and methods.has("_welcome") and methods.has("_snapshot") and methods.has("_spawn"),
 		"it has the lobby, welcome, spawns and snapshots (%s)" % ", ".join(methods.keys()))
+	var seats := ReplayPlayer.scoreboard_in(msgs)
+	_check(seats.size() >= 2 and seats.all(func(row): return DedicatedServer.load_champion(row[2]) != null),
+		"its loading screen knows every seat's Voyager (%d)" % seats.size())
 
 	# Keep this test node alive across the scene change: change_scene frees
 	# only the current scene.

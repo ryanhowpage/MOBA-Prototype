@@ -458,8 +458,8 @@ func _process(delta: float) -> void:
 		if not AirlockKit.doors.is_empty() and was_alive and alive:
 			global_position = AirlockKit.clip(before, global_position)
 	# Fog first: a unit the fog hides this frame skips its health bar. The
-	# dedicated server draws neither.
-	if Game.presentation and _apply_fog():
+	# dedicated server draws neither. Out of view only Voyagers keep theirs current.
+	if Game.presentation and _apply_fog() and (is_champion or not Offstage.away(global_position)):
 		_update_bar()
 
 
