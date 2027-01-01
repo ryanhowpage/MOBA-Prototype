@@ -1062,6 +1062,7 @@ func _sync() -> void:
 	_bar.light(page.get_meta("bar_id") if page != null else _front)
 	if now == _shown:
 		return
+	var from_front := _shown == _main_box or _shown == _play_page
 	_shown = now
 	if page != null:
 		_go_out(_menu_center)
@@ -1073,7 +1074,13 @@ func _sync() -> void:
 		_halt(_menu_center)
 		_menu_center.modulate.a = 1.0
 		_menu_center.show()
-		_go_out(_play_page if now == _main_box else _main_box)
+		var other: Control = _play_page if now == _main_box else _main_box
+		if from_front:
+			_go_out(other)
+		else:
+			# It was under the page that closed, so it must not flash up now.
+			_halt(other)
+			other.hide()
 		_halt(now)
 		now.show()
 		_art.show()
@@ -1117,7 +1124,8 @@ func _bring_in() -> void:
 		done.call()
 		return
 	_halt(now)
-	var t := create_tween()
+	# The screen's own tween: it ends with a page closed while it comes in.
+	var t := now.create_tween()
 	_fades[now] = t
 	t.tween_property(now, "modulate:a", 1.0, COME_IN)
 	t.tween_callback(done)
