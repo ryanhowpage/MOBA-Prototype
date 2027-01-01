@@ -65,6 +65,13 @@ def volley_hit(r):
     return room(r, mix(knocks, thump(0.2, 180, 65, 0.05), at(rotor(r, 0.4, glide(0.4, 420, 620), [(0, 0.8), (0.4, 0)]), 0.06) * 0.5), "deck")
 
 
+@sound("champions/kite_recall")
+def drone_called_home(r):
+    # Two notes down: "come here". The drone drops its hover, turns and tears back.
+    turn = rotor(r, 0.5, line(0.5, (0, 330), (0.12, 250), (0.5, 560)), [(0, 0.5), (0.12, 0.4), (0.3, 1), (0.5, 0)], 0.6)
+    return room(r, mix(chirp(r, False, 1760, 2), at(turn, 0.06), at(jet(r, 0.35, [(0, 0), (0.05, 1), (0.35, 0)], 1900), 0.16) * 0.7), "deck")
+
+
 @sound("champions/kite_w")
 def boost_pack(r):
     # Into a skater's crouch, the pack lights, and two drones lap her with the engines open.

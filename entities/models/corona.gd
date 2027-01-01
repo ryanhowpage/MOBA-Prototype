@@ -168,6 +168,20 @@ func _pose(_delta: float) -> void:
 			_coat.scale = _coat.scale.lerp(Vector3(1.42 + 0.14 * drift, 0.96, 1.42 + 0.14 * drift), burst * w)
 			_arcs.scale = Vector3.ONE * (1.0 + 1.8 * burst * w)
 			flare += 2.4 * burst * w
+	if time > 0.0 and not dying and act == "flare" and act_t < 0.35:
+		# The shield can break mid-hug or long after the cast has faded.
+		# Lead with the breastbone, then fling the lantern past the shoulder.
+		var lift := ease01(act_t / 0.08) * (1.0 - ease01((act_t - 0.13) / 0.22))
+		var spread := ease01(act_t / 0.12) * (1.0 - ease01((act_t - 0.17) / 0.18))
+		var trail := sin(TAU * ease01(act_t / 0.35))
+		torso.rotation.x = lerpf(torso.rotation.x, -0.21, lift)
+		torso.rotation.y -= 0.24 * lift
+		head.rotation.x = lerpf(head.rotation.x, -0.32, lift)
+		_arm(arm_l, Vector3(-0.32, 0.0, 1.44), lift)
+		_arm(arm_r, Vector3(-0.57, 0.0, -1.68), spread)
+		_lantern.rotation.x = lerpf(_lantern.rotation.x, 0.57, spread)
+		_lantern.rotation.z = lerpf(_lantern.rotation.z, 1.68 - 0.44 * trail, spread)
+		_robe.rotation.z += 0.15 * trail
 	# Rolling her neck, she circles the lantern with it and the sun brightens.
 	var f := flourish()
 	if f > 0.0:

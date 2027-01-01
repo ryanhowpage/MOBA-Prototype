@@ -84,7 +84,7 @@ func _build() -> void:
 		var r := 0.17 - i * 0.05
 		part(torus(r - 0.02, r, 12), mat_tint, Vector3(0, 0, 0.1 + i * 0.18), Vector3(90 + 14, 0, 0), Vector3.ONE, _drill)
 
-	# Shockwave ring for Seismic Charge and Ram Boost landings.
+	# Shockwave ring for Seismic Charge and the ways out of the ground.
 	_ring_mat = DarkRelay.glow_mat(tint, 2.5)
 	_ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ring = part(torus(0.9, 1.0, 32), _ring_mat, Vector3(0, 0.05, 0), Vector3.ZERO, Vector3(1, 0.05, 1))
@@ -140,8 +140,8 @@ func _pose(_delta: float) -> void:
 	_jaw_a.rotation.y = open
 	_jaw_b.rotation.y = -open
 
-	# Cast: the shockwave ring for the landings (Ram Boost, Seismic Charge,
-	# Core Drill); Ore Plating has none.
+	# Cast: the shockwave ring for coming out of the ground (Burrow, Core
+	# Drill) and for Seismic Charge; Ore Wall has none.
 	_ring.visible = cast_pulse > 0.0 and cast_key != "E"
 	if _ring.visible:
 		var grow := 1.0 - cast_pulse
@@ -171,86 +171,116 @@ func _pose(_delta: float) -> void:
 		_chain.rotation.x -= 0.4 * coast
 		_lantern.rotation.x += 0.25 * hit
 		_ore.position.y += 0.041 * coast
-	# Each ability has its own pose over the cast pulse.
-	var t := cast_t()
-	var env := cast_env()
-	var recoil := sin(PI * ease01((t - 0.19) / 0.39)) * env
-	match cast_key if cast_pulse > 0.0 else "":
+	if time > 0.0 and not dying and cast_pulse > 0.0:
+		_cast_pose(cast_t() * cast_len)
+
+
+# Ore pickups can replace act during recovery. Remember the cue only
+# for the pulse it belongs to, using its start time instead of a timer.
+var _cue_start := -INF
+var _cue := ""
+
+
+func _cast_pose(seconds: float) -> void:
+	if absf(act_t - seconds) < 0.10 and (act == "surface" or act == "breakout" or act == "blast"):
+		_cue_start = time - seconds
+		_cue = act
+	if absf(time - seconds - _cue_start) < 0.001:
+		if cast_key == "R" and (_cue == "surface" or _cue == "breakout"):
+			_emerge(seconds, _cue == "breakout")
+			return
+		if cast_key == "W" and _cue == "blast":
+			_stomp(seconds)
+			return
+	match cast_key:
 		"Q":
-			# Ram Boost: head down in a charging stride, the drill rammed out
-			# ahead and turned in to the centre line, the clamp tucked back.
-			var go := ease01(t / 0.18)
-			_body.rotation.x += (0.39 - 0.11 * recoil) * go * env
-			_body.position.z += 0.2 * go * env
-			_drill_arm.position.z += (0.51 - 0.14 * recoil) * go * env
-			_chain.rotation.x -= 0.46 * go * env
-			_lantern.rotation.z -= 0.34 * recoil
-			_drill_arm.rotation.y += 0.3 * go * env
-			_drill.rotation.z += TAU * 2.0 * ease01(t)
-			_clamp_arm.rotation.y += 0.6 * go * env
-			_clamp_arm.position.z -= 0.15 * go * env
-			_leg_l.rotation.x -= 0.38 * go * env
-			_leg_r.rotation.x += 0.34 * go * env
-			_leg_l.position.y += 0.1 * go * env
-			_leg_r.position.y += 0.09 * go * env
+			# Fold cab-first over the treads, with the bit leading the cut.
+			var plunge := ease01(seconds / 0.10) * (1.0 - ease01((seconds - 0.22) / 0.14))
+			_body.rotation.x += 1.02 * plunge
+			_body.position.z += 0.27 * plunge
+			_body.position.y -= 0.07 * plunge
+			_drill_arm.position.z += 0.24 * plunge
+			_drill_arm.rotation.y += 0.29 * plunge
+			_clamp_arm.rotation.x -= 0.62 * plunge
+			_clamp_arm.position.z -= 0.18 * plunge
+			_chain.rotation.x -= 0.72 * plunge
+			_drill.rotation.z += TAU * 2.0 * ease01(seconds / 0.30)
 		"W":
-			# Seismic Charge: the drill hoisted overhead, then plunged into
-			# the ground as the whole rig drops onto spread legs, the clamp
-			# thrown up for balance.
-			var down := ease01((t - 0.08) / 0.12)
-			var lift := ease01(t / 0.08)
-			_drill_arm.rotation.x += lerpf(-1.35 * lift, 0.73 - 0.15 * recoil, down) * env
-			_drill_arm.position.y += 0.15 * lift * (1.0 - down) * env
-			_body.position.y -= (0.15 - 0.055 * recoil) * down * env
-			_ore.position.y += 0.078 * recoil
-			_lantern.rotation.x -= 0.51 * recoil
-			_chain.rotation.x += 0.45 * recoil
-			_body.rotation.x += 0.18 * down * env
-			_clamp_arm.rotation.x -= 0.9 * down * env
-			_clamp_arm.position.y += 0.15 * down * env
-			_leg_l.rotation.z += 0.3 * down * env
-			_leg_r.rotation.z -= 0.3 * down * env
-			_leg_l.position.y += 0.05 * down * env
-			_leg_r.position.y += 0.05 * down * env
+			# Set the charge under the clamp, then release the jaws.
+			var bow := ease01(seconds / 0.10) * (1.0 - ease01((seconds - 0.15) / 0.16))
+			var press := ease01((seconds - 0.025) / 0.10) * (1.0 - ease01((seconds - 0.17) / 0.13))
+			_body.rotation.x += 0.56 * bow
+			_body.rotation.z -= 0.21 * bow
+			_body.position.y -= 0.075 * bow
+			_clamp_arm.rotation.x += 0.87 * press
+			_clamp_arm.position.y -= 0.12 * press
+			_drill_arm.rotation.x -= 0.78 * bow
+			var release := 0.35 * sin(PI * ease01((seconds - 0.12) / 0.19))
+			_jaw_a.rotation.y += release
+			_jaw_b.rotation.y -= release
+			_lantern.rotation.x -= 0.44 * press
 		"E":
-			# Ore Plating: both arms swing in and forward into a guard in
-			# front of the hull, the clamp jaws snapped shut, the rig hunched
-			# low and braced.
-			var guard := ease01(t / 0.19)
-			_clamp_arm.rotation.y -= 0.75 * guard * env
-			_clamp_arm.position.z += 0.4 * guard * env
-			_clamp_arm.position.y += 0.18 * guard * env
-			_drill_arm.rotation.y += 0.75 * guard * env
-			_drill_arm.position.z += 0.4 * guard * env
-			_jaw_a.rotation.y = -0.15 * guard * env
-			_jaw_b.rotation.y = 0.15 * guard * env
-			_body.rotation.x += (0.18 + 0.09 * recoil) * guard * env
-			_cap_l.rotation.x -= 0.37 * recoil
-			_cap_r.rotation.x -= 0.37 * recoil
-			_body.position.y -= 0.12 * guard * env
-			_leg_l.rotation.z += 0.18 * guard * env
-			_leg_r.rotation.z -= 0.18 * guard * env
-			_leg_l.position.y += 0.03 * guard * env
-			_leg_r.position.y += 0.03 * guard * env
+			# Scoop low, then lever the wall up with both arms.
+			var scoop := sin(PI * ease01(seconds / 0.13))
+			var haul := ease01((seconds - 0.055) / 0.125) * (1.0 - ease01((seconds - 0.21) / 0.19))
+			_body.position.y += 0.065 * (haul - scoop)
+			_body.rotation.x += 0.23 * scoop - 0.21 * haul
+			_drill_arm.rotation.x += 0.38 * scoop - 1.13 * haul
+			_clamp_arm.rotation.x += 0.44 * scoop - 1.22 * haul
+			_drill_arm.rotation.y += 0.28 * haul
+			_clamp_arm.rotation.y -= 0.28 * haul
+			_chain.rotation.x += 0.48 * haul
+			_ore.position.y += 0.09 * sin(PI * ease01((seconds - 0.16) / 0.21))
 		"R":
-			# Core Drill: leaps up and spins the whole rig round the
-			# screaming drill held straight out, then crashes down.
-			var hop := sin(PI * clampf(t / 0.56, 0.0, 1.0))
-			var launch := ease01(t / 0.16) * env
-			var impact := sin(PI * ease01((t - 0.56) / 0.29))
-			_body.rotation.y += TAU * ease01(t / 0.56)
-			_body.position.y += 0.35 * hop - 0.11 * impact
-			_ore.position.y += 0.082 * impact
-			_chain.rotation.x -= 0.53 * impact
-			_lantern.rotation.z += 0.61 * hop
-			_leg_l.position.y += 0.35 * hop
-			_leg_r.position.y += 0.35 * hop
-			_leg_l.rotation.x -= 0.35 * hop
-			_leg_r.rotation.x -= 0.35 * hop
-			_drill_arm.position.z += 0.45 * launch
-			_drill_arm.rotation.y += 0.16 * launch
-			_drill.rotation.z += TAU * 3.0 * ease01(t)
-			_clamp_arm.rotation.x -= 0.5 * hop
+			# Spin the turret down around the bit. The kit hides the rig in transit.
+			var bore := ease01(seconds / 0.11) * (1.0 - ease01((seconds - 0.25) / 0.15))
+			_body.rotation.y += TAU * ease01(seconds / 0.40)
+			_body.rotation.x += 0.44 * bore
+			_body.position.y -= 0.08 * bore
+			_drill_arm.rotation.x += 1.02 * bore
+			_drill_arm.rotation.y += 0.32 * bore
+			_clamp_arm.rotation.y += 0.73 * bore
+			_clamp_arm.rotation.x -= 0.52 * bore
+			_drill.rotation.z += TAU * 4.0 * ease01(seconds / 0.40)
+			_lantern.rotation.z -= 0.53 * bore
+
+
+func _emerge(seconds: float, deep: bool) -> void:
+	var t := seconds / (0.50 if deep else 0.40)
+	var rise := sin(PI * clampf(t / 0.66, 0.0, 1.0))
+	var lift := (0.46 if deep else 0.24) * rise
+	var throw_up := ease01(t / 0.25) * (1.0 - ease01((t - 0.38) / 0.55))
+	var land := sin(PI * ease01((t - 0.66) / 0.34))
+	_body.position.y += lift - 0.075 * land
+	_leg_l.position.y += lift
+	_leg_r.position.y += lift
+	_body.rotation.x += 0.24 * land - 0.27 * rise
+	_drill_arm.rotation.x -= 1.05 * throw_up
+	_clamp_arm.rotation.x -= 1.26 * throw_up
+	_clamp_arm.rotation.y += 0.51 * throw_up
+	_drill_arm.rotation.y -= 0.42 * throw_up
+	if deep:
+		_body.rotation.y -= TAU * ease01(t / 0.69)
+		_drill.rotation.z += TAU * 3.0 * ease01(t)
+	_ore.position.y += 0.11 * land
+	_lantern.rotation.z += 0.63 * rise
+	_chain.rotation.x -= 0.58 * land
+
+
+func _stomp(seconds: float) -> void:
+	var load_up := ease01(seconds / 0.105) * (1.0 - ease01((seconds - 0.11) / 0.075))
+	var slam := sin(PI * ease01((seconds - 0.15) / 0.15))
+	var shake := sin(PI * ease01((seconds - 0.20) / 0.20))
+	_body.position.x -= 0.16 * load_up
+	_body.rotation.z += 0.20 * load_up - 0.15 * slam
+	_leg_l.position.y += 0.34 * load_up
+	_leg_l.position.z += 0.17 * load_up
+	_leg_l.rotation.x -= 0.24 * load_up
+	_body.position.y -= 0.08 * slam
+	_clamp_arm.rotation.x -= 0.81 * load_up
+	_drill_arm.rotation.x += 0.40 * slam
+	_chain.rotation.x -= 0.61 * shake
+	_ore.position.y += 0.12 * shake
 
 
 func _fittings(pace: float, stamp: float, transfer: float) -> void:

@@ -49,6 +49,23 @@ var cast_kind := ""
 ## Key of the last ability cast ("Q", "W", ...; "" for items and spells),
 ## set just before on_cast, for models whose spells share a kind.
 var cast_key := ""
+## Where the last cast was aimed, in radians from where the body faces (left is
+## positive), for a pose that has a side.
+var cast_yaw := 0.0
+## What a kit showed last besides its casts (VoyagerKit.moment: "shove",
+## "recall"...), and the seconds since then. The same on every client.
+var act := ""
+var act_t := INF
+## What a kit holds the body in right now ("door", "prone"; VoyagerKit.held_pose
+## and KitZone.pose_of): its name, which stays while hold_w fades from 1 back to
+## 0, and the seconds since it began.
+var hold := ""
+var hold_w := 0.0
+var hold_t := 0.0
+var _kit_holds := false
+## The Voyager's own kit (abilities/kits/<id>_kit.gd) or null, for poses that
+## follow a number it shows to everyone.
+var kit: RefCounted = null
 var stunned := false
 var _stun_blend := 0.0
 var _stun_clock := 0.0
@@ -89,6 +106,18 @@ var motion: MotionStyle
 ## root is moved by the champion, afterimages and tests, so the style never
 ## touches it (no style plays without this).
 var motion_body: Node3D
+## The flinch or stagger of a hit (HitReact), made by watch_hits(); null in
+## menus and for anyone never fed.
+var hits: HitReact
+## The weight of its movement (MoveWeight), made by watch_walk(); null in
+## menus and for anyone never fed.
+var weight: MoveWeight
+## Where "ahead" is for a gun in hand, in radians from the model's front: not 0
+## only while the upper body aims past the running legs.
+var ahead := 0.0
+## The turn MoveWeight left on the model itself, and what was there before.
+var _lag_written := 0.0
+var _lag_base := 0.0
 ## Most the hips sink (m) for a style's walk bounce and crouch.
 const WALK_SINK := 0.006
 ## What _motion() last wrote on each node it moved, and what the node held
@@ -481,9 +510,21 @@ func _blend_swing() -> void:
 
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
+	if hold == "collapsed" and _kit_holds and hold_w == 1.0 and not dying and not _collapse_base.is_empty():
+		# Down in Mass Reboot: keep the exact pose, props and loose parts
+		# included, until it lets go.
+		act_t += delta
+		hold_t += delta
+		cast_pulse = 0.0
+		attack_kick = 0.0
+		windup_blend = 0.0
+		return
+	var previous_hold := hold_w
 	time += delta
 	if dying and not _death_restore.is_empty():
 		_undo_death_blend()
+	if not _collapse_base.is_empty():
+		_undo_collapse()
 	if gun_aim != null:
 		gun_aim.undo()
 	if sculpted != null:
@@ -491,6 +532,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if melee_windup > 0.0 or _swing_weight > 0.0 or _swing_released:
 		_advance_swing(delta, is_winding)
 	_motion_undo()
+	_drop_lag()
 	# Stop travel and show the stun immediately. Give the idle and walk
 	# poses a tenth of a second to settle so ornaments do not teleport.
 	_stun_blend = move_toward(_stun_blend, 1.0 if is_stunned else 0.0, delta * 10.0)
@@ -522,11 +564,17 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if not _swing_released or _swing_weight >= 1.0:
 		attack_kick = move_toward(attack_kick, 0.0, delta * (motion.atk_follow if motion != null else 4.0))
 	cast_pulse = move_toward(cast_pulse, 0.0, delta / cast_len)
+	act_t += delta
+	hold_t += delta
+	hold_w = move_toward(hold_w, 1.0 if _kit_holds else 0.0, delta * 8.0)
 	stunned = is_stunned and not dying
 	if dying:
 		cast_pulse = 0.0
 		attack_kick = 0.0
 		windup_blend = 0.0
+	if hold == "collapsed" and not dying:
+		# Reboot gets a slower descent and a 0.4 s rise.
+		hold_w = move_toward(previous_hold, hold_w, delta * 2.5)
 	var kick := attack_kick
 	_preview_hit = (is_winding and _swing_weight > 0.0) or _contact_hold > 0.0
 	if _preview_hit:
@@ -540,6 +588,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_recall_pose(ease01(recall_w))
 	if not dying:
 		_motion()
+		if weight != null:
+			_wear_lag()
 	attack_kick = kick
 	if not _swing_joints.is_empty():
 		_blend_swing()
@@ -551,6 +601,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_fade_glow(1.0 - 0.85 * ease01(death_t / 0.8))
 		_death_extra(death_t)
 		position.y += _floor_lift(death_t)
+	if time > 0.0 and not dying and hold == "collapsed" and hold_w > 0.0:
+		_collapse_pose(hold_w)
 	fit_robe()
 	if dying and not _death_from.is_empty():
 		_blend_death()
@@ -593,6 +645,84 @@ func paced(delta: float, act := false) -> float:
 	return delta - still + back
 
 
+## Mass Reboot is reversible. Save only the pivots it touches, after
+## normal animation, so an interrupted rescue can also lead into real death.
+var _collapse_base: Dictionary = {}
+
+
+func _undo_collapse() -> void:
+	for n in _collapse_base:
+		if is_instance_valid(n):
+			n.transform = _collapse_base[n]
+	_collapse_base.clear()
+
+
+func _collapse_pose(weight: float) -> void:
+	var drop := ease01(weight / 0.82)
+	var fold := ease01((weight - 0.18) / 0.82)
+	if hips == null or torso == null or leg_l == null or leg_r == null:
+		# An unjointed hull settles on its belly and noses down.
+		var body := motion_body if motion_body != null else self
+		_collapse_base[body] = body.transform
+		body.position.y -= clampf(body.position.y - 0.54, 0.12, 0.75) * drop
+		body.rotation.x += 0.48 * fold
+		body.rotation.z -= 0.32 * fold
+		return
+	_collapse_base[hips] = hips.transform
+	_collapse_base[torso] = torso.transform
+	_collapse_base[leg_l] = leg_l.transform
+	_collapse_base[leg_r] = leg_r.transform
+	# Let the knees go first. The shoulders carry both arms and any
+	# attached equipment together, with the chin following last.
+	hips.position = hips.position.lerp(Vector3(0, hip_height * 0.4, 0), drop)
+	var bend := sqrt(drop)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-1.22, 0, 0.36), bend)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-1.19, 0, -0.45), bend)
+	torso.rotation = torso.rotation.lerp(Vector3(0.94, -0.12, 0.21), fold)
+	if head != null:
+		_collapse_base[head] = head.transform
+		head.rotation = head.rotation.lerp(Vector3(0.48, 0, -0.13), ease01((weight - 0.4) / 0.6))
+
+
+## Lets the body react to what hits `u`, the unit that wears this model.
+## Called every frame before update_state().
+func watch_hits(u: Unit, delta: float) -> void:
+	if hits == null:
+		hits = HitReact.new()
+	hits.watch(u, self, delta)
+
+
+## Gives the body weight while `u`, the unit that wears this model, moves.
+## `walking` is false while anything but its own legs moves or holds it. Called
+## every frame before update_state().
+func watch_walk(u: Unit, delta: float, walking: bool) -> void:
+	if weight == null:
+		weight = MoveWeight.new()
+	weight.watch(u, self, delta, walking)
+
+
+## How much of a stun the body shows, 0..1.
+func stun_blend() -> float:
+	return _stun_blend
+
+
+## Turns the model by what the body still trails the unit's facing, on top of
+## any turn its own script gave it.
+func _wear_lag() -> void:
+	ahead = weight.gun
+	if weight.lag != 0.0:
+		_lag_base = rotation.y
+		rotation.y += weight.lag
+		_lag_written = rotation.y
+
+
+func _drop_lag() -> void:
+	if _lag_written != 0.0:
+		if is_equal_approx(rotation.y, _lag_written):
+			rotation.y = _lag_base
+		_lag_written = 0.0
+
+
 ## Whether it is recalling now, with `left` of `total` seconds to go. Called by
 ## the champion every frame, before update_state().
 func set_recall(on: bool, left: float, total: float) -> void:
@@ -620,6 +750,8 @@ func on_attack() -> void:
 		_contact_hold = 0.0
 		_swing_released = true
 	attack_kick = 1.0
+	if weight != null:
+		weight.attacked()
 	if gun_shots != null:
 		gun_shots.attacked()
 	if gun_aim != null:
@@ -639,6 +771,33 @@ func on_cast(kind: String) -> void:
 		gun_shots.cast(cast_key)
 
 
+## The cast of `a` went from `from` to `point`: the upper body aims there while
+## the legs run on.
+func aim_cast(a: AbilityData, from: Vector3, point: Vector3) -> void:
+	var way := Vector2(point.x - from.x, point.z - from.z)
+	if weight != null and not dying and way.length() > 0.05 and MoveWeight.aims(voyager_id, a):
+		weight.cast_to(atan2(way.x, way.y))
+
+
+## The kit showed something of its own (see `act`).
+func on_act(what: String) -> void:
+	if not dying:
+		act = what
+		act_t = 0.0
+
+
+## Called every frame before update_state with what the kit holds the body in, or
+## "" for nothing.
+func set_hold(what: String) -> void:
+	_kit_holds = what != "" and not dying
+	if _kit_holds and what != hold and hold_w > 0.0:
+		# Out of the old pose first: a new name at full weight would snap.
+		_kit_holds = false
+	if _kit_holds and (what != hold or hold_w <= 0.0):
+		hold = what
+		hold_t = 0.0
+
+
 const DEATH_BLEND_SECONDS := 0.21
 # Untyped keys: a part that is freed in mid blend may still be in here, and
 # a typed dictionary stops the whole loop at a freed key.
@@ -650,7 +809,7 @@ var _death_restore = {}
 # Save local joints, before reset_gait and the action resets. Kept props
 # get their elbow bend again in sync(), so start with the unbent pose.
 func _capture_death_pose() -> void:
-	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0:
+	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty() and (hits == null or not hits.active()):
 		return
 	if sculpted != null:
 		sculpted.unbend()
@@ -704,7 +863,19 @@ func on_death() -> void:
 	if dying:
 		return
 	_capture_death_pose()
+	_undo_collapse()
+	if hits != null:
+		hits.clear()
+	_drop_lag()
+	ahead = 0.0
+	if weight != null:
+		weight.clear()
 	dying = true
+	act = ""
+	act_t = INF
+	_kit_holds = false
+	hold_w = 0.0
+
 	var look := VoyagerSkins.mesh_of(voyager_id, skin_id, form)
 	_floor_curve = DeathFloor.MM.get(look, DeathFloor.EMPTY)
 	_land_on_pack = voyager_id in PACK_FALL and VoyagerSkins.entry(voyager_id, skin_id).get("tier", 0) < 3
@@ -743,6 +914,8 @@ func on_revive() -> void:
 	_stun_clock = time
 	recalling = false
 	recall_w = 0.0
+	if hits != null:
+		hits.clear()
 	death_t = 0.0
 	_motion_undo()
 	_motion_nodes.clear()
@@ -1119,10 +1292,17 @@ func _motion() -> void:
 	var wind := windup_blend * (1.0 - kick)
 	var t := cast_t()
 	var e := sin(PI * clampf(t / 0.4, 0.0, 1.0)) * s.cast_amp if cast_pulse > 0.0 else 0.0
+	var heavy := weight != null and weight.active()
+	if heavy:
+		MoveWeightPose.walk(self, weight)
 	if hips != null:
 		_motion_rig(s, fe, ft, strike, roll, wind, kick, t, e)
 	else:
 		_motion_whole(nodes[0], s, fe, ft, strike, roll, wind, kick, t, e)
+	if heavy:
+		MoveWeightPose.play(self, weight)
+	if hits != null and hits.active():
+		hits.pose(self)
 	for i in nodes.size():
 		_motion_written[i] = nodes[i].transform
 

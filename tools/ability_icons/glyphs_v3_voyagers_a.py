@@ -331,11 +331,14 @@ HEAT_SINK = (
 )
 
 LADLE = (
-    line("M118 14L80 42", DARK, 11)
-    + plate("M20 34L92 34Q100 76 74 88Q48 98 28 82Q14 66 20 34Z", "#8b4527") + paint("M27 44Q24 66 36 78Q30 60 34 44Z", "#d98154")
-    + oval(56, 34, 37, 12, AMBER) + oval(56, 34, 25, 6, HOT)
-    + plate("M20 34Q6 40 10 66L16 104Q22 114 28 104L30 70Q24 50 34 42Z", AMBER) + paint("M20 46Q14 52 17 68L21 96L25 68Q20 54 26 46Z", HOT)
-    + dot(44, 106, 6, AMBER) + dot(60, 112, 4, HOT)
+    # A strip of poured metal across the tile, the ladle over it, and the dash
+    # that runs into it.
+    plate("M4 88L112 62L124 84L16 112Z", "#8b4527") + paint("M12 90L108 67L115 81L20 104Z", AMBER) + paint("M24 92L100 74L102 78L28 97Z", HOT)
+    + line("M122 8L92 24", DARK, 10)
+    + plate("M44 14L98 22Q102 50 78 58Q52 60 44 38Z", "#8b4527") + paint("M50 22Q50 40 60 48Q56 34 58 23Z", "#d98154")
+    + oval(71, 19, 27, 8, AMBER) + oval(71, 19, 18, 4, HOT)
+    + plate("M44 16Q32 24 34 46L40 88H52L48 48Q46 34 54 24Z", AMBER) + paint("M44 26Q39 32 41 48L45 84L47 48Q44 36 49 28Z", HOT)
+    + dot(24, 72, 5, AMBER) + dot(66, 74, 4, HOT)
 )
 
 FORGE_WARD = (

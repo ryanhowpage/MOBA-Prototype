@@ -18,7 +18,7 @@ const KINDS := ["cast", "buffed", "ability_hit", "band_hit", "spell_hit", "passi
 	"crit", "signal_marked", "rooted", "knocked_up", "cooldown_reset", "charge_start", "charge_end", "hooked",
 	"axe_drop_strike", "shell_burst", "pickup", "parried", "landed", "stunned", "shelter_end",
 	"truss_bolt", "truss_pulse", "truss_mine_blast", "truss_keystone_land", "truss_wall_spent",
-	"npc_move", "npc_impact", "relic", "bond", "reactor"]
+	"npc_move", "npc_impact", "relic", "bond", "reactor", "kit"]
 ## Events the server also sends that only make a sound on the client (a
 ## Voyager's basic attack: core/audio.gd play_net_event). Additive: an older
 ## client ignores them, and play() draws nothing for them.
@@ -174,6 +174,20 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 	if kind == "bond":
 		ev.merge({"bond": info.bond, "template": info.template, "label": info.label, "count": int(info.get("count", 0)), "src": info.partner, "tgt": info.get("target")}, true)
 		return ev
+	if kind == "kit":
+		# A kit's own moment (VoyagerKit.moment): its name, what key it belongs
+		# to, the other unit, a point and plain numbers.
+		var whose := str(info.get("id", FxCatalog.champion_id(src)))
+		ev["st"] = "%s:%s" % [whose, info.get("key", "")] if str(info.get("key", "")) != "passive" else "passive:" + whose
+		ev["pe"] = str(info.get("name", ""))
+		ev["tgt"] = info.get("target")
+		for k in ["r", "dur", "n", "px", "pz"]:
+			if info.has(k):
+				ev[k] = info[k]
+		# On a bare spot: whose it is, so that team always gets it, also in fog.
+		if unit == null and src != null and is_instance_valid(src):
+			ev["tm"] = src.team
+		return ev
 	if kind == "ruin_recapture":
 		ev["team"] = info.team
 		ev["unit"] = null
@@ -264,7 +278,7 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 			# Stuns on hit often name only the ability (AbilityRunner's
 			# on-hit stun): find whose it is, so its own stun cue plays.
 			ev["st"] = FxCatalog.key_for(owner_of(a), a, info)
-		ev["ak"] = a.kind
+		ev["ak"] = a.look_kind()
 		ev["dur"] = a.duration
 		if kind == "ability_hit" and a.damage_type_id() == Unit.DMG_KINETIC and a.deals_damage():
 			# Kinetic hits throw white spark streaks (AbilityFx.kinetic_streaks).
@@ -604,6 +618,7 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 		_play_calldown(ev)
 		return
 	CampFx.on_event(ev)
+	_tell_model(ev)
 	match ev.get("e", ""):
 		"bond":
 			LoreBondsA.draw_relay(ev)
@@ -616,6 +631,8 @@ static func play(ev: Dictionary, pose_already_played := false) -> void:
 			var viewer := Game.viewer_team()
 			if ev.template == "rescue" and is_instance_valid(ev.get("src")) and (viewer < 0 or ev.src.team == viewer):
 				Pings.ensure().show_remote(Pings.ASSIST, ev.src.global_position, ev.label, ev.label)
+		"kit":
+			AbilityFx.kit_moment(ev)
 		"cell_stored":
 			if Game.world != null:
 				RelayCell.show_stored(Game.world, str(ev.cell), Vector3(float(ev.x), 0.0, float(ev.z)))
@@ -835,6 +852,28 @@ static func _puppet_cast_pose(ev: Dictionary) -> void:
 	var st: String = ev.get("st", "")
 	m.cast_key = puppet_cast_key(st)
 	m.on_cast(ev.get("ak", ""))
+	if m is ChampionModel and ev.has("px") and ev.has("pz"):
+		m.aim_cast(u.abilities.get(m.cast_key.trim_prefix("C")) if u is Champion else null, u.global_position, Vector3(ev.px, 0.0, ev.pz))
+
+
+## Poses that follow more than the cast itself: where it was aimed, and what the
+## Voyager's kit showed (ChampionModel.cast_yaw and act).
+static func _tell_model(ev: Dictionary) -> void:
+	var kind: String = ev.get("e", "")
+	if kind != "cast" and kind != "kit":
+		return
+	var u = ev.get("unit") if kind == "cast" else ev.get("src")
+	if not is_instance_valid(u) or not (u is Champion) or not is_instance_valid(u.model):
+		return
+	if kind == "kit":
+		# A passive's sign often follows an ability in the same tick (Corona's
+		# flare lights a glow) and would end that ability's pose.
+		var style := str(ev.get("st", ""))
+		if not style.begins_with("passive:") and not style.ends_with(":P"):
+			u.model.on_act(str(ev.get("pe", "")))
+	elif ev.has("px") and ev.has("pz"):
+		var way := Vector2(float(ev.px) - u.global_position.x, float(ev.pz) - u.global_position.z)
+		u.model.cast_yaw = wrapf(atan2(way.x, way.y) - u.rotation.y, -PI, PI) if way.length() > 0.05 else 0.0
 
 
 ## The model's cast key ("Q", "CQ", ...) from a cast effect key: "solstice:Q/night"

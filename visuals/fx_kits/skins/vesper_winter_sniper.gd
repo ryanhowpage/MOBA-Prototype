@@ -79,6 +79,11 @@ func land(area, root: Node3D, _rec: Dictionary, _mat: ShaderMaterial) -> void:
 	Ice.puffs(root, PuffFx.ring(12, r * 0.4, r * 0.55, 2.8, 1.2), 1.0, 0.5)
 
 
+func through(root: Node3D, way: Vector3) -> void:
+	SkinKit.painting = null
+	_burn_line(root, way, FINE)
+
+
 ## Hair Trigger: a gust turns round her with flakes in it.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	SkinKit.painting = null

@@ -118,6 +118,71 @@ func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	FlameFx.light(root, PLASMA, FlameFx.ring(8, 0.8 * sc, 0.55, 0.55 * sc, 0.1), life * 1.1)
 
 
+## Outer glow, body and heart of her fire.
+func star(_rec: Dictionary) -> Array:
+	return PLASMA
+
+
+## Flux Shield (abilities/kits/corona_kit.gd): the cage on her, and on the deck
+## how far its flare will reach.
+func flux_look(z: CoronaKit.Flux, rec: Dictionary, _delta: float) -> void:
+	if not z.has_meta("floor"):
+		var floor_ := AbilityFx.ground_decal(z, Vector3.ZERO, rec, z.radius, Color(star(rec)[1]), "field_lines")
+		AbilityFx.mark_zone(floor_, z.team, null)
+		floor_.set_shader_parameter("intensity", 0.35)
+		z.set_meta("floor", floor_)
+		if is_instance_valid(z.host):
+			aura(OrbitFx.wear(z.host, "FluxShield", z.left + 0.2), rec, z.left + 0.2, AbilityFx._scale(z.host))
+	# It brightens as the flare comes near.
+	z.get_meta("floor").set_shader_parameter("intensity", lerpf(0.35, 1.0, 1.0 - z.left / z.total))
+
+
+## Afterglow on an enemy Voyager: a small sun circling them at the chest and
+## loops of plasma round them, until the next ability sets it off.
+func glow_look(root: Node3D, life: float, sc: float, rec: Dictionary) -> void:
+	OrbFx.hang(glow_seat(root, sc), OrbFx.SUN, star(rec), [[Vector3.ZERO, 0.2 * sc, 0.0]], life, {"dawn": 0.2, "boil": 2.4})
+	var turns := []
+	for i in 3:
+		turns.append([Transform3D(Basis(Vector3.UP, TAU * i / 3.0) * Basis.from_scale(Vector3(1.0, 1.9, 1.0) * sc * 0.72), Vector3(0, 0.1, 0)), 0.06 * i, 0.15])
+	StrandFx.up(root, field_line(), star(rec), turns, life, {"spin": 1.6, "beads": 2.0, "bead_speed": 1.5, "taper": 0.3, "draw_time": 0.25})
+
+
+## Where Afterglow's little star hangs: it goes round them at the chest, well
+## under the health bar.
+func glow_seat(root: Node3D, sc: float) -> Node3D:
+	var turn := AbilityFx.Spin.new()
+	turn.rate = 1.9
+	root.add_child(turn)
+	var seat := Node3D.new()
+	seat.position = Vector3(0.95, 1.05, 0) * sc
+	turn.add_child(seat)
+	return seat
+
+
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	match what:
+		"glow":
+			struck(ev, u, target if target != null else u, root, rec)
+		"flare":
+			# The field lets go of all it holds, out to the edge and no farther.
+			flare_out(root, rec, float(ev.get("r", 3.0)), clampf(float(ev.get("soak", 0)) / 250.0, 0.0, 1.0))
+
+
+## Flux Shield's flare, `r` wide. `strong` (0 to 1) is how much it soaked.
+func flare_out(root: Node3D, rec: Dictionary, r: float, strong: float) -> void:
+	var colors := star(rec)
+	StrandFx.up(root, StrandFx.hoop(), colors, [[Transform3D(Basis.from_scale(Vector3.ONE * r * 0.96), Vector3(0, 0.2, 0)), 0.0, 0.34], [Transform3D(Basis.from_scale(Vector3.ONE * r * 0.8), Vector3(0, 0.7, 0)), 0.03, 0.22]], 0.5,
+			{"swell": Vector2(0.2, 1.0), "taper": 0.0, "wriggle": 0.16, "wriggle_size": 2.0})
+	FlameFx.light(root, colors, FlameFx.ring(6, r * 0.36, r * 0.34, r * (0.3 + 0.25 * strong)) + FlameFx.ring(12, r * 0.78, r * 0.26, r * (0.2 + 0.2 * strong), 0.07), 0.6)
+	var rays := []
+	for i in 8:
+		var a := TAU * (i + 0.4 * RiseFx.odd(i)) / 8.0
+		var way := Vector3(cos(a), 0.18, sin(a)).normalized()
+		rays.append([Vector3(0, 0.9, 0) + way * 0.4, way * r * 0.8, 0.26 + 0.22 * strong, 0.01 * (i % 3)])
+	RayFx.light(root, colors, rays, 0.35, {"flow": 9.0, "foot": 0.5, "tip": 0.2, "taper": 0.7})
+	_sparks(root, r * 0.3, 18 + roundi(26 * strong), 6.0)
+
+
 ## Coronal Drop catches them in loops that close overhead.
 func hit(root: Node3D, rec: Dictionary, sc: float, u, _src) -> void:
 	if rec.key != "corona:Q" and AbilityFx._ok(u):

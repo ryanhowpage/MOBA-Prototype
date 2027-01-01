@@ -62,6 +62,20 @@ def hop(r):
     return room(r, mix(spring(r, 380, 0.35) * 1.3, smack(r, 0.03, 500, 4000, 0.006) * 0.6, at(jets(r, d, [(0, 0), (0.02, 1), (0.16, 0.7), (d, 0)], 0.6), 0.02), at(whoosh(r, 0.3, 350, 1500, 0.4), 0.02) * 0.7, at(down, 0.26) * 0.8, at(spring(r, 300, 0.2), 0.27) * 0.35), "deck")
 
 
+@sound("champions/parsec_bend")
+def bend_ram(r):
+    # The boots kick off nothing and the jets swing round: space gives under them.
+    d = 0.45
+    return room(r, mix(fold(r, 0.3, 240, 95, [(0, 1), (0.3, 0)]) * 1.0, spring(r, 460, 0.25) * 1.1, at(jets(r, d, [(0, 0), (0.02, 1), (0.2, 0.8), (d, 0)], 0.9), 0.04) * 1.2, at(whoosh(r, 0.3, 500, 1900, 0.3), 0.03) * 0.8), "deck")
+
+
+@sound("champions/parsec_drag", "hit")
+def drag_along(r):
+    # Whoever he was holding slides along: boots on plate, and the fold that pulls them.
+    d = 0.4
+    return room(r, mix(fold(r, d, 70, 190, [(0, 0.5), (0.2, 1), (d, 0)]) * 0.9, sweep_filter(pink(r, d), glide(d, 1500, 500), 0.8) * line(d, (0, 0), (0.05, 1), (d, 0)) * 1.2, strike(r, "plate", 230, 0.25, 0.7, 0.3) * 0.5), "deck")
+
+
 @sound("champions/parsec_r", "ult")
 def parsec_jump(r):
     # Crouched until 0.15 s, gone by 0.3 s, and the drive keeps folding until he lands at 1.5 s.

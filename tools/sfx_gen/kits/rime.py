@@ -48,12 +48,25 @@ def cryo_field(r):
 
 @sound("champions/rime_e")
 def frost_shell(r):
-    # The pod lid swings across him (0.03 s), then the shell knits itself shut.
-    lid = mix(strike(r, "plate", 190, 0.6, 0.6, 0.6), thump(0.3, 135, 55, 0.09), whoosh(r, 0.2, 180, 800, 0.5) * 0.5)
-    knit = mix(*[at(mix(strike(r, "ice", 420 * 1.13 ** i, 0.4, 0.75, 1.2), ice_crack(r, 0.02, 1200, 1.2, 3) * 0.6) * (0.5 + 0.05 * i), 0.09 + 0.05 * i) for i in range(9)])
-    shut = mix(strike(r, "ice", 260, 1.0, 0.6, 2.0), thump(0.35, 120, 50, 0.1))
-    glow = swell(r, 1.4, [87.3, 130.8, 174.6], [(0, 0), (0.3, 1), (1.4, 0)], 520) * 0.4
-    return room(r, mix(at(lid, 0.02), knit * 0.8, at(shut, 0.55) * 0.9, at(glow, 0.2)), "cave", 0.18)
+    # The cold rushes in and the block slams shut (0.12 s), then it creaks until it breaks at 1.25 s.
+    rush = breath(r, 0.3) * 0.7
+    shut = mix(strike(r, "ice", 260, 1.0, 0.6, 2.0), thump(0.4, 120, 46, 0.12) * 1.2, ice_crack(r, 0.08, 620, 1.4, 8))
+    creak = mix(*[at(ice_crack(r, 0.02 + 0.01 * i, 900 + 160 * i, 1.0, 3) * (0.25 + 0.09 * i), 0.4 + 0.15 * i) for i in range(6)])
+    hum = swell(r, 1.2, [87.3, 130.8, 174.6], [(0, 0), (0.25, 1), (1.2, 0)], 520) * 0.35
+    return room(r, mix(rush, at(shut, 0.12), creak, at(hum, 0.1)), "cave", 0.18)
+
+
+@sound("champions/rime_shatter", "hit")
+def frost_shell_breaks(r):
+    burst = mix(ice_crack(r, 0.2, 560, 1.6, 16), strike(r, "ice", 300, 0.6, 0.8, 1.6), thump(0.45, 150, 42, 0.13) * 1.3)
+    return room(r, mix(burst, at(shards(r, 0.9, [(0, 110), (0.4, 30), (0.9, 5)], 1500), 0.03) * 0.8, whoosh(r, 0.3, 300, 1600, 0.1) * 0.5), "cave", 0.2)
+
+
+@sound("champions/rime_freeze", "hit")
+def frozen(r):
+    # The third step: it closes on them with one hard clack and a ring.
+    clack = mix(strike(r, "ice", 520, 0.5, 0.9, 1.2), ice_crack(r, 0.05, 1100, 1.4, 6), thump(0.22, 170, 70, 0.06))
+    return room(r, mix(clack, at(ice_chirp(r, 0.3, 3200, 420, 0.08), 0.04) * 0.5, at(strike(r, "ice", 1240, 0.6, 0.7, 0.6), 0.05) * 0.35), "deck", 0.18)
 
 
 @sound("champions/rime_r", "ult")
