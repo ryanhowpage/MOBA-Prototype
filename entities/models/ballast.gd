@@ -20,6 +20,7 @@ const CRATE_AT := Vector3(0, 0.95, -0.5)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.7, "torso_h": 0.55, "torso_d": 0.4, "head_r": 0.13, "arm_w": 0.17, "arm_len": 0.6})
@@ -266,3 +267,24 @@ func _death_extra(d: float) -> void:
 	_ledger.rotation.x = -0.46 * slide
 	_straps.rotation = Vector3(-0.52 * sin(PI * slide) + 0.32 * bump, 0.0, 0.0)
 	_load_mat.emission_energy_multiplier = 3.0 * float(fmod(d * 10.0, 1.0) < 0.5) * (1.0 - slide)
+
+
+## Roll the freight onto one shoulder, step under it and let the hook swing free.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lift := ease01((t - 0.12) / 0.29)
+	var seat := ease01((t - 0.39) / 0.21)
+	var swing := sin(PI * ease01((t - 0.36) / 0.42))
+	leg_l.rotation.z += 0.47 * w
+	leg_r.rotation.z -= 0.38 * w
+	leg_r.rotation.x -= 0.23 * w
+	hips.position.y -= 0.036 * w
+	hips.position.x -= 0.12 * seat * w
+	torso.rotation += Vector3(0.46 - 0.42 * lift + 0.16 * seat, -0.66 * lift, 0.24 * seat) * w
+	head.rotation += Vector3(-0.25 + 0.18 * lift, 0.59 * lift, -0.19 * seat) * w
+	_arm(arm_r, Vector3(0.61 + 1.87 * lift - 0.19 * seat, 0.0, -0.37), w)
+	_arm(arm_l, Vector3(-0.62 + 0.83 * lift, 0.0, 0.39 + 0.95 * lift - 0.34 * seat), w)
+	_crate.position += Vector3(-0.23 * lift, 0.23 * lift - 0.14 * seat, -0.06 * lift) * w
+	_crate.rotation.z += (0.41 * lift - 0.18 * seat) * w
+	_hook.rotation.x += (0.62 * swing - 0.31 * lift) * w
+	_straps.rotation.z -= 0.27 * swing * w
