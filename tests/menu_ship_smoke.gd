@@ -16,7 +16,12 @@ var _failures := 0
 
 
 func _ready() -> void:
-	_run.call_deferred()
+	# The game starts on the menu, while the window is still busy adding it.
+	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
+	var first: MainMenu = load("res://menu.tscn").instantiate()
+	add_child(first)
+	_check(get_tree().root.get_node_or_null(NodePath(RankedClient.NODE_NAME)) == null and first._shown == first._main_box and first._side.position.x > 0.0, "the first menu of a start is built to the end")
+	_run.call_deferred(first)
 
 
 func _check(ok: bool, what: String) -> void:
@@ -31,8 +36,9 @@ func _until(done: Callable, seconds := 4.0) -> bool:
 	return done.call()
 
 
-func _run() -> void:
-	OS.set_environment("RELAY_ACCOUNTS_URL", "http://127.0.0.1:1")
+func _run(first: MainMenu) -> void:
+	first.queue_free()
+	await get_tree().process_frame
 	DirAccess.remove_absolute(MainMenu.FAVORITE_PATH)
 	Fixture.sign_in()
 	get_window().size = Vector2i(1280, 720)

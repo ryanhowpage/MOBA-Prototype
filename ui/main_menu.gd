@@ -228,6 +228,8 @@ func _setup_net() -> void:
 	_net.disconnected.connect(_on_disconnected)
 	var ranked := RankedClient.instance(get_tree())
 	ranked.changed.connect(_show_ranked)
+	ranked.overlay.bar_changed.connect(_fit)
+	_fit()
 	_show_ranked()
 	if ranked.open_screen == RankedMatch.RANKED:
 		open_ranked()
@@ -560,7 +562,6 @@ func _build() -> void:
 	_status_panel.add_child(_status)
 	_side_group([_single_button, _online_button])
 	resized.connect(_fit)
-	RankedClient.instance(get_tree()).overlay.bar_changed.connect(_fit)
 	_fit()
 	_shown = _main_box
 	_bar.light(_front)
@@ -603,7 +604,8 @@ func _fit() -> void:
 	_column.position = Vector2(edge, lerpf(10.0, 36.0, k)).round()
 	_side.position = Vector2(_menu_center.size.x - edge - PANEL_W - 36.0, _column.position.y)
 	# In a narrow window the queue's bar reaches over the right side's title.
-	var queue_bar := RankedClient.instance(get_tree()).overlay.menu_room()
+	# The game's first menu is built before the queue's node can be (_setup_net).
+	var queue_bar := RankedClient.instance(get_tree()).overlay.menu_room() if _net != null else 0.0
 	if queue_bar > 0.0 and _side_reaches_middle():
 		_side.position.y += queue_bar / shrink + DarkRelay.SP_2
 	_side.size = Vector2(PANEL_W + 36.0, 0)
