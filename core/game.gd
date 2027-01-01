@@ -136,6 +136,9 @@ var reactor_minimap_marks: Array = []
 ## enemy_cooldowns_allowed); show_enemy_cooldowns is whether it is on this match.
 var picked_enemy_cooldowns := false
 var show_enemy_cooldowns := false
+## Single player in the DEV client: bots alone on a lane play it with the trained
+## lane bot (core/trained_laner.gd). Switched off with a box in Voyager select.
+var picked_trained_laners := true
 
 ## Set by the map when a match starts.
 ## Half-extents of the playable ground (x, z).

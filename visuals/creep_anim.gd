@@ -41,6 +41,7 @@ var _t := randf() * 10.0
 var _last_pos = null        ## Vector3 of the unit last frame, or null.
 var _base_scale := Vector3.ONE
 var _missed := 0.0          ## Seconds it rested out of view (Offstage).
+var _end: MinionDeath = null  ## How it dies, if not by the plain collapse.
 
 
 func _ready() -> void:
@@ -85,8 +86,9 @@ func strike() -> void:
 
 
 ## Detaches the model from its dying unit into `world` and plays the
-## collapse there, then frees it. The unit can be freed at once.
-func die_in(world: Node) -> void:
+## collapse there, then frees it. The unit can be freed at once. `how` is what
+## the killing hit was (MinionDeath.read).
+func die_in(world: Node, how := {}) -> void:
 	if _dying >= 0.0 or _rig == null or world == null:
 		return
 	var xf: Transform3D = _rig.global_transform
@@ -105,7 +107,16 @@ func die_in(world: Node) -> void:
 	var ring = _rig.get_node_or_null("TeamRing")
 	if ring != null:
 		ring.visible = false
+	_end = MinionDeath.begin(self, _rig, world, how)
+	if _end != null:
+		# Nothing bobs or spins on a wreck that is thrown or frozen stiff.
+		_rig.set_process(_end.way == MinionDeath.BURNED and _end.fling == null)
 	set_process(true)
+
+
+## The model part posed under `key`, or null.
+func part(key: String) -> Node3D:
+	return _parts.get(key)
 
 
 ## It was stopped for `seconds` while its minion was parked (Minion._park).
@@ -261,8 +272,24 @@ func _pose(c: float) -> void:
 
 func _tick_death(delta: float) -> void:
 	_dying += delta
-	var p := clampf(_dying / DEATH_TIME, 0.0, 1.0)
-	var e := 1.0 - pow(1.0 - p, 3.0)        # Fast fall that settles.
+	if _end != null:
+		if not _end.tick(delta):
+			_end.finish()
+			_end = null
+			_rig.queue_free()
+			set_process(false)
+		return
+	collapse(clampf(_dying / DEATH_TIME, 0.0, 1.0))
+	if _dying >= DEATH_TIME:
+		var q := clampf((_dying - DEATH_TIME) / VANISH_TIME, 0.0, 1.0)
+		_rig.scale = _base_scale * maxf(0.01, 1.0 - q)
+		if q >= 1.0:
+			_rig.queue_free()
+			set_process(false)
+
+
+## The plain death at `p` (0 standing, 1 down): buckling where it stands.
+func collapse(p: float) -> void:
 	var body = _parts.get("body")
 	match kind:
 		"melee":
@@ -327,9 +354,3 @@ func _tick_death(delta: float) -> void:
 				var fold := slam if leg.position.z > 0.0 else smoothstep(0.07, 0.54, p)
 				leg.rotation = Vector3(0, 0, side * 0.24 * fold)
 				knee.rotation = Vector3(0, 0, side * (0.71 * fold - 0.08 * bounce))
-	if _dying >= DEATH_TIME:
-		var q := clampf((_dying - DEATH_TIME) / VANISH_TIME, 0.0, 1.0)
-		_rig.scale = _base_scale * maxf(0.01, 1.0 - q)
-		if q >= 1.0:
-			_rig.queue_free()
-			set_process(false)

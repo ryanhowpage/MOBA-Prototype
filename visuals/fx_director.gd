@@ -398,6 +398,12 @@ static func describe(kind: String, unit, pos: Vector3, info: Dictionary) -> Dict
 		# Its armor look (Minion.look). Additive: an older client ignores it.
 		if int(info.get("look", 0)) > 0:
 			ev["lk"] = int(info["look"])
+		# What the killing hit was (MinionDeath.read). Additive too.
+		var how: Dictionary = info.get("how", {})
+		if how.has("way"):
+			ev["dw"] = int(how["way"])
+		if how.has("push"):
+			ev["da"] = snappedf(how["push"].angle(), 0.01)
 		ev["ry"] = unit.rotation.y if unit != null and is_instance_valid(unit) else 0.0
 	if kind.begins_with("monster_"):
 		ev["mid"] = str(info.get("model", ""))
@@ -959,7 +965,13 @@ static func _creep_died(ev: Dictionary) -> void:
 	if not Game.presentation:
 		return
 	var u = ev.get("unit")
+	var how := {}
+	if ev.has("dw"):
+		how["way"] = int(ev["dw"])
+	if ev.has("da"):
+		how["push"] = Vector2.from_angle(float(ev["da"]))
 	if u is Minion and is_instance_valid(u):
+		u.death_how = how
 		u.show_death()
 		return
 	var world = Game.world
@@ -987,7 +999,7 @@ static func _creep_died(ev: Dictionary) -> void:
 	model.rotation.y = float(ev.get("ry", 0.0))
 	var a = model.get_node_or_null("CreepAnim")
 	if a is CreepAnim:
-		a.die_in(world)
+		a.die_in(world, how)
 
 
 ## Online: a jungle monster died on the server. Its puppet (if still here)
