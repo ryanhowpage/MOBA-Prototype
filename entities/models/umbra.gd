@@ -302,21 +302,36 @@ func _death_extra(d: float) -> void:
 	_follow_corona()
 
 
-## Part the shadow in front of the visor, then hold the two crescents wide.
+## Plant under the eclipse and sweep both fists up through its rim.
 func _entrance_pose(w: float) -> void:
 	var t := entrance_t
 	var rise := smoothstep(0.12, 0.45, t)
-	var open := smoothstep(0.19, 0.55, t)
-	var settle := smoothstep(0.46, 0.72, t)
+	var spread := smoothstep(0.17, 0.53, t)
+	var settle := smoothstep(0.51, 0.76, t)
 	var breath := sin((t - 0.58) * 5.0)
-	torso.position.y = (-0.078 + 0.019 * rise) * w
-	torso.rotation.x += (0.28 - 0.26 * rise + 0.035 * settle + 0.018 * breath) * w
-	head.rotation.x += (0.22 - 0.27 * smoothstep(0.24, 0.54, t)) * w
-	var sweep := -1.31 + 0.75 * open + 0.32 * settle + 0.04 * breath
-	var span := 0.04 + 1.24 * open - 0.57 * settle
-	var turn := 0.37 * (1.0 - open)
+	var stance := 0.46 * w
+	leg_l.rotation.z += stance
+	leg_r.rotation.z -= stance
+	hips.position.y -= hip_height * (1.0 - cos(stance))
+	torso.position.y = (-0.065 + 0.047 * rise) * w
+	torso.rotation.x += (0.3 - 0.41 * rise + 0.04 * settle + 0.018 * breath) * w
+	head.rotation.x += (0.22 - 0.32 * smoothstep(0.24, 0.54, t)) * w
+	var sweep := -1.25 - 1.74 * spread + 0.19 * settle + 0.04 * breath
+	var span := 0.08 + 0.74 * spread + 0.34 * sin(PI * spread)
+	var turn := 0.37 * (1.0 - spread)
 	_arm(arm_r, Vector3(sweep, turn, -span), w)
 	_arm(arm_l, Vector3(sweep, -turn, span), w)
-	_pauldrons[0].rotation.z -= 0.48 * open * w
-	_pauldrons[1].rotation.z += 0.48 * open * w
-	_mantle.rotation.x += (0.35 * open - 0.24 * smoothstep(0.62, 0.96, t)) * w
+	_pauldrons[0].rotation.z -= 0.48 * spread * w
+	_pauldrons[1].rotation.z += 0.48 * spread * w
+	_mantle.rotation.x += (0.85 * spread - 0.36 * smoothstep(0.62, 0.96, t)) * w
+	var blaze := smoothstep(0.24, 0.6, t) * w
+	_corona.position += Vector3(0, -0.17, -0.34) * blaze
+	# Later Total Eclipse forms already have long rays on the sculpt.
+	var flare := 1.64
+	if skin_id == "umbra_total_eclipse":
+		flare = 0.46 if form == 3 else 1.04
+		_corona.position.y -= 0.075 * w
+	_corona.scale *= 1.0 + (flare - 0.12 * settle + 0.04 * breath) * blaze
+	_corona_mat.emission_energy_multiplier += 3.0 * blaze
+	if w > 0.0:
+		_follow_corona()
