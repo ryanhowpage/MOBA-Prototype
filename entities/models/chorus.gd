@@ -82,6 +82,9 @@ func _emit_ring() -> void:
 	_ring_next = (_ring_next + 1) % _rings.size()
 
 
+var _harsh_start := -INF
+
+
 func _pose(delta: float) -> void:
 	_mast.position.y = HOVER + sin(time * 2.0) * 0.06
 	_mast.rotation.x = move_blend * 0.15 + sin(time * 1.3) * 0.02
@@ -152,16 +155,37 @@ func _pose(delta: float) -> void:
 			phase += t * 29.0 * env
 			flare += 0.26 * launch
 		"W":
-			# Patch Note: reach sideways, then level the receiver at the ally.
-			var reach := ease01(t / 0.24) * env
-			var aim := ease01(t / 0.34) * env
-			_mast.rotation.z += 0.52 * reach
-			_mast.rotation.x += 0.12 * reach
-			_mast.position.y += 0.08 * reach
-			_crown.rotation.z -= 0.39 * aim
-			_crown.rotation.x += 0.30 * aim
-			spread = lerpf(spread, 0.34, aim)
-			flare += 0.19 * reach
+			var seconds := t * cast_len
+			# An echo may replace the cue while the dishes are returning.
+			if act == "harsh" and absf(act_t - seconds) < 0.10:
+				_harsh_start = time - seconds
+			if absf(time - seconds - _harsh_start) < 0.001:
+				# Dissonance: jab at the ally, snap the dishes shut, then
+				# let the cables whip past as the mast springs upright.
+				var jab := ease01(seconds / 0.075) * (1.0 - ease01((seconds - 0.115) / 0.19))
+				var snap := ease01((seconds - 0.025) / 0.07) * (1.0 - ease01((seconds - 0.15) / 0.21))
+				var spring := sin(PI * ease01((seconds - 0.22) / 0.18))
+				var tilt := 0.61 * jab - 0.105 * spring
+				_mast.rotation.x += cos(cast_yaw) * tilt
+				_mast.rotation.z -= sin(cast_yaw) * tilt
+				_mast.position.y -= 0.12 * jab - 0.05 * spring
+				_crown.rotation.x += cos(cast_yaw) * 0.36 * snap
+				_crown.rotation.z -= sin(cast_yaw) * 0.36 * snap
+				_crown.position.y += 0.15 * snap
+				spread = lerpf(spread, -0.15, snap) + 0.17 * spring
+				flutter *= 1.0 - snap
+				flare += 0.34 * snap + 0.11 * spring
+			else:
+				# Patch Note: reach sideways, then level the receiver at the ally.
+				var reach := ease01(t / 0.24) * env
+				var aim := ease01(t / 0.34) * env
+				_mast.rotation.z += 0.52 * reach
+				_mast.rotation.x += 0.12 * reach
+				_mast.position.y += 0.08 * reach
+				_crown.rotation.z -= 0.39 * aim
+				_crown.rotation.x += 0.30 * aim
+				spread = lerpf(spread, 0.34, aim)
+				flare += 0.19 * reach
 		"E":
 			# Feedback: draw back, thrust the horn forward, then kick back.
 			var rear := ease01(t / 0.14)

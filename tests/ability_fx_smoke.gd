@@ -73,10 +73,13 @@ func _run() -> void:
 	AbilityFx.force = true
 	Game.fx.connect(_on_fx)
 	get_tree().node_added.connect(_on_node_added)
-	# FX_ONLY=items skips the champion pass (handy while working on actives).
-	if OS.get_environment("FX_ONLY") != "items":
+	# FX_ONLY=items skips the champion pass (handy while working on actives), and
+	# FX_ONLY=<id> tests only that Voyager.
+	var only := OS.get_environment("FX_ONLY")
+	if only != "items":
 		for d in ChampionSelect.find_champions():
-			await _test_champion(d)
+			if only in ["", d.resource_path.get_file().get_basename()]:
+				await _test_champion(d)
 	await _test_monolith_rework()
 	await _test_summit_fx()
 	await _test_items_and_spells()
@@ -719,7 +722,15 @@ func _test_champion(d: ChampionData) -> void:
 		var me := Vector3(-6, 0, 0)
 		_place(p, me)
 		_place(ally, me + Vector3(0, 0, 2.5))
-		_place(enemy, me + Vector3(1.5 if a.kind == "lug_wrench" else 4.0, 0, 0))
+		for held in [ally, enemy, p]:
+			if held.carry != null:
+				held.carry.finish("test")  # still riding from the key before
+		var gap := 4.0
+		if a.kind == "lug_wrench":
+			gap = 1.5
+		elif a.is_kit() and a.cast_range > 0.0:
+			gap = minf(gap, a.cast_range * 0.7)
+		_place(enemy, me + Vector3(gap, 0, 0))
 		enemy.hp = enemy.max_hp
 		ally.hp = ally.max_hp * 0.5
 		p.mana = p.max_mana
@@ -753,6 +764,11 @@ func _test_champion(d: ChampionData) -> void:
 			p.get_parent().add_child(stow_minion)
 			stow_minion.global_position = me + Vector3(-1.5, 0, 0)
 			stow_minion.set_process(false)
+		# An ability may hold its own Voyager in stasis for a while.
+		for i in 40:
+			if not p.in_stasis():
+				break
+			await _wait(0.1)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if a.kind.begins_with("ally_") or a.kind in ["belt_lend", "storm", "homing_beacon"] or (a.kind == "haste" and a.zone_radius > 0.0) else enemy.global_position
@@ -780,6 +796,11 @@ func _test_champion(d: ChampionData) -> void:
 		if not p.alive:
 			p.revive_now()
 	if d.passive != null:
+		# An ability may hold its own Voyager in stasis for a while.
+		for i in 40:
+			if not p.in_stasis():
+				break
+			await _wait(0.1)
 		_events.clear()
 		var before := _fx_count()
 		if d.passive.effect == "heal_near_target":
@@ -1064,6 +1085,11 @@ func _test_items_and_spells() -> void:
 		p.inventory.active_cooldowns = {}
 		p.inventory.notify_changed()
 		await _frames(2)
+		# An ability may hold its own Voyager in stasis for a while.
+		for i in 40:
+			if not p.in_stasis():
+				break
+			await _wait(0.1)
 		_events.clear()
 		var before := _fx_count()
 		var aim: Vector3 = ally.global_position if it.active.kind in ["ally_stasis", "ally_dash", "ally_amplify"] else enemy.global_position
@@ -1097,6 +1123,11 @@ func _test_items_and_spells() -> void:
 			aim = p.spawn_point
 		Game.match_time = maxf(Game.match_time, s.usable_from + 1.0)
 		await _frames(2)
+		# An ability may hold its own Voyager in stasis for a while.
+		for i in 40:
+			if not p.in_stasis():
+				break
+			await _wait(0.1)
 		_events.clear()
 		var before := _fx_count()
 		var ok: bool = p.use_spell(0, aim)
@@ -1221,6 +1252,10 @@ func _clear(u) -> void:
 func _set_status(u, id: String, on: bool) -> void:
 	var t := 3.0 if on else 0.0
 	match id:
+		"frightened":
+			u.fright_time = t
+		"asleep":
+			u.sleep_time = t
 		"steam_mantle":
 			if on and u.geyser == null:
 				u.geyser = GeyserKit.new()
@@ -1331,6 +1366,10 @@ func _set_status(u, id: String, on: bool) -> void:
 		"frosted":
 			if "coma_frost" in u:
 				u.coma_frost = 1.0 if on else 0.0
+		"frightened":
+			u.fright_time = t
+		"asleep":
+			u.sleep_time = t
 		"focused":
 			u.mirror_focus_time = t
 		"reflecting":

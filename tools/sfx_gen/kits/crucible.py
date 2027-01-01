@@ -34,9 +34,21 @@ def attack(r):
 
 @sound("champions/crucible_q")
 def sweep(r):
-    # Both ladles locked together and swung flat, slopping metal.
-    d = 0.4
-    return room(r, mix(whoosh(r, d, 160, 900, 0.4, 0.9, 0.6) * 0.9, at(strike(r, "bell", 262, 0.9, 0.7, 0.4), 0.14) * 0.6, pour(r, 0.75, [(0, 0), (0.1, 1), (0.75, 0)]) * 1.5, at(ladle(r, 0.85, 0.6), 0.15) * 0.45, at(quench(r, 0.6), 0.2) * 0.45), "deck")
+    # Both ladles tip as one: a long pour that slaps down at 0.25 s and spits.
+    return room(r, mix(whoosh(r, 0.3, 160, 760, 0.5, 0.9, 0.6) * 0.7, strike(r, "bell", 262, 0.7, 0.6, 0.4) * 0.45, pour(r, 1.3, [(0, 0), (0.12, 0.9), (0.6, 1), (1.3, 0)]) * 1.5, at(mix(thump(0.36, 140, 44, 0.1), quench(r, 0.9)), 0.25) * 0.7, at(ladle(r, 0.9, 0.5), 0.22) * 0.4), "deck")
+
+
+@sound("champions/crucible_stopped", "land")
+def dash_stopped(r):
+    # They run into it: a wet slap of metal and a burst of steam.
+    return room(r, mix(thump(0.3, 160, 50, 0.08) * 1.1, pour(r, 0.35, [(0, 1), (0.35, 0)]), quench(r, 0.6) * 0.8, strike(r, "plate", 233, 0.35, 0.7, 0.3) * 0.5), "deck")
+
+
+@sound("champions/crucible_thrown", "land")
+def ward_throws(r):
+    # The ward goes off like a hammer on an anvil, and its glass breaks away.
+    glass = mix(*[at(strike(r, "glass", float(f), 0.5, 0.7, 0.4), 0.03 + 0.02 * i) for i, f in enumerate(GLASS)])
+    return room(r, mix(ladle(r, 0.8, 0.9), boom(r, 0.5, 130, 45, 0.12) * 0.8, glass * 0.7, at(whoosh(r, 0.3, 300, 1500, 0.2), 0.03) * 0.9), "deck")
 
 
 @sound("champions/crucible_w")

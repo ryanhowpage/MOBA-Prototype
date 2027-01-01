@@ -145,6 +145,38 @@ func struck(ev: Dictionary, u, target, root: Node3D, _rec: Dictionary) -> bool:
 	return true
 
 
+func moment(what: String, ev: Dictionary, u, target, root: Node3D, rec: Dictionary) -> void:
+	var sc: float = AbilityFx._scale(target) if target != null else 1.0
+	match what:
+		"stun":
+			struck(ev, u, target, root, rec)
+		"full":
+			# The load is complete: it climbs them from the deck to over the head.
+			_climb(root, sc)
+		"spark", "run":
+			# One charge, from whoever carried it to whoever stands here.
+			var from := Vector3(ev.get("px", 0.0), 1.2, ev.get("pz", 0.0))
+			_jump(root, from, Vector3(0, 1.1 * sc, 0), 1.0 if what == "spark" else 0.65)
+
+
+func _climb(root: Node3D, sc: float) -> void:
+	var up := []
+	for i in 6:
+		var a := TAU * i / 6.0
+		var side := Vector3(cos(a), 0, sin(a)) * 0.75 * sc
+		up.append([side, side * 0.35 + Vector3(0, 2.5 * sc, 0), 0.4 * sc, 0.03 * i])
+	_zap(root, up, 0.5, 0.1)
+
+
+func _jump(root: Node3D, from: Vector3, to: Vector3, big: float) -> void:
+	_zap(root, [[from, to, 0.75 * big, 0.0], [from, to + Vector3(0, 0.3, 0), 0.45 * big, 0.04]], 0.4, 0.05)
+	_zap(root, _leap(5, to, 0.8 * big, 0.5, 0.4 * big, 0.06), 0.35)
+
+
+func moment_life(_what: String) -> float:
+	return 1.2
+
+
 func hit(root: Node3D, rec: Dictionary, sc: float, _u, _src) -> void:
 	if rec.ground != "static_field":
 		var big := 1.5 if rec.ground == "arc_pulse" else 1.1

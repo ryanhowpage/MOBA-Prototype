@@ -277,6 +277,8 @@ static func on_takedown_or_assist(champ) -> void:
 
 ## Key 8: use an active relic. Returns "" on success, otherwise why not.
 static func use_active(champ) -> String:
+	if champ.pad_locked():
+		return "Not while held" if champ.carry != null else "Not during this ability"
 	if champ.relic == null:
 		return "No relic yet: win one at the Relay Gate"
 	if not champ.relic.active:

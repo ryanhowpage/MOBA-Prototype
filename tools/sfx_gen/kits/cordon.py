@@ -49,6 +49,25 @@ def cuff_shut(r):
     return room(r, mix(lock(r, 6, 0.012, 560, 1.06) * 0.8, at(mix(strike(r, "iron", 240, 0.4, 0.8, 0.3), thump(0.24, 160, 60, 0.06)), 0.07), at(hold(r, 0.35), 0.06) * 0.35), "tight")
 
 
+@sound("champions/cordon_yank")
+def yanked_back(r):
+    # The line goes taut with a crack, and the reel hauls them the whole way.
+    haul = mix(groan(r, 0.3, glide(0.3, 70, 150), 0.4, [(0, 0), (0.03, 1), (0.3, 0)], (260, 560, 1250)), reel(r, 0.32, [(0, 60), (0.32, 95)]))
+    return room(r, mix(strike(r, "steel", 330, 0.4, 0.9, 0.3), smack(r, 0.05, 700, 7000, 0.01), at(haul, 0.03) * 0.9, at(thump(0.22, 170, 60, 0.06), 0.3)), "deck")
+
+
+@sound("champions/cordon_snap", "soft")
+def line_snaps(r):
+    # It parts under load: one high ping, and the loose end whips back.
+    return room(r, mix(strike(r, "steel", 880, 0.5, 0.95, 0.4), at(whoosh(r, 0.22, 900, 3200, 0.3, 1.0, 0.3), 0.03) * 0.8, at(lock(r, 4, 0.05, 700, 0.9), 0.08) * 0.4), "deck")
+
+
+@sound("champions/cordon_crossed", "land")
+def edge_crossed(r):
+    # Five panels slam up in their face.
+    return room(r, mix(lock(r, 5, 0.018, 392, 1.1), strike(r, "iron", 196, 0.45, 0.85, 0.3), thump(0.3, 180, 52, 0.08) * 1.1, at(shield(r, 220, 0.4), 0.04) * 0.6), "deck")
+
+
 @sound("champions/cordon_w")
 def barrier(r):
     # The shield swings out wide and nine panels slide in from every side.

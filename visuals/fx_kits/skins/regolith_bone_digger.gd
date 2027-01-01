@@ -92,7 +92,7 @@ func land(area, root: Node3D, rec: Dictionary, mat: ShaderMaterial) -> void:
 		_labels(root, 3, r * 0.8, 0.8, 0.8, 0.4)
 
 
-## Ore Plating: a cage of ribs and amber turns round him.
+## Ore Wall's shield: a cage of ribs and amber turns round him.
 func aura(root: Node3D, _rec: Dictionary, life: float, sc: float) -> void:
 	var ring := Node3D.new()
 	root.add_child(ring)

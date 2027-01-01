@@ -64,6 +64,25 @@ var _respawn_snap := false
 var _pan_look = null
 ## Mouse position at the last frame of a camera drag (middle button), or null.
 var _drag_last = null
+## Seconds this camera has run, and when an ultimate of yours last hit and last
+## kicked it on that clock (visuals/ult_impact.gd).
+var clock := 0.0
+var hit_at := -INF
+var impact_at := -INF
+## A kick swings out at once and settles in about this long (seconds).
+const KICK_TIME := 0.3
+## Kicks and shakes together never move the picture further than this (meters).
+const SWAY_MAX := 0.35
+## How often a shake changes direction (seconds).
+const SHAKE_STEP := 0.045
+var _kick := Vector2.ZERO
+var _kick_t := KICK_TIME
+var _shake := 0.0
+var _shake_time := 0.0
+var _shake_left := 0.0
+var _shake_next := 0.0
+var _shake_from := Vector2.ZERO
+var _shake_to := Vector2.ZERO
 ## Moves the camera to look at ground point `p` (spectator camera jumps).
 func look_at_point(p: Vector3) -> void:
 	_focus = Game.clamp_to_map(p)
@@ -149,7 +168,60 @@ static func zoom_after(current: float, step: int, wide: bool) -> float:
 	return clampf(current + 0.08 * step, lo, hi)
 
 
+## Knocks the camera once so that the picture jumps by `push` (meters, right and
+## up) and settles. Looks only: the mouse keeps aiming where it did.
+func kick(push: Vector2) -> void:
+	_kick = push
+	_kick_t = 0.0
+
+
+## Makes the kick that is playing `by` times as big.
+func grow_kick(by: float) -> void:
+	_kick *= by
+
+
+## Shakes the camera by up to `strength` meters, fading over `secs`.
+func shake(strength: float, secs: float) -> void:
+	if strength >= _shake * _shake_left / maxf(_shake_time, 0.001):
+		_shake = strength
+		_shake_time = secs
+		_shake_left = secs
+
+
+func _sway(delta: float) -> void:
+	clock += delta
+	if _kick_t >= KICK_TIME and _shake_left <= 0.0:
+		if h_offset != 0.0 or v_offset != 0.0:
+			h_offset = 0.0
+			v_offset = 0.0
+		return
+	var at := Vector2.ZERO
+	if _kick_t < KICK_TIME:
+		var t := _kick_t / KICK_TIME
+		at -= _kick * (1.0 - t) * (1.0 - t) * cos(t * TAU * 0.75)
+		_kick_t += delta
+	if _shake_left > 0.0:
+		_shake_next -= delta
+		if _shake_next <= 0.0:
+			_shake_next = SHAKE_STEP
+			_shake_from = _shake_to
+			_shake_to = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
+		at += _shake_to.lerp(_shake_from, _shake_next / SHAKE_STEP) * _shake * _shake_left / _shake_time
+		_shake_left -= delta
+	at = at.limit_length(SWAY_MAX)
+	h_offset = at.x
+	v_offset = at.y
+
+
+## Where the ray through screen point `m` starts, as if no kick or shake were
+## moving the picture. Everything that aims with the mouse uses this, so an
+## impact never moves an order.
+func steady_ray(m: Vector2) -> Vector3:
+	return project_ray_origin(m) - global_basis.x * h_offset - global_basis.y * v_offset
+
+
 func _process(delta: float) -> void:
+	_sway(delta)
 	var has_follow: bool = follow != null and is_instance_valid(follow)
 	if watch != null:
 		watch.champ = follow
@@ -297,7 +369,7 @@ func _panning() -> bool:
 
 ## The ground point (y = 0) under screen point `m`.
 func _ground_at(m: Vector2) -> Vector3:
-	var origin := project_ray_origin(m)
+	var origin := steady_ray(m)
 	var dir := project_ray_normal(m)
 	if absf(dir.y) < 0.0001:
 		return _focus
@@ -401,7 +473,7 @@ func mouse_ray_lean() -> Vector3:
 ## Point on the ground (y = 0) under the mouse cursor.
 func mouse_ground_point() -> Vector3:
 	var m := get_viewport().get_mouse_position()
-	var origin := project_ray_origin(m)
+	var origin := steady_ray(m)
 	var dir := project_ray_normal(m)
 	if absf(dir.y) < 0.0001:
 		return _focus

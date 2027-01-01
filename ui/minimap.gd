@@ -435,7 +435,7 @@ func _draw_marks() -> void:
 			if Game.can_see(seen_by, u):
 				DrawShapes.circle(self, to_map(u.global_position), 2.2, dots[u.team])
 			continue
-		if u.is_champion or u is Decoy:
+		if u.is_champion or u is Decoy or (u is Afterimage and u.is_twin()):
 			champs.append(u)
 			continue
 		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
@@ -550,6 +550,8 @@ func _portrait_of(c) -> Texture2D:
 	var d = c.get("data")
 	if d == null and c.get("source") != null and is_instance_valid(c.source):
 		d = c.source.get("data")
+	elif d == null and c is Afterimage:
+		d = c._data
 	return AbilityIcons.portrait(d) if d is ChampionData else null
 
 
