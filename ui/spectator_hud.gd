@@ -78,6 +78,8 @@ var net: DedicatedServer
 var _status: Label
 var _help: Label
 var _post_game: PostGameScreen
+## Whether the HUD comes back when the results leave the Summary.
+var _shown := true
 ## The match has ended: its ending or the results are showing.
 var _over := false
 var _final_rows: Array = []
@@ -532,7 +534,9 @@ func set_hud_hidden(hide_it: bool) -> void:
 	# The match ending hides the HUD itself and puts it back afterwards.
 	if MatchEnding.playing != null:
 		return
-	visible = not hide_it
+	_shown = not hide_it
+	if _post_game == null or not _post_game.in_summary():
+		visible = _shown
 	if not hide_it:
 		notice("HUD shown (%s hides it)" % Keybinds.label("spectate_hide_hud"), DarkRelay.UI_LINE)
 
@@ -762,6 +766,7 @@ func _show_post_game(winner_team: int, rows: Array) -> void:
 	if net != null:
 		_post_game.follow_results(net)
 	_post_game.set_rows(rows)
+	_post_game.add_summary()
 	# Results stay visible when the spectator hides the broadcast HUD.
 	var results_layer := CanvasLayer.new()
 	results_layer.layer = layer + 1
@@ -769,9 +774,14 @@ func _show_post_game(winner_team: int, rows: Array) -> void:
 	results_layer.add_child(_post_game)
 	if net != null and not net.replaying:
 		_post_game.follow_top_plays(net)
-	if _post_game.plays != null:
-		# The plays hide this HUD, but not the scoreboard over the results.
+	if _post_game.plays != null or _post_game.summary != null:
+		# The plays and the Summary hide this HUD, but not the scoreboard over the results.
 		_scores.reparent(results_layer, false)
+	if _post_game.summary != null:
+		_shown = visible
+		hide()
+		_post_game.summary_changed.connect(func(open: bool) -> void:
+			visible = _shown and not open and (_post_game.plays == null or _post_game.plays.clips == null))
 
 
 ## The scoreboard keeps the final numbers (ClientWorld.open_clips).
@@ -783,6 +793,9 @@ func freeze_scores() -> void:
 func rewound() -> void:
 	_over = false
 	if _post_game != null:
+		if _post_game.summary != null:
+			_scores.reparent(self, false)
+			visible = _shown
 		_post_game.get_parent().queue_free()
 		_post_game = null
 		_final_rows = []

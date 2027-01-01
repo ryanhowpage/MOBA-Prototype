@@ -306,11 +306,15 @@ func _run() -> void:
 		await get_tree().create_timer(_stay).timeout
 	hud.set_hud_hidden(true)
 	hud._on_match_ended(Game.TEAM_BLUE)
-	Input.action_press("spectate_scoreboard")
-	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud._post_game.is_visible_in_tree(), "a match ending with the HUD hidden still shows results")
+	_check(hud._post_game.in_summary() and not hud.visible, "on the Summary")
 	hud.set_hud_hidden(false)
+	_check(not hud.visible, "which the HUD stays out of")
+	hud._post_game.open_tab("Scoreboard")
+	_check(hud.visible, "until another tab opens")
+	Input.action_press("spectate_scoreboard")
+	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud._scores.is_visible_in_tree() and not hud._post_game.is_visible_in_tree(), "holding the scoreboard key shows scores over results")
 	var field := LineEdit.new()

@@ -1753,7 +1753,8 @@ func _on_match_ended(winner_team: int) -> void:
 		_show_post_game(winner_team)
 		# A frame later, when the panels under the results are put away.
 		# The Top Plays, which may start right away, keep the HUD hidden.
-		if _post_game.plays == null or _post_game.plays.clips == null:
+		# So does the Summary, which covers the window.
+		if _post_game.summary == null and (_post_game.plays == null or _post_game.plays.clips == null):
 			get_tree().process_frame.connect(show, CONNECT_ONE_SHOT)
 		if not _ending_notice.is_empty():
 			_post_game.show_notice(_ending_notice[0], _ending_notice[1]))
@@ -1821,12 +1822,15 @@ func _show_post_game(winner_team: int) -> void:
 		_post_game.main_menu_pressed.connect(func() -> void:
 			if is_instance_valid(scene) and scene.has_method("leave_match"):
 				scene.leave_match())
+	_post_game.dimmer = dim
+	_post_game.add_summary()
 	add_child(_post_game)
 	if not _surrender_notice.is_empty() and Time.get_ticks_msec() - _surrender_notice[2] < 3000:
 		_post_game.show_notice(_surrender_notice[0], _surrender_notice[1])
-	# The Top Plays hide the HUD (ClientWorld.open_clips): what belongs to the
-	# results moves to a layer of its own.
-	if net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty()):
+	# The Summary and the Top Plays hide the HUD (ClientWorld.open_clips): what
+	# belongs to the results moves to a layer of its own.
+	var has_plays: bool = net != null and not net.replaying and (net.top_plays_coming or not net.top_plays.is_empty())
+	if has_plays or _post_game.summary != null:
 		var results := CanvasLayer.new()
 		results.name = "Results"
 		results.layer = layer
@@ -1834,7 +1838,9 @@ func _show_post_game(winner_team: int) -> void:
 		for c: Control in [dim, _post_game, _scores, _chat, _note]:
 			if c != null:
 				c.reparent(results, false)
-		_post_game.dimmer = dim
+		if _post_game.summary != null:
+			hide()
+	if has_plays:
 		_post_game.follow_top_plays(net)
 	# Post-game chat ("gg") stays usable: the chat box, then the note box,
 	# go back on top of the results.

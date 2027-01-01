@@ -106,7 +106,7 @@ func _prime() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check(hud._chat.is_open() and hud._chat.line.has_focus() and hud._chat.line.text == "gg", "someone who was typing can finish the line on the results")
-	_check(MatchEnding.playing == null and hud.visible and rig.current and rig.is_processing() and not FogOverlay.lifted, "camera, HUD and fog are back")
+	_check(MatchEnding.playing == null and rig.current and rig.is_processing() and not FogOverlay.lifted, "camera and fog are back")
 	_check(hud._post_game.winner_team == 0 and Game.player.visible, "the winner is right and the Voyagers show again")
 	_check(towers.all(func(u) -> bool: return not u.visible), "the fallen towers stay down behind the results")
 	get_tree().call_group(MatchEnding.GROUP, "undo")

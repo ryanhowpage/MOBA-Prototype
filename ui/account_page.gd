@@ -7,6 +7,8 @@ extends Control
 
 ## The account changed from here, so other pages on screen should draw again.
 signal changed
+## A skin just became the player's here.
+signal skin_opened(skin: String)
 
 const LOADING := "Loading…"
 const RETRYING := "The account service didn't answer. Trying again…"

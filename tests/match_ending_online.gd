@@ -128,4 +128,4 @@ func _replay(dir: String) -> void:
 	player.seek(minf(over[0] + 3.0, player.length()))
 	await _until(func() -> bool: return not player.is_landing())
 	await get_tree().process_frame
-	_check(MatchEnding.playing == null and hud._post_game != null and hud.visible, "a jump past the end shows the results at once")
+	_check(MatchEnding.playing == null and hud._post_game != null and hud._post_game.is_visible_in_tree(), "a jump past the end shows the results at once")

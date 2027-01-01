@@ -106,7 +106,7 @@ func _ready() -> void:
 		_cards.append(card)
 	_preview = ShopPreview.new()
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_preview.buy_pressed.connect(_ask)
+	_preview.buy_pressed.connect(ask_to_buy)
 	_preview.wear_pressed.connect(func() -> void: _wear(_preview.offer))
 	_preview.return_pressed.connect(func() -> void: _prompt.ask_return(_preview.offer, AccountProgress.return_credits(AccountProgress.current(), _preview.offer.id)))
 	row.add_child(_preview)
@@ -139,7 +139,7 @@ func _process(_delta: float) -> void:
 			continue
 		if card.visible and window.intersects(card.get_global_rect()):
 			if not card.has_art() and not loaded:
-				card.show_art(load(AbilityIcons.SPLASH_DIR + "skins/" + card.offer.id + ".jpg"))
+				card.show_art(load(SkinStage.card_path(card.offer.id)))
 				loaded = true
 		elif card.has_art():
 			card.show_art(null)
@@ -206,7 +206,8 @@ func _show_state() -> void:
 	_show_preview()
 
 
-func _ask() -> void:
+## The window that asks before the picked one is bought.
+func ask_to_buy() -> void:
 	var state := AccountProgress.current()
 	var now := _preview.offer.status(state)
 	if now.kind == "buy" and int(state.credits) >= now.price:
@@ -238,9 +239,18 @@ func _buy() -> void:
 	_say("")
 	if ok:
 		Audio.play_ui("ui_confirm")
-		_prompt.show_bought()
+		_show_bought(o)
 	else:
 		_prompt.show_busy(false, why)
+
+
+## A new skin makes its entrance, where it can be put on right away.
+func _show_bought(o: ShopOffer) -> void:
+	if o.kind == "skin" and not skin_opened.get_connections().is_empty():
+		_prompt.hide()
+		skin_opened.emit(o.id)
+	else:
+		_prompt.show_bought()
 
 
 ## Returns a paid skin for Credits.
@@ -320,7 +330,7 @@ func _pay_news(o: ShopOffer, now: String) -> bool:
 	if _prompt.waiting_for(o):
 		if o.status(AccountProgress.current()).kind in ["owned", "worn"]:
 			Audio.play_ui("ui_confirm")
-			_prompt.show_bought()
+			_show_bought(o)
 		else:
 			_prompt.hide()
 	return true

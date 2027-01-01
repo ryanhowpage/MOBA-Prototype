@@ -135,8 +135,11 @@ func _run(port: int) -> void:
 		_ran_to_end = true
 		return
 	var view := results.plays
-	if not _check(view != null, "on the Top Plays tab"):
+	if not _check(view != null and results.in_summary() and not view.visible, "on the Summary, with a Top Plays tab"):
 		return
+	_check(results.summary._tabs.has_node("TopPlays"), "the Summary has the tab too")
+	results.open_tab("Top Plays")
+	_check(view.visible and not results.in_summary(), "which opens from there")
 	await _shot("wait")
 	if not _check(await _until(func() -> bool: return results.plays != null and results.plays.clips != null, 9.0 if _shots == "" else 90.0), "the plays arrive"):
 		return
@@ -195,6 +198,10 @@ func _run(port: int) -> void:
 	_check(view.screen.showing_gold() and not view.screen._gold_rects.is_empty() and clips.is_idle(), "the Gold tab opens beside the Top Plays")
 	_click(view, view.tab_rect(TopPlaysView.PLAYS).get_center())
 	_check(clips.index == 0 and clips.time() == 0.0 and not clips.is_idle(), "going back starts the play over")
+	_click(view, view.tab_rect(TopPlaysView.SUMMARY).get_center())
+	await _wait(0.2)
+	_check(results.in_summary() and clips.is_idle() and Engine.time_scale == 1.0 and not view.visible, "the Summary stops it")
+	results.open_tab("Top Plays")
 	await _until(func() -> bool: return clips.time() > 1.0, 20.0)
 	_check(world.unit(victims[0]).alive, "with everyone alive again")
 	_click(view, TopPlaysView.PLAYER.get_center())

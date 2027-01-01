@@ -1,0 +1,554 @@
+{
+	"looks": {
+		"dock": {
+			"ambient": "757fa6",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 0.96,
+			"key": "fff0e0",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"dust_line": {
+			"ambient": "d5b5ae",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 60.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 1.2,
+			"key": "ffdca6",
+			"turn": [
+				-28.0,
+				-45.0
+			]
+		},
+		"dust_line_night": {
+			"ambient": "7283b5",
+			"ambient_energy": 0.34,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 60.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 0.6,
+			"key": "a8c8ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"dust_line_sunset": {
+			"ambient": "ce99bc",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 60.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 1.0,
+			"key": "ffb888",
+			"turn": [
+				-24.0,
+				-48.0
+			]
+		},
+		"game_day": {
+			"ambient": "7e96d1",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffd23a",
+					"4fc3f7",
+					"ff6a5a",
+					"ffffff"
+				],
+				"count": 110,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.03,
+					0.06
+				]
+			},
+			"energy": 1.12,
+			"key": "f4f8ff",
+			"turn": [
+				-48.0,
+				-30.0
+			]
+		},
+		"garden_party": {
+			"ambient": "b5d0f1",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffc3d8",
+					"ffffff"
+				],
+				"count": 26.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.04,
+					0.07
+				]
+			},
+			"energy": 1.16,
+			"key": "fff6dc",
+			"turn": [
+				-46.0,
+				-34.0
+			]
+		},
+		"garden_party_night": {
+			"ambient": "7283b5",
+			"ambient_energy": 0.34,
+			"drift": {
+				"colors": [
+					"ffc3d8",
+					"ffffff"
+				],
+				"count": 26.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.04,
+					0.07
+				]
+			},
+			"energy": 0.6,
+			"key": "a8c8ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"garden_party_sunset": {
+			"ambient": "ce99bc",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffc3d8",
+					"ffffff"
+				],
+				"count": 26.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.04,
+					0.07
+				]
+			},
+			"energy": 1.0,
+			"key": "ffb888",
+			"turn": [
+				-24.0,
+				-48.0
+			]
+		},
+		"high_tide": {
+			"ambient": "93c5ea",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.16,
+			"key": "fff0cf",
+			"turn": [
+				-42.0,
+				-35.0
+			]
+		},
+		"high_tide_night": {
+			"ambient": "7283b5",
+			"ambient_energy": 0.34,
+			"drift": {},
+			"energy": 0.6,
+			"key": "a8c8ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"high_tide_sunset": {
+			"ambient": "ce99bc",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.0,
+			"key": "ffb888",
+			"turn": [
+				-24.0,
+				-48.0
+			]
+		},
+		"iron_court": {
+			"ambient": "7c7e9d",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffc070"
+				],
+				"count": 40.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 0.88,
+			"key": "ffe2bd",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"lantern_night": {
+			"ambient": "8a80b0",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ff9a4a",
+					"d8603a"
+				],
+				"count": 30.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.05,
+					0.09
+				]
+			},
+			"energy": 0.84,
+			"key": "ffd9ae",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"loud_hours": {
+			"ambient": "75749b",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ff5aa8",
+					"5ae0ff",
+					"ffe05a",
+					"b58af0"
+				],
+				"count": 90.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.03,
+					0.055
+				]
+			},
+			"energy": 0.8,
+			"key": "ffd8f0",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"midway": {
+			"ambient": "9980bb",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 0.92,
+			"key": "ffe0c8",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"monster_matinee": {
+			"ambient": "7c7ba8",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 0.76,
+			"key": "cfe0ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"myths": {
+			"ambient": "9baee3",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 36.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 1.08,
+			"key": "ffeccb",
+			"turn": [
+				-36.0,
+				-40.0
+			]
+		},
+		"myths_night": {
+			"ambient": "7283b5",
+			"ambient_energy": 0.34,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 36.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 0.6,
+			"key": "a8c8ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"myths_sunset": {
+			"ambient": "ce99bc",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe0a0"
+				],
+				"count": 36.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.02
+				]
+			},
+			"energy": 1.0,
+			"key": "ffb888",
+			"turn": [
+				-24.0,
+				-48.0
+			]
+		},
+		"night_heist": {
+			"ambient": "727aa6",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 0.8,
+			"key": "bcd0ff",
+			"turn": [
+				-38.0,
+				-34.0
+			]
+		},
+		"odd_jobs": {
+			"ambient": "b1cdf0",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.12,
+			"key": "fff2d8",
+			"turn": [
+				-42.0,
+				-36.0
+			]
+		},
+		"odd_jobs_night": {
+			"ambient": "7283b5",
+			"ambient_energy": 0.34,
+			"drift": {},
+			"energy": 0.6,
+			"key": "a8c8ff",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"odd_jobs_sunset": {
+			"ambient": "ce99bc",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.0,
+			"key": "ffb888",
+			"turn": [
+				-24.0,
+				-48.0
+			]
+		},
+		"order_up": {
+			"ambient": "927e94",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.04,
+			"key": "fff0da",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"ring_road": {
+			"ambient": "d2a8ae",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe08a",
+					"ffffff"
+				],
+				"count": 30.0,
+				"falls": true,
+				"flat": true,
+				"size": [
+					0.03,
+					0.05
+				]
+			},
+			"energy": 1.12,
+			"key": "ffe0b4",
+			"turn": [
+				-30.0,
+				-42.0
+			]
+		},
+		"star_court": {
+			"ambient": "7979af",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe9b0",
+					"cfd8ff"
+				],
+				"count": 70.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.008,
+					0.025
+				]
+			},
+			"energy": 1.0,
+			"key": "fff0d0",
+			"turn": [
+				-38.0,
+				-38.0
+			]
+		},
+		"storybook": {
+			"ambient": "a096d8",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffe6a0",
+					"ffc8e8"
+				],
+				"count": 60.0,
+				"falls": false,
+				"flat": false,
+				"size": [
+					0.012,
+					0.03
+				]
+			},
+			"energy": 1.04,
+			"key": "fff0d8",
+			"turn": [
+				-42.0,
+				-36.0
+			]
+		},
+		"toy_shop": {
+			"ambient": "9985a9",
+			"ambient_energy": 0.42,
+			"drift": {},
+			"energy": 1.04,
+			"key": "ffe6c4",
+			"turn": [
+				-45.0,
+				-32.0
+			]
+		},
+		"winter_lights": {
+			"ambient": "7b8dc3",
+			"ambient_energy": 0.42,
+			"drift": {
+				"colors": [
+					"ffffff"
+				],
+				"count": 150.0,
+				"falls": true,
+				"flat": false,
+				"size": [
+					0.012,
+					0.035
+				]
+			},
+			"energy": 0.76,
+			"key": "cfdcff",
+			"turn": [
+				-40.0,
+				-30.0
+			]
+		}
+	},
+	"moods": {
+		"cadence_siren_song": "_sunset",
+		"corona_desert_queen": "",
+		"corona_sun_block": "",
+		"drone_druid_bumblebee": "",
+		"geyser_coral_crab": "",
+		"keel_drowned_admiral": "_night",
+		"strafe_quick_draw": "",
+		"vela_monarch": ""
+	},
+	"sets": {
+		"": "dock",
+		"Dust Line": "dust_line",
+		"Game Day": "game_day",
+		"Garden Party": "garden_party",
+		"High Tide": "high_tide",
+		"Iron Court": "iron_court",
+		"Lantern Night": "lantern_night",
+		"Midway": "midway",
+		"Monster Matinee": "monster_matinee",
+		"Myths From Home": "myths",
+		"Night Heist": "night_heist",
+		"Odd Jobs": "odd_jobs",
+		"Order Up": "order_up",
+		"Ring Road Grand Prix": "ring_road",
+		"Star Court": "star_court",
+		"Storybook": "storybook",
+		"The Loud Hours": "loud_hours",
+		"Toy Shop": "toy_shop",
+		"Winter Lights": "winter_lights"
+	}
+}

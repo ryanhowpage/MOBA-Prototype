@@ -1,7 +1,7 @@
 class_name ShopPreview
 extends PanelContainer
-## The Shop's right side: the picked cosmetic, big. A skin on its turning
-## model with a switch to the default look, a ward from its real model, a map
+## The Shop's right side: the picked cosmetic, big. A skin on its model in
+## its own place (SkinStage) with a switch to the default look, a ward from its real model, a map
 ## in that light, a banner or title on the player's name plate. Below it what
 ## it costs or how to get it, and one button.
 
@@ -9,13 +9,17 @@ signal buy_pressed
 signal wear_pressed
 signal return_pressed
 
+## A panel lower than this gives its words less room, so the picture stays big.
+const TIGHT := 660.0
+
 var offer: ShopOffer
 var _stage := Control.new()
-var _model: ChampionPreview
+var _model: SkinStage
 var _compare: CheckBox
 var _tag_row := HBoxContainer.new()
 var _title: Label
 var _owner: Label
+var _owner_row: HBoxContainer
 var _line: Label
 var _extras: Label
 var _hint: Label
@@ -25,7 +29,7 @@ var _return: Button
 
 
 func _init() -> void:
-	var style := DarkRelay.panel_style(Color(DarkRelay.UI_LINE, 0.35), 1, DarkRelay.R_PANEL)
+	var style := DarkRelay.window_style()
 	style.set_content_margin_all(DarkRelay.SP_4)
 	add_theme_stylebox_override("panel", style)
 	var col := VBoxContainer.new()
@@ -42,12 +46,15 @@ func _init() -> void:
 	_compare.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_compare.toggled.connect(func(_on: bool) -> void: _dress())
 	col.add_child(_compare)
-	col.add_child(_tag_row)
 	_title = DarkRelay.title_label("", DarkRelay.FS_DISPLAY)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(_title)
 	_owner = DarkRelay.label("", DarkRelay.FS_SUB)
-	col.add_child(_owner)
+	_owner_row = HBoxContainer.new()
+	_owner_row.add_theme_constant_override("separation", DarkRelay.SP_2)
+	_owner_row.add_child(_owner)
+	_owner_row.add_child(_tag_row)
+	col.add_child(_owner_row)
 	_line = _wrapped(col, DarkRelay.FS_BODY, DarkRelay.TEXT_2)
 	_extras = _wrapped(col, DarkRelay.FS_BODY, DarkRelay.SIGNAL)
 	col.add_child(HSeparator.new())
@@ -65,6 +72,7 @@ func _init() -> void:
 	_return.pressed.connect(func() -> void: return_pressed.emit())
 	_return.hide()
 	col.add_child(_return)
+	resized.connect(_fit_words)
 
 
 func _wrapped(col: Node, font_size: int, color: Color) -> Label:
@@ -86,7 +94,8 @@ func show_offer(o: ShopOffer) -> void:
 	_compare.visible = is_skin
 	_compare.set_pressed_no_signal(false)
 	if is_skin and _model == null:
-		_model = ChampionPreview.new()
+		_model = SkinStage.new()
+		_model.stand = 0.5
 		_stage.add_child(_model)
 		_model.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if _model != null:
@@ -115,14 +124,25 @@ func show_offer(o: ShopOffer) -> void:
 	_owner.text = o.owner_text()
 	_owner.add_theme_color_override("font_color", o.owner_color())
 	_line.text = o.line()
-	var extras: Array = ShopOffer.TIER_ADDS[o.tier()]
+	_fit_words()
+
+
+## Smaller words in a low panel: the name on one line, and a smaller list
+## of what the skin adds.
+func _fit_words() -> void:
+	if offer == null:
+		return
+	var tight := size.y < TIGHT
+	_title.add_theme_font_size_override("font_size", DarkRelay.FS_TITLE if tight else DarkRelay.FS_DISPLAY)
+	var extras: Array = ShopOffer.TIER_ADDS[offer.tier()]
 	_extras.visible = not extras.is_empty()
+	_extras.add_theme_font_size_override("font_size", DarkRelay.FS_SMALL if tight else DarkRelay.FS_BODY)
 	_extras.text = "\n".join(extras.map(func(text: String) -> String: return "+ " + text))
 
 
 func _dress() -> void:
 	if offer != null and offer.kind == "skin":
-		_model.show_champion(offer.voyager, "" if _compare.button_pressed else offer.id)
+		_model.show_skin(offer.voyager, "" if _compare.button_pressed else offer.id)
 
 
 ## The player's name over a banner with a title under it: the picked one, and

@@ -182,7 +182,7 @@ func _run() -> void:
 						and not bond.description.contains("Druid"), "%s uses Thrum's current name" % bond.display_name)
 		if d.resource_path == "res://data/strafe.tres":
 			_check("Her Ride  ·  With Parsec" in _texts(br._bonds) and "Never Stop  ·  With Redshift" in _texts(br._bonds), "Strafe's card lists both bonds and their partners")
-		if br._name.text != d.display_name.to_upper():
+		if br._name.text != d.display_name:
 			problems.append("name")
 		if not ident.contains(d.champion_class) or not ident.contains(d.faction) or not ident.contains(ChampionBrowser.damage_profile(d) + " Damage"):
 			problems.append("class")
@@ -194,7 +194,7 @@ func _run() -> void:
 			problems.append("model")
 		if br._splash.texture == null or br._splash.texture != AbilityIcons.splash(d):
 			problems.append("splash art")
-		if not br._cards[i].visible or not br._tiles[i].visible or br._tiles[i].art() != AbilityIcons.portrait(d):
+		if not br._cards[i].visible:
 			problems.append("card")
 		var n := br._entries().size()
 		var want := (1 if d.passive != null else 0) + d.abilities.size()
@@ -358,7 +358,7 @@ func _run() -> void:
 	if not druid.is_empty():
 		var brood_shift = druid[0].abilities[0]
 		_check(ChampionBrowser.rank_rows(AbilityText.effect(brood_shift), AbilityText.cost_text(brood_shift)).size() > 0, "%s gets a rank table" % brood_shift.display_name)
-	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 3, "no Lore tab until the lore is fleshed out")
+	_check(not br._tab_buttons.has("Lore") and br._tab_buttons.size() == 4, "no Lore tab until the lore is fleshed out")
 	for t in ChampionBrowser.TABS:
 		br._tab_buttons[t].pressed.emit()
 		await get_tree().process_frame
@@ -377,7 +377,9 @@ func _run() -> void:
 		_check(screen.get_global_rect().is_equal_approx(win), "%s: the Collection fills the window under the bar (%s)" % [tag, screen.get_global_rect()])
 		br.show_wall()
 		await _wait(0.1)
-		var top := {"Back": back, "Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
+		var top := {"Profile": screen.find_child("ProfileButton", true, false), "last tab": screen._tab_buttons[-1], "Filters": br._filters_button, "search": br._search, "Clear Filters": br._clear}
+		if not screen.under_bar():
+			top["Back"] = back
 		_fits(tag + " wall", win, top.merged({"cards": br._grid_scroll, "drawer": br._drawer, "Open Full Page": br._to_page}))
 		_check((screen._tab_buttons + [back, br._to_page, br._open]).all(func(b: Button) -> bool: return b.custom_minimum_size.y >= 52.0 and b.get_theme_font_size("font_size") >= 18), "%s: the tabs and the drawer's buttons are as big as the main menu's" % tag)
 		var squeezed := []
@@ -395,10 +397,18 @@ func _run() -> void:
 		_check(first.size.x / screen._margin.scale.x >= ChampionBrowser.CARD_MIN - 0.1 and last.position.y == first.position.y and last.end.x > size.x - 60.0 and last.end.x < size.x, "%s: %d cards fill a row" % [tag, br._grids["Owned"].columns])
 		br.show_page()
 		await _wait(0.1)
-		_fits(tag + " page", win, top.merged({"All Voyagers": br._to_wall, "model": br._preview, "name": br._name, "stats": br._stats, "ability text": br._text_scroll, "skins": br._skin_scroll, "strip": br._strip_scroll}))
+		_fits(tag + " page", win, top.merged({"All Voyagers": br._to_wall, "model": br._preview, "name": br._name, "the look's words": br._skin_act, "ability text": br._text_scroll, "skins": br._skin_scroll}))
 		_check(br._preview.size.y >= 400.0 and br._preview.size.x >= 330.0, "%s: the model has room (%s)" % [tag, br._preview.size])
 		_check(br._text_scroll.size.y >= 200.0, "%s: the abilities have room (%s)" % [tag, br._text_scroll.size])
 		_check(br.backdrop.get_global_rect().is_equal_approx(win) and br.backdrop.is_visible_in_tree(), "%s: the page's backdrop fills the window" % tag)
+	# Under the main menu's bar there is less room, and it has the way back.
+	await _set_window(SIZES[0])
+	screen.offset_top = 72.0
+	await _wait(0.1)
+	_fits("under the top bar", Rect2(0, 72, SIZES[0].x, SIZES[0].y - 72), {"All Voyagers": br._to_wall, "name": br._name, "ability text": br._text_scroll, "skins": br._skin_scroll, "last tab": screen._tab_buttons[-1], "first tab": screen._tab_buttons[0]})
+	_check(not back.visible and not screen._title.visible and br._ident.get_combined_minimum_size().y <= br._ident.get_parent().size.y, "under the top bar: no Back or title, and the left side fits (%s in %s)" % [br._ident.get_combined_minimum_size(), br._ident.get_parent().size])
+	_check(screen._margin.scale.x == 1.0, "nothing shrinks under the top bar")
+	screen.offset_top = 0.0
 	var small_preview: float
 	await _set_window(SIZES[0])
 	small_preview = br._preview.size.y
@@ -473,14 +483,13 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	var free: int = 9 - gone.filter(func(id: String) -> bool: return id in Account.FREE).size()
 	_check(access == sorted and access.count("Owned") == 10 and access.count("Free") == free, "the grid lists yours, then free ones, then locked ones (%d, %d, %d)" % ChampionBrowser.PARTS.map(func(p: String) -> int: return access.count(p)))
 	_check(br._shown.all(func(i: int) -> bool: return br._cards[i].get_parent() == br._grids[br._part[i]]), "each card sits under its heading")
-	_check(range(br._shown.size()).all(func(at_place: int) -> bool: return br._strip.get_child(at_place) == br._tiles[br._shown[at_place]]), "the strip has the same order")
 	_check(br._count.text == "%d Of %d Open To You" % [10 + free, 78 - gone.size()], "the count says how many you can play (%s)" % br._count.text)
 	br.select(br._shown[9])
 	await _key(KEY_RIGHT)
 	_check(br.champion() == br.champions()[br._shown[10]] and br._part[br._selected] == "Free", "Right goes from your last Voyager to the first free one")
 	br.set_chip("own", "Unowned", true)
 	await get_tree().process_frame
-	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._cards[br._selected]._shut and br._tiles[br._selected]._shut, "the Unowned chip shows only locked Voyagers")
+	_check(br._shown.size() == access.count("Unowned") and br._part[br._selected] == "Unowned" and br._cards[br._selected]._shut, "the Unowned chip shows only locked Voyagers")
 	_check(not br._all_chip.button_pressed, "All goes out while a part is picked")
 	br._all_chip.pressed.emit()
 	_check(br._shown.size() == br.champions().size() and br._all_chip.button_pressed and br._clear.disabled, "All shows every part again")
@@ -540,7 +549,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	AccountProgress.state.skins.owned.append(look)
 	AccountProgress.state.skins.worn["epoch"] = look
 	screen._show_state()
-	_check(br._skin_action.text == "Wearing" and not br._skin_act.visible and br._skin_cards.get_child_count() == 1 + VoyagerSkins.of("epoch").size(), "a skin you wear says so")
+	_check(br._skin_action.text == "Wearing" and br._skin_action.disabled and br._skin_cards.get_child_count() == 1 + VoyagerSkins.of("epoch").size(), "a skin you wear says so")
 	screen.show_tab(CollectionScreen.SKINS)
 	var skins: SkinsPage = screen.page(CollectionScreen.SKINS)
 	screen._show_state()
@@ -558,7 +567,7 @@ func _yours(menu: MainMenu, screen: CollectionScreen, br: ChampionBrowser) -> vo
 	AccountProgress.state.owned.append("beepis")
 	AccountProgress.state.locked.erase("beepis")
 	screen._show_state()
-	_check(br.on_page() and br.champion() == br.champions()[at.call("beepis")] and not br._shown.has(br._selected) and br._name.text == "BEEPIS", "a Voyager opened while only unowned ones are listed stays on show")
+	_check(br.on_page() and br.champion() == br.champions()[at.call("beepis")] and not br._shown.has(br._selected) and br._name.text == "Beepis", "a Voyager opened while only unowned ones are listed stays on show")
 	await _key(KEY_RIGHT)
 	_check(br._shown.has(br._selected), "Right goes on to one that is listed")
 	br.clear_filters()

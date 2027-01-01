@@ -14,8 +14,9 @@ extends Control
 ## The Gold tab shows where everyone's gold came from, and pointing at a
 ## player's gold opens a card with each source (ui/gold_sources.gd).
 ##
-## Online, a match the server recorded opens on the Top Plays tab instead
-## (ui/top_plays_view.gd), which then draws the tabs.
+## In a match it opens on the Summary (ui/results_summary.gd), which covers the
+## whole window and has the same tabs. Online, a match the server recorded also
+## has a Top Plays tab (ui/top_plays_view.gd), which then draws the tabs.
 ##
 ## Rows come from MatchStats.summary_rows(): built locally offline, sent by
 ## the server online (DedicatedServer.final_stats), so everyone sees the same.
@@ -139,6 +140,12 @@ var can_change_voyager := true
 var next_match := 0
 var _summary: FirstMatchResults = null
 
+## The Summary over the whole window, or null without one (add_summary()).
+var summary: ResultsSummary = null
+var _reveal: UnlockReveal = null
+
+## The Summary opened or closed: the HUD behind it stays away meanwhile.
+signal summary_changed(open: bool)
 ## Single player footer buttons (the restart and champion_select keys and
 ## Esc still work).
 signal play_again_pressed
@@ -156,6 +163,55 @@ func _ready() -> void:
 		_build_buttons()
 	if next_match > 1:
 		_build_summary()
+	if summary != null:
+		_start_summary()
+	fit_screen()
+
+
+## Opens on the Summary. Called before the screen is in the tree, once it
+## has its rows. A new player's first matches keep their own short summary.
+func add_summary() -> void:
+	if next_match > 1 or rows.is_empty():
+		return
+	summary = ResultsSummary.new()
+	summary.screen = self
+
+
+func _start_summary() -> void:
+	add_child(summary)
+	move_child(summary, 0)
+	summary.skin_pressed.connect(show_reveal)
+	summary.visibility_changed.connect(func() -> void: summary_changed.emit(summary.visible))
+
+
+func in_summary() -> bool:
+	return summary != null and summary.visible
+
+
+## Opens the tab with this name: "Summary" or one of tab_names().
+func open_tab(tab: String) -> void:
+	if summary != null:
+		summary.visible = tab == "Summary"
+	if plays != null:
+		plays.show_tab(TopPlaysView.SUMMARY if tab == "Summary" else tab_names().find(tab))
+		if tab == "Top Plays":
+			_open_clips()
+	elif tab != "Summary":
+		_gold_tab = tab == "Gold"
+	fit_screen()
+	queue_redraw()
+
+
+## A skin this match opened, in its place.
+func show_reveal(skin: String) -> void:
+	if _reveal != null:
+		return
+	_reveal = UnlockReveal.make(skin, "Back To Results")
+	_reveal.closed.connect(func() -> void:
+		_reveal.queue_free()
+		_reveal = null
+		fit_screen())
+	add_child(_reveal)
 	fit_screen()
 
 
@@ -229,7 +285,16 @@ func fit_screen() -> void:
 	size = Vector2(_w, h) * _s
 	position = ((view - size) * 0.5).round()
 	if plays != null:
+		plays.visible = not in_summary()
 		plays.fit(_s)
+	if summary != null:
+		summary.position = -position
+		summary.fit(_summary_view(view))
+	if _reveal != null:
+		_reveal.position = -position
+		_reveal.size = view
+	if dimmer != null:
+		dimmer.self_modulate.a = 0.0 if in_summary() else 1.0
 	if _summary != null:
 		_summary.scale = Vector2.ONE * _s
 		_summary.position = Vector2(FirstMatchResults.SIDE, HERO_H + 16.0) * _s
@@ -237,10 +302,23 @@ func fit_screen() -> void:
 	if _buttons != null:
 		var want := _buttons.get_combined_minimum_size()
 		_buttons.size = want
+		if in_summary():
+			var foot := summary.foot()
+			var k := summary.view_scale()
+			_buttons.scale = Vector2.ONE * k * foot.size.y / want.y
+			_buttons.position = foot.end * k - position - want * _buttons.scale
+			return
 		# Full size buttons, unless a small window leaves the footer no room.
 		var fit := minf(1.0, FOOT_H * _s / (want.y + DarkRelay.SP_2))
 		_buttons.scale = Vector2.ONE * fit
 		_buttons.position = Vector2(size.x - 20.0 * _s - want.x * fit, size.y - FOOT_H * _s * 0.5 - want.y * fit * 0.5)
+
+
+## The window without the strip a replay keeps at its bottom.
+func _summary_view(view: Vector2) -> Vector2:
+	if get_tree().root.has_node(NodePath(ReplayPlayer.NODE_NAME)):
+		view.y -= ReplayPlayer.STRIP_HEIGHT
+	return view
 
 
 func height() -> float:
@@ -252,7 +330,8 @@ func height() -> float:
 	return HERO_H + body + FOOT_H + (XP_H if _xp_phase != "" else 0.0)
 
 
-## The tabs over the table, in order. Gold only when the match recorded it.
+## The tabs over the table, in order, after the Summary when there is one
+## (TopPlaysView.SUMMARY). Gold only when the match recorded it.
 func tab_names() -> Array:
 	var out := ["Scoreboard"]
 	if plays != null:
@@ -264,7 +343,7 @@ func tab_names() -> Array:
 
 ## True while there is a choice of tabs (never over a new player's summary).
 func has_tabs() -> bool:
-	return tab_names().size() > 1 and (_summary == null or not _summary.visible)
+	return (tab_names().size() > 1 or summary != null) and (_summary == null or not _summary.visible)
 
 
 func showing_gold() -> bool:
@@ -280,8 +359,9 @@ func show_gold(on: bool) -> void:
 	queue_redraw()
 
 
-## Opens on the Top Plays, which the server is still cutting. Without any, or
-## if they never come, the table takes over.
+## Adds the Top Plays, which the server is still cutting, and opens on them
+## when there is no Summary. Without any, or if they never come, the table
+## takes over.
 func follow_top_plays(net: DedicatedServer) -> void:
 	if not net.top_plays_coming and net.top_plays.is_empty():
 		return
@@ -291,6 +371,10 @@ func follow_top_plays(net: DedicatedServer) -> void:
 	add_child(plays)
 	if dimmer != null:
 		plays.cut(dimmer)
+	if summary != null:
+		plays.tab = TopPlaysView.SUMMARY if summary.visible else TopPlaysView.GOLD if _gold_tab else TopPlaysView.SCOREBOARD
+		move_child(plays, 0)
+		summary.show_tabs()
 	fit_screen()
 	net.top_plays_changed.connect(_on_top_plays)
 	get_tree().create_timer(PLAYS_WAIT, true, false, true).timeout.connect(_on_plays_late)
@@ -303,7 +387,14 @@ func _on_top_plays() -> void:
 		return
 	if _net.top_plays.is_empty():
 		_drop_plays()
-	elif plays.clips == null:
+	elif summary == null or plays.tab == TopPlaysView.PLAYS:
+		_open_clips()
+
+
+## Hands the match scene over to the Top Plays. Only once someone wants to see
+## them: the Summary's scene needs it until then.
+func _open_clips() -> void:
+	if plays.clips == null and not _net.top_plays.is_empty():
 		var world := Game.world as ClientWorld
 		if world == null:
 			_drop_plays()
@@ -321,7 +412,7 @@ func show_notice(text: String, col: Color) -> void:
 
 
 func _on_plays_late() -> void:
-	if plays != null and plays.clips == null:
+	if plays != null and plays.clips == null and _net.top_plays.is_empty():
 		_drop_plays()
 
 
@@ -332,6 +423,8 @@ func _drop_plays() -> void:
 		dimmer.material = null
 	plays.queue_free()
 	plays = null
+	if summary != null:
+		summary.show_tabs()
 	fit_screen()
 
 
@@ -347,6 +440,8 @@ func follow_account(match_id: String) -> void:
 		return
 	_xp = last
 	_xp_phase = "none" if last.is_empty() else "done"
+	if summary != null and not last.is_empty():
+		summary.show_account(last, AccountProgress.current())
 	_xp_time = 0.0
 
 
@@ -495,7 +590,7 @@ func _draw() -> void:
 	_row_rects.clear()
 	_flag_rects.clear()
 	_gold_rects.clear()
-	if plays != null and plays.full:
+	if in_summary() or (plays != null and plays.full):
 		return
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _s)
 	var h := height()
@@ -503,7 +598,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	_draw_hero(font)
 	if plays == null and has_tabs():
-		TopPlaysView.draw_tabs(self, Vector2(0, HERO_H), tab_names(), 1 if _gold_tab else 0, _mouse)
+		TopPlaysView.draw_tabs(self, Vector2(0, HERO_H), 1 if _gold_tab else 0, _mouse)
 	var table_y := HERO_H + (TopPlaysView.TAB_H if has_tabs() else 0.0)
 	if showing_gold():
 		GoldSources.draw_table(self, font, table_y)
@@ -511,24 +606,31 @@ func _draw() -> void:
 		_draw_table(font, table_y)
 	if _xp_phase != "":
 		_draw_xp(font, h - FOOT_H - XP_H)
-	var hint := _scoreboard_hint().strip_edges()
-	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
-		hint = "Space: Next Play      " + hint
-	elif not _gold_rects.is_empty() and ranked_text == "":
-		hint += "      Point At Gold To See Where It Came From"
-	if online:
-		if not _replaying:
-			hint += "      " + ("Back To The Main Menu Soon" if from_queue else "Next Draft In %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back To The Lobby Soon")
-		hint += "      Esc Opens The Menu"
 	draw_line(Vector2(12, h - FOOT_H), Vector2(_w - 12, h - FOOT_H), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
-	var noticed: bool = Time.get_ticks_msec() < _notice[2]
-	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), _notice[0] if noticed else hint, 14, _notice[1] if noticed else COL_DIM)
+	var line := foot_line()
+	_text(font, Vector2(20, h - FOOT_H * 0.5 + 5), line[0], 14, line[1])
 	if ranked_text != "":
 		_text(DarkRelay.ui_font(700), Vector2(20, h - FOOT_H * 0.5 + 6), ranked_text, 17, ranked_color, HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
 	var pointed := _gold_at(_mouse)
 	if not pointed.is_empty():
 		GoldSources.draw_card(self, font, pointed[0], pointed[1])
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The line at the bottom: a server notice, or the keys and the countdown. [text, color]
+func foot_line() -> Array:
+	if Time.get_ticks_msec() < _notice[2]:
+		return [_notice[0], _notice[1]]
+	var hint := _scoreboard_hint().strip_edges()
+	if plays != null and plays.clips != null and plays.tab == TopPlaysView.PLAYS:
+		hint = "Space: Next Play      " + hint
+	elif not _gold_rects.is_empty() and ranked_text == "" and not in_summary():
+		hint += "      Point At Gold To See Where It Came From"
+	if online:
+		if not _replaying:
+			hint += "      " + ("Back To The Main Menu Soon" if from_queue else "Next Draft In %d s" % int(ceilf(next_draft_in)) if next_draft_in > 0.0 else "Back To The Lobby Soon")
+		hint += "      Esc Opens The Menu"
+	return [hint, COL_DIM]
 
 
 ## A row's gold, where pointing opens its card.
@@ -569,18 +671,23 @@ func _draw_table(font: Font, y: float) -> void:
 		draw_rect(Rect2(8, top + 4, 3, y - top - 6), Game.team_color(t))
 
 
+## What the XP strip says until there is XP to show.
+func xp_message() -> String:
+	match _xp_phase:
+		"wait":
+			return "Adding up your account XP…"
+		"short":
+			return "Matches under 8 minutes give no account XP."
+	return "No account XP from this match."
+
+
 ## Your account level, its bar filling up, and what the match paid.
 func _draw_xp(font: Font, y: float) -> void:
 	draw_line(Vector2(12, y), Vector2(_w - 12, y), Color(DarkRelay.HULL_EDGE, 0.9), 1.0)
 	var bold := DarkRelay.ui_font(700)
 	var base := y + XP_H * 0.5 + 5.0
 	if _xp_phase != "done":
-		var message := "No account XP from this match."
-		if _xp_phase == "wait":
-			message = "Adding up your account XP…"
-		elif _xp_phase == "short":
-			message = "Matches under 8 minutes give no account XP."
-		_text(font, Vector2(20, base), message, 14, COL_DIM)
+		_text(font, Vector2(20, base), xp_message(), 14, COL_DIM)
 		return
 	var state := AccountProgress.current()
 	var x := 20.0
@@ -633,18 +740,21 @@ func _draw_xp(font: Font, y: float) -> void:
 	_text(bold, Vector2(20, base), won_text, 16, Color(COL_GOLD, pulse), HORIZONTAL_ALIGNMENT_RIGHT, _w - 40)
 
 
+## "Victory", "Defeat" or the winner for a spectator, and its color.
+func result_look() -> Array:
+	if winner_team < 0:
+		return ["Match Over", COL_LOSS]
+	if my_team < 0:
+		# A spectator has no side: name the winner instead.
+		return ["%s Wins" % Game.team_name(winner_team), COL_WIN]
+	return ["Victory", COL_WIN] if winner_team == my_team else ["Defeat", COL_LOSS]
+
+
 ## The banner on top: the result and the teams' kills on the left, the MVP
 ## over their splash art on the right.
 func _draw_hero(font: Font) -> void:
-	var won := winner_team == my_team
-	var title := "Victory" if won else "Defeat"
-	if winner_team < 0:
-		title = "Match Over"
-	elif my_team < 0:
-		# A spectator has no side: name the winner instead.
-		title = "%s Wins" % Game.team_name(winner_team)
-		won = true
-	var tone := COL_WIN if won else COL_LOSS
+	var title: String = result_look()[0]
+	var tone: Color = result_look()[1]
 	var mvp := MatchStats.mvp_of(rows)
 	_draw_hero_art(mvp)
 	# The result's color washes in from the left edge.
@@ -917,6 +1027,10 @@ func _gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
 	if plays == null and has_tabs():
+		if summary != null and TopPlaysView.tab_rect(TopPlaysView.SUMMARY).has_point(event.position / _s - Vector2(0, HERO_H)):
+			accept_event()
+			open_tab("Summary")
+			return
 		for i in tab_names().size():
 			if TopPlaysView.tab_rect(i).has_point(event.position / _s - Vector2(0, HERO_H)):
 				accept_event()

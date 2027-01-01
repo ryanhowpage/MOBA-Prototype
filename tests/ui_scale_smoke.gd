@@ -65,10 +65,7 @@ func _run() -> void:
 				for j in i:
 					clear = clear and not parts[i].get_global_rect().intersects(parts[j].get_global_rect())
 			_check(clear, "E91 the front's panels, the version and the bar fit and never overlap")
-			var shade := browser._splash.get_node_or_null("StatsShade") as TextureRect
-			_check(shade != null and shade.global_position.x + shade.size.x * shade.texture.fill_from.x
-					>= browser._stats.get_global_rect().end.x - 0.1,
-					"E92 splash stays dark through the last stat")
+			_check(browser.find_child("Board", true, false).is_ancestor_of(browser._stats), "E92 the stats stand on a dark board, off the splash")
 			seat_card.unit_scale = get_viewport().get_visible_rect().size.y / 1080.0
 			var px := maxi(9, roundi(11 * seat_card.unit_scale))
 			var width := seat_card.get_theme_default_font().get_string_size("Marksman", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
