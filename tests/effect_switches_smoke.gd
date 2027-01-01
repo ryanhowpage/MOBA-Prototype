@@ -232,6 +232,16 @@ func _map() -> void:
 	Display.set_effect("voyager_materials", false)
 	_check(not VoyagerFinish.is_on(), "plain materials while they are off")
 	Display.set_effect("voyager_materials", true)
+	# A copy made after the switch must look like its Voyager.
+	VoyagerFinish.when_headless = true
+	var c := _voyager("mirage", Game.TEAM_RED, Vector3.ZERO)
+	Display.set_effect("voyager_materials", false)
+	var copy := ChampionModel.create(c.data, c.team_color, VoyagerSkins.worn(c))
+	_check(copy.sculpted.body.mesh == c.model.sculpted.body.mesh, "a copy made after the switch looks like its Voyager")
+	copy.free()
+	c.free()
+	Display.set_effect("voyager_materials", true)
+	VoyagerFinish.when_headless = false
 	BrushSway.force = false
 	SnowPrints.force = false
 	BaseLife.force = false
