@@ -22,6 +22,7 @@ var _hook: Node3D  # The salvage hook hanging off her left hip; free to swing.
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
@@ -59,6 +60,25 @@ func _build() -> void:
 		_scraps.append(piece)
 	_foil = pivot(Vector3(0.12, 0.58, -0.14), torso)
 	_hook = pivot(Vector3(0.17, -0.03, 0.05), hips)
+
+
+## Scoop the debris belt up into a wheel behind the magnetic glove.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var scoop := smoothstep(0.12, 0.49, t)
+	var wheel := smoothstep(0.22, 0.61, t)
+	var drift := 0.05 * sin(5.5 * (t - 0.61))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.18, 0, 0.46), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.39, 0, -0.29), w)
+	_lower_stance(hip_height * (1.0 - cos(0.49 * w)))
+	torso.rotation += Vector3(0.24 - 0.29 * scoop, 0.64 * scoop - 0.22, -0.17 * scoop) * w
+	head.rotation.y -= 0.62 * scoop * w
+	_arm(arm_r, Vector3(-0.38 - 1.78 * scoop + drift, -0.14, -0.48 - 0.34 * scoop), w)
+	_arm(arm_l, Vector3(0.53, 0, 0.44), w)
+	_ring.position += Vector3(-0.67, 0.32 + drift, -0.14) * wheel * w
+	_ring.basis = Basis(Vector3.RIGHT, 1.36 * wheel * w) * _ring.basis
+	_foil.rotation.z += 0.65 * (scoop - wheel) * w
+	_hook.rotation.x -= 0.31 * (scoop - wheel) * w
 
 
 func _pose(delta: float) -> void:
