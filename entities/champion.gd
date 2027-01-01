@@ -1263,6 +1263,7 @@ func _update_model(delta: float) -> void:
 		if not model.winding_up:
 			model.melee_windup = windup_fraction / current_attack_speed() if puppet else _windup_left
 		model.melee_left = -1.0 if puppet else _windup_left
+	model.watch_hits(self, delta)
 	model.update_state(delta, moving, 0.0, winding, is_stunned())
 
 

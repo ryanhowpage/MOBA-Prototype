@@ -236,6 +236,7 @@ func _process(delta: float) -> void:
 		_model_last_pos = pos
 		if SkinKit.match_form(self):
 			_show_as_copy()
+		model.watch_hits(self, delta)
 		model.update_state(delta, speed, maxf(move_speed, 3.0), false, is_stunned())
 
 
