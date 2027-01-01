@@ -54,7 +54,7 @@ core/rl_lane_controller.gd uses the ordered Voyager IDs in `data/lane_roster.jso
 
 ## Try a policy in full matches
 
-`match_test.py` plays 5v5 bot matches in which one team's solo lanes (Middle and Bottom) use an exported policy for the first ten minutes, and compares each of those seats with the same seat when neither team uses it. A draft takes three matches with the same dice: policy on blue, on red, on neither. The policy only plays while the match looks like its training: one against one near the lane, with both outer towers up. The normal bot does everything else, such as shopping, recalls and helping its team. The code is in `tests/lane_policy_pilot.gd`, which is not part of the exported game. `--minutes 10.1` compares only the laning and takes about a quarter of the time.
+`match_test.py` plays 5v5 bot matches in which one team's solo lanes (Middle and Bottom) use an exported policy for the first ten minutes, and compares each of those seats with the same seat when neither team uses it. A draft takes three matches with the same dice: policy on blue, on red, on neither. The policy only plays while the match looks like its training: one against one near the lane, with both outer towers up. The normal bot does everything else, such as shopping, recalls and helping its team. The code is in `core/trained_laner.gd`, which is not part of the exported game. `--minutes 10.1` compares only the laning and takes about a quarter of the time.
 
 ```sh
 python tools/rl/match_test.py --godot GODOT --policy bot_lane_policy.json --out DIR --seeds 200 --jobs 8
