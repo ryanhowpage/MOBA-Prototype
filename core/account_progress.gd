@@ -183,10 +183,12 @@ static func voyager_id(d: ChampionData) -> String:
 	return d.resource_path.get_file().get_basename()
 
 
-## The skin ids of a Voyager that both the service and this build know.
+## The skin ids of a Voyager that both the service and this build know. Signed
+## out, nobody says which paid skins are out, so those stay hidden.
 static func skins_of(s: Dictionary, id: String) -> Array:
 	var skins = s.get("skins")
-	return Array(VoyagerSkins.of(id)).filter(func(skin: String) -> bool: return skin in skins.all) if skins is Dictionary else []
+	return Array(VoyagerSkins.of(id)).filter(func(skin: String) -> bool:
+		return skin in skins.all if skins is Dictionary else int(VoyagerSkins.catalog().get(skin, {}).get("tier", 0)) == 0)
 
 
 ## The skin id the signed-in player wears on `d`, or "" for the default look.

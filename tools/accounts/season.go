@@ -238,10 +238,14 @@ func (s *service) stylesOf(q queryAll, a account, st progressState, channel stri
 	if e != nil {
 		return nil, e
 	}
+	shown, _, e := s.shownSkins(q, channel, skins)
+	if e != nil {
+		return nil, e
+	}
 	for _, kind := range styleKinds {
 		out[kind] = &styleReply{All: append([]string{}, s.prog.Styles[kind]...), Owned: []string{}}
 		for _, k := range s.prog.Skins {
-			if from := styleSkinTier[kind]; from > 0 && k.Tier >= from {
+			if from := styleSkinTier[kind]; from > 0 && k.Tier >= from && slices.Contains(shown, k.ID) {
 				out[kind].All = append(out[kind].All, k.ID)
 				if !every && slices.Contains(skins, k.ID) {
 					out[kind].Owned = append(out[kind].Owned, k.ID)
