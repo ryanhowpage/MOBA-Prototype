@@ -29,6 +29,7 @@ var _antenna: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	# The shared dark hull and team edge (mat_hull from setup()), so the suit
@@ -259,3 +260,21 @@ func _death_extra(d: float) -> void:
 	for v in _vents:
 		v.scale = Vector3(1.0, maxf(0.05, sputter), 1.0)
 	_antenna.rotation = Vector3(0.32 * impact, 0.0, -1.1 * ease01(d / 0.6) + 0.18 * impact)
+
+
+## Find Home above the pad and give a big, slow EVA wave.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var spot := ease01((t - 0.08) / 0.23)
+	var wave := ease01((t - 0.15) / 0.34)
+	var swing := sin((t - 0.46) * 11.0) * wave * (1.0 - ease01((t - 0.81) / 0.43))
+	leg_l.rotation.z += 0.24 * w
+	leg_r.rotation.z -= 0.45 * w
+	leg_l.rotation.x += 0.38 * w
+	hips.position.y = lerpf(hips.position.y, maxf(_sole_reach(leg_l), _sole_reach(leg_r)), w)
+	hips.position.x += 0.1 * w
+	torso.rotation += Vector3(0.19 - 0.35 * spot, 0.36 * spot, -0.19 * wave + 0.05 * swing) * w
+	head.rotation += Vector3(-0.21 * spot, -0.58 * spot, 0.13 * wave) * w
+	_arm(arm_r, Vector3(-0.36 - 2.65 * wave, 0.0, -0.48 - 0.32 * swing), w)
+	_arm(arm_l, Vector3(0.53 * wave, 0.0, 0.48 + 0.18 * swing), w)
+	_antenna.rotation.z += 0.24 * sin((t - 0.55) * 11.0) * wave * w
