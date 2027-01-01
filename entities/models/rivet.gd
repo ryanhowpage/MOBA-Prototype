@@ -18,6 +18,7 @@ var _piston_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.85, "hip_w": 0.15, "leg_w": 0.17, "torso_w": 0.62, "torso_h": 0.58, "torso_d": 0.36, "head_r": 0.14, "arm_w": 0.16, "arm_len": 0.56})
@@ -53,6 +54,31 @@ func _build() -> void:
 	part(box(0.3, 0.26, 0.3), mat_hull, Vector3(0, -0.5, 0), Vector3.ZERO, Vector3.ONE, _driver)
 	_piston_mat = DarkRelay.glow_mat(tint, 1.4)
 	part(cyl(0.06, 0.06, 0.32, 8), _piston_mat, Vector3(0, -0.5, 0), Vector3(90, 0, 0), Vector3(1, 1.2, 1), _driver)
+
+
+## Flip the driver end over end off the right palm, catch low and show it off.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lift := ease01((t - 0.12) / 0.14)
+	var flight := clampf((t - 0.24) / 0.36, 0.0, 1.0)
+	var arc := 4.0 * flight * (1.0 - flight)
+	var catch := sin(PI * ease01((t - 0.55) / 0.24))
+	var proud := ease01((t - 0.65) / 0.28)
+	var breath := sin(5.0 * (t - 0.88)) * proud
+	torso.rotation.x += (0.18 * (1.0 - lift) + 0.21 * catch - 0.09 * proud) * w
+	torso.rotation.y += (0.27 * lift - 0.53 * proud) * w
+	head.rotation = head.rotation.lerp(Vector3(-0.51 * arc + 0.23 * catch - 0.08 * proud,
+			-0.62 * lift + 0.83 * proud, -0.1 * proud), w)
+	_arm(arm_l, Vector3(0.32 - 1.17 * proud, 0.0, 0.52 + 0.36 * arc - 0.94 * proud), w)
+	_arm(arm_r, Vector3(-0.66 - 0.72 * lift + 0.43 * catch - 0.48 * proud,
+			-0.37, -0.69 + 0.05 * breath), w)
+	# Work in chest space so the spinning head clears his helmet.
+	var wrist := arm_r.basis * hand_r.basis
+	var shaft := Basis(Vector3.RIGHT, -0.36 - 2.44 * proud) * Basis(Vector3.BACK, -0.18)
+	var turn := Basis(Vector3.RIGHT, TAU * flight)
+	_driver.basis = _driver.basis.slerp(wrist.inverse() * turn * shaft, w)
+	_driver.position = _driver.position.lerp(wrist.inverse() * Vector3(-0.12 * arc, 0.48 * arc, 0.0), w)
+	_apron.rotation.x -= (0.14 * arc + 0.21 * catch) * w
 
 
 func _pose(_delta: float) -> void:
