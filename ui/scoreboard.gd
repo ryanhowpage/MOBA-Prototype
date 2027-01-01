@@ -53,7 +53,7 @@ var _spell_boxes: Array = []
 var _module_boxes: Array = []
 
 
-var _panel: StyleBoxFlat
+var _panel: ShipBox
 
 
 func _ready() -> void:

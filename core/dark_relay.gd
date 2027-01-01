@@ -17,6 +17,8 @@ const UI_LINE := Color("4FC3F7")   ## HUD line work.
 const CRIT_ATTACK := Color("FFC94A") ## Attack crit numbers and sparks.
 const CRIT_SPELL := Color("5FF2E6")  ## Spell crit numbers and sparks.
 const MANA := Color("7FE3FF")      ## Mana bars over champions (paler than blue team).
+const STEEL := Color("5D6C92")     ## The metal of frames and buttons.
+const LAMP := Color("8F72E0")      ## The ship's own light in metal frames. Never on anything clickable.
 const STATIC_CLOUD := Color("3FB8A8") ## Static clouds (the map's brush).
 ## Floating combat text (visuals/combat_text.gd).
 const KINETIC_TEXT := Color("FF8F3F") ## Kinetic damage numbers.
@@ -70,6 +72,10 @@ const ICON_BUTTON := &"IconButton"
 const H_SM := 28
 const H_MD := 36
 const H_LG := 48
+const FRAME := 8.0               ## How thick window_style's steel frame is.
+const BIG_MARGIN := 30.0         ## Room inside big_window_style.
+const KNOB := Vector2i(16, 22)   ## A slider's knob.
+const CHECK := Vector2i(20, 20)  ## A check box.
 
 static var _fonts := {}
 
@@ -122,14 +128,31 @@ static func caps_label(text: String, col = null) -> Label:
 	return l
 
 
-## A window panel (shop, settings, scoreboard: anything opened on purpose):
-## the panel fill with a cyan border and a thicker cyan top edge.
-static func window_style(chamfer := R_PANEL) -> StyleBoxFlat:
-	var box := panel_style(Color(UI_LINE, 0.35), 1, chamfer)
-	box.border_width_top = 2
-	box.shadow_color = Color(0, 0, 0, 0.45)
-	box.shadow_size = 12
-	box.shadow_offset = Vector2(0, 6)
+## A window (anything opened on purpose): a thin steel frame around dark glass
+## with the ship's violet light inside it, over a soft shadow. Set bg_color and
+## border_color for another glass or light, and the content margin: text wants
+## 14 px or more, and what touches the frame wants FRAME.
+static func window_style() -> ShipBox:
+	return _shadow(ShipBox.make(&"panel", SP_1))
+
+
+## The heavy frame with bolted corners, for the big screens (Settings, patch
+## notes). Its corners reach in further: content stays BIG_MARGIN from the edge.
+static func big_window_style() -> ShipBox:
+	return _shadow(ShipBox.make(&"window", BIG_MARGIN))
+
+
+static func _shadow(box: ShipBox) -> ShipBox:
+	box.bg_color = Color("0E1526", 0.95)
+	box.glow(Color(0, 0, 0, 0.5), 22)
+	box.shadow_offset = Vector2(0, 8)
+	return box
+
+
+## A card or side panel: the thin steel frame, lit in `light`.
+static func card_style(light := LAMP, margin := SP_4) -> ShipBox:
+	var box := ShipBox.make(&"panel", margin)
+	box.border_color = light
 	return box
 
 
@@ -143,14 +166,13 @@ static func inset_style(chamfer := R_CTL) -> StyleBoxFlat:
 	return box
 
 
-## Makes `b` the screen's one primary action: cyan fill, dark text.
+## Makes `b` the screen's one primary action: a lit cyan core, dark text.
 static func make_primary(b: Button) -> void:
-	var border := Color("9BE2FF")
-	var pressed := Color("3BA9E0")
-	b.add_theme_stylebox_override("normal", _button_box(Color("4FC3F7"), border))
-	b.add_theme_stylebox_override("hover", _button_box(Color("7FD6FF"), border.lightened(0.2)))
-	b.add_theme_stylebox_override("pressed", _button_box(pressed, border))
-	b.add_theme_stylebox_override("hover_pressed", _button_box(pressed, border))
+	for state: String in PRIMARY_PARTS:
+		var box := _button_box(PRIMARY_PARTS[state])
+		if state == "hover":
+			box.glow(Color(UI_LINE, 0.5), 18)
+		b.add_theme_stylebox_override(state, box)
 	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(c, Color("06121E"))
 
@@ -278,17 +300,23 @@ static func style_tooltips() -> void:
 	th.set_color("font_color", "TooltipLabel", Color(0.95, 0.96, 1.0))
 
 
-## Solid fill of every button (never see-through, so text stays readable
-## over the animated menu art and the map).
+## The metal parts of every button, by state (core/ship_box.gd).
+const BUTTON_PARTS := {
+	"normal": &"button", "hover": &"button_hover", "pressed": &"button_on",
+	"hover_pressed": &"button_on", "disabled": &"button_off",
+}
+const PRIMARY_PARTS := {
+	"normal": &"primary", "hover": &"primary_hover", "pressed": &"primary_down", "hover_pressed": &"primary_down",
+}
+## Flat fills for a screen's own rows and chips, in the buttons' colors.
 const BUTTON_FILL := Color("1A2236")
 const BUTTON_HOVER := Color("243050")
 const BUTTON_PRESSED := Color("121A2B")
 const BUTTON_DISABLED := Color("151B29")
 
 
-## The game-wide theme, set on the root window by Game: solid chamfered
-## buttons, drop-downs and menu buttons in the hull colors with a line
-## border that lights up on hover and focus. Controls with their own style
+## The game-wide theme, set on the root window by Game: solid metal
+## buttons, drop-downs and menu buttons whose edge lights up cyan on hover. Controls with their own style
 ## overrides keep them.
 static func ui_theme() -> Theme:
 	var t := Theme.new()
@@ -303,17 +331,10 @@ static func ui_theme() -> Theme:
 	t.set_color("font_color", "Label", SIGNAL)
 	# Text fields: a dark well that lights its edge when focused.
 	for type in ["LineEdit", "TextEdit"]:
-		var field := inset_style()
-		field.border_color = HULL_EDGE
-		field.set_border_width_all(1)
-		field.content_margin_left = SP_3
-		field.content_margin_right = SP_3
-		t.set_stylebox("normal", type, field)
-		var focus := field.duplicate()
-		focus.border_color = UI_LINE
-		t.set_stylebox("focus", type, focus)
-		var ro := field.duplicate()
-		ro.bg_color = Color(INSET, 0.6)
+		t.set_stylebox("normal", type, ShipBox.make(&"field", SP_3, SP_2))
+		t.set_stylebox("focus", type, ShipBox.make(&"field_on", SP_3, SP_2))
+		var ro := ShipBox.make(&"field", SP_3, SP_2)
+		ro.modulate = Color(1, 1, 1, 0.6)
 		t.set_stylebox("read_only", type, ro)
 		t.set_color("font_color", type, SIGNAL)
 		t.set_color("font_placeholder_color", type, TEXT_3)
@@ -324,8 +345,10 @@ static func ui_theme() -> Theme:
 	popup.bg_color = Color("0E1322")
 	popup.set_content_margin_all(SP_1)
 	t.set_stylebox("panel", "PopupMenu", popup)
-	var popup_hover := _button_box(BUTTON_HOVER, Color(UI_LINE, 0.0))
-	popup_hover.set_border_width_all(0)
+	var popup_hover := StyleBoxFlat.new()
+	popup_hover.bg_color = BUTTON_HOVER
+	popup_hover.set_corner_radius_all(R_CHIP)
+	popup_hover.corner_detail = 1
 	t.set_stylebox("hover", "PopupMenu", popup_hover)
 	t.set_color("font_color", "PopupMenu", SIGNAL)
 	t.set_color("font_hover_color", "PopupMenu", Color.WHITE)
@@ -345,20 +368,17 @@ static func ui_theme() -> Theme:
 		grab_hi.bg_color = Color(UI_LINE, 0.7)
 		t.set_stylebox("grabber_highlight", type, grab_hi)
 		t.set_stylebox("grabber_pressed", type, grab_hi)
-	# Sliders (volume, sensitivity): inset rail, cyan fill up to the handle.
-	var rail := StyleBoxFlat.new()
-	rail.bg_color = INSET
-	rail.border_color = HULL_EDGE
-	rail.set_border_width_all(1)
-	rail.set_corner_radius_all(3)
-	rail.content_margin_top = 3
-	rail.content_margin_bottom = 3
-	t.set_stylebox("slider", "HSlider", rail)
-	var fill := rail.duplicate()
-	fill.bg_color = Color(UI_LINE, 0.75)
-	fill.border_color = UI_LINE
-	t.set_stylebox("grabber_area", "HSlider", fill)
-	t.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	# Sliders (volume, sensitivity): a rail that fills with cyan light up to
+	# a metal knob.
+	t.set_stylebox("slider", "HSlider", ShipBox.make(&"bar", 0.0, 7.0))
+	for part: String in ["grabber_area", "grabber_area_highlight"]:
+		var fill := ShipBox.make(&"fill", 0.0, 7.0)
+		fill.draw_inset = 4.0
+		fill.modulate = UI_LINE if part == "grabber_area" else UI_LINE.lightened(0.3)
+		t.set_stylebox(part, "HSlider", fill)
+	t.set_icon("grabber", "HSlider", ShipBox.picture(&"knob", KNOB))
+	t.set_icon("grabber_highlight", "HSlider", ShipBox.picture(&"knob_hover", KNOB))
+	t.set_icon("grabber_disabled", "HSlider", ShipBox.picture(&"knob", KNOB))
 	# Tabs: an underline strip, cyan under the open tab.
 	var tab_off := StyleBoxFlat.new()
 	tab_off.bg_color = Color(0, 0, 0, 0)
@@ -396,14 +416,13 @@ static func ui_theme() -> Theme:
 	tab_panel.set_content_margin_all(SP_3)
 	t.set_stylebox("panel", "TabContainer", tab_panel)
 	for type in ["Button", "OptionButton", "MenuButton"]:
-		t.set_stylebox("normal", type, _button_box(BUTTON_FILL, HULL_EDGE))
-		t.set_stylebox("hover", type, _button_box(BUTTON_HOVER, Color(UI_LINE, 0.8)))
-		t.set_stylebox("pressed", type, _button_box(BUTTON_PRESSED, UI_LINE))
-		t.set_stylebox("hover_pressed", type, _button_box(BUTTON_PRESSED, UI_LINE))
-		t.set_stylebox("disabled", type, _button_box(BUTTON_DISABLED, Color(HULL_EDGE, 0.6)))
-		var focus := _button_box(Color(0, 0, 0, 0), UI_LINE)
-		focus.draw_center = false
-		t.set_stylebox("focus", type, focus)
+		for state: String in BUTTON_PARTS:
+			var box := _button_box(BUTTON_PARTS[state])
+			if state == "hover":
+				box.glow(Color(UI_LINE, 0.38), 16)
+			t.set_stylebox(state, type, box)
+		# Keyboard focus: the lit edge alone, over whatever the button shows.
+		t.set_stylebox("focus", type, _focus_box())
 		t.set_color("font_color", type, SIGNAL)
 		t.set_color("font_hover_color", type, Color.WHITE)
 		t.set_color("font_pressed_color", type, UI_LINE)
@@ -415,35 +434,28 @@ static func ui_theme() -> Theme:
 	t.add_type(ICON_BUTTON)
 	t.set_type_variation(ICON_BUTTON, "Button")
 	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
-		var tight: StyleBoxFlat = t.get_stylebox(state, "Button").duplicate()
+		var tight: StyleBox = t.get_stylebox(state, "Button").duplicate()
 		tight.set_content_margin_all(SP_1)
 		t.set_stylebox(state, ICON_BUTTON, tight)
 	t.set_constant("arrow_margin", "OptionButton", SP_3)
-	# Check boxes: the engine's unchecked box is nearly invisible on the dark
-	# panels, so both states get an outlined box in the HUD line color.
-	t.set_icon("unchecked", "CheckBox", _check_icon(false, false))
-	t.set_icon("checked", "CheckBox", _check_icon(true, false))
-	t.set_icon("unchecked_disabled", "CheckBox", _check_icon(false, true))
-	t.set_icon("checked_disabled", "CheckBox", _check_icon(true, true))
+	t.set_icon("unchecked", "CheckBox", ShipBox.picture(&"check", CHECK))
+	t.set_icon("checked", "CheckBox", ShipBox.picture(&"check_on", CHECK))
+	t.set_icon("unchecked_disabled", "CheckBox", ShipBox.picture(&"check_off", CHECK))
+	t.set_icon("checked_disabled", "CheckBox", ShipBox.picture(&"check_on_off", CHECK))
+	# The box alone is the control; the row behind it only warms up on hover.
+	for type in ["CheckBox", "CheckButton"]:
+		for state in ["normal", "pressed", "hover", "hover_pressed", "disabled"]:
+			var row := StyleBoxFlat.new()
+			row.bg_color = Color(BUTTON_HOVER, 0.55 if state.begins_with("hover") else 0.0)
+			row.set_corner_radius_all(R_CHIP)
+			row.corner_detail = 1
+			row.set_content_margin_all(SP_1)
+			row.content_margin_left = SP_2
+			row.content_margin_right = SP_2
+			t.set_stylebox(state, type, row)
+		t.set_color("font_pressed_color", type, SIGNAL)
+		t.set_color("font_hover_pressed_color", type, Color.WHITE)
 	return t
-
-
-## An 18 px check box icon: an outlined square, filled with a tick when on.
-static func _check_icon(on: bool, disabled: bool) -> Texture2D:
-	var line := UI_LINE.to_html(false)
-	var line_a := 0.45 if disabled else 1.0
-	var fill_a := 0.3 if disabled else 0.9
-	var tick := UI_BG.to_html(false)
-	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18">'
-	if on:
-		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#%s" fill-opacity="%.2f" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, fill_a, line, line_a]
-		svg += '<path d="M4.8 9.4 L7.8 12.2 L13.4 5.8" fill="none" stroke="#%s" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' % tick
-	else:
-		svg += '<rect x="1.5" y="1.5" width="15" height="15" rx="3" fill="#0b0f1a" stroke="#%s" stroke-opacity="%.2f" stroke-width="1.5"/>' % [line, line_a]
-	svg += '</svg>'
-	var img := Image.new()
-	img.load_svg_from_string(svg, 1.0)
-	return ImageTexture.create_from_image(img)
 
 
 ## A 14 px line glyph for small icon buttons: "up", "down" (chevrons),
@@ -464,14 +476,18 @@ static func glyph_icon(kind: String) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-static func _button_box(fill: Color, border: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
-	box.border_color = border
-	box.set_border_width_all(1)
-	box.set_corner_radius_all(6)
-	box.corner_detail = 1
+static func _button_box(part: StringName) -> ShipBox:
 	# Room at the sides, so a label never touches the button's edge.
+	return ShipBox.make(part, SP_3, SP_1)
+
+
+static func _focus_box() -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.border_color = UI_LINE
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(R_CTL)
+	box.corner_detail = 1
 	box.set_content_margin_all(SP_1)
 	box.content_margin_left = SP_3
 	box.content_margin_right = SP_3
