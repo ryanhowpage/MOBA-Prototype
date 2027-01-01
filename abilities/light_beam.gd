@@ -116,6 +116,8 @@ func _fire() -> void:
 			b.y = a.y  # level, as the gun points
 			w = GunShots.bore(gun) * 1.5
 		var rec := FxCatalog.recipe(fx_style, "laser", self)
+		if not flash_only:
+			FloorMarks.line(rec, team, start, end, width)
 		var kit := FxKit.for_rec(rec)
 		if kit != null and kit.lit(self, a, b, w, rec):
 			return

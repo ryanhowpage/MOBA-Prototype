@@ -730,7 +730,11 @@ var top_plays_coming := false
 var _top_play_pieces := {}
 var _next_top_play := 0
 ## Client: seconds the server shows the results before the next lobby.
-var results_time := -1.0
+var results_time := -1.0:
+	set(v):
+		results_time = v
+		_results_from = Time.get_ticks_msec()
+var _results_from := 0
 ## Process id of the server this game started for "Host game", or 0.
 var hosted_pid := 0
 
@@ -3593,6 +3597,9 @@ func _describe(u) -> Dictionary:
 	elif u is Minion:
 		d.kind = "minion"
 		d.minion = u.kind
+		# Optional key: older clients ignore it, and a missing one reads as 0.
+		if u.look > 0:
+			d.look = u.look
 		if is_instance_valid(u.druid_spawn_owner):
 			d.druid_owner = _id_of(u.druid_spawn_owner)
 	elif u is FountainTurret:
@@ -4103,7 +4110,7 @@ func _brood_state(team: int) -> Dictionary:
 
 
 ## Lasting buffs that have no snapshot flag, per visible Voyager: net id ->
-## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge), for their
+## StatusFx.SX_* bits ("status_buffs": damage cut, bonus resists, lifesteal surge, ice), for their
 ## status looks. Only active rings on visible units share their reach, never talent picks.
 func _status_buff_state(team: int) -> Dictionary:
 	if _buffs_by_team.has(team):
@@ -4120,6 +4127,7 @@ func _status_buff_state(team: int) -> Dictionary:
 			bits |= StatusFx.SX_REINFORCED
 		if u is Champion and u.surge_time > 0.0:
 			bits |= StatusFx.SX_SURGING
+		bits |= _cold_bits(u)
 		if bits != 0:
 			rows[_id_of(u)] = bits
 		if u is Champion:
@@ -4127,8 +4135,24 @@ func _status_buff_state(team: int) -> Dictionary:
 				reaches[_id_of(u)] = u.flare_ability.radius
 			elif u.broadcast_time > 0.0 and u.has_meta("broadcast_radius"):
 				reaches[_id_of(u)] = u.get_meta("broadcast_radius")
+	# A copy that stayed bare in the ice would give itself away.
+	for u in (Engine.get_main_loop() as SceneTree).get_nodes_in_group(Decoy.GROUP):
+		if u.alive and not u.is_queued_for_deletion() and (team < 0 or Game.can_see(team, u)):
+			var bits := _cold_bits(u)
+			if bits != 0:
+				rows[_id_of(u)] = bits
 	_buffs_by_team[team] = {"status_buffs": rows, "status_reach": reaches}
 	return _buffs_by_team[team]
+
+
+## Whether the slow or stun on `u` is ice, as StatusFx.SX_* bits.
+static func _cold_bits(u) -> int:
+	match StatusBody.cold_of(u):
+		StatusBody.Cold.FROZEN:
+			return StatusFx.SX_FROZEN
+		StatusBody.Cold.CHILLED:
+			return StatusFx.SX_CHILLED
+	return 0
 
 
 ## Stacking marks on every unit `team` can see (visuals/mark_fx.gd): unit ->
@@ -5134,6 +5158,12 @@ func _send_top_plays(delta: float) -> void:
 		_send(id, &"_top_play", piece)
 	for id in _spectators:
 		_send(id, &"_top_play", piece)
+
+
+## Client: seconds of the results left now. The match ending uses up some of
+## them before the results open.
+func results_left() -> float:
+	return maxf(0.0, results_time - (Time.get_ticks_msec() - _results_from) / 1000.0) if results_time > 0.0 else results_time
 
 
 func _is_delayed(peer_id: int) -> bool:

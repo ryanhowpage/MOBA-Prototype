@@ -427,9 +427,12 @@ static func _warm_npcs(root: Node3D) -> void:
 	for team in Game.teams():
 		var col := Game.team_color(team)
 		for kind in ["melee", "caster", "cannon"]:
-			var creep := NpcModels.lane_creep(kind, col)
-			creep.add_child(NpcLook.minion_ring(team, col))
-			root.add_child(creep)
+			# Every look later waves and super minions wear, so none is
+			# put together in the middle of a fight.
+			for look in NpcModels.CREEP_LOOKS.size():
+				var creep := NpcModels.lane_creep(kind, col, look)
+				creep.add_child(NpcLook.minion_ring(team, col))
+				root.add_child(creep)
 	var camps := {}
 	var world = Game.world
 	var spots: Array = world.find_children("*", "JungleCamp", true, false) if world is Node and is_instance_valid(world) else []

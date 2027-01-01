@@ -142,6 +142,7 @@ func _card(d: ChampionData) -> PanelContainer:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	SplashMotion.on(art, d)
 	card.add_child(art)
 	var over := VBoxContainer.new()
 	over.add_theme_constant_override("separation", 0)
