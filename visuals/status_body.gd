@@ -60,8 +60,11 @@ var _wind := Vector3.ZERO
 
 ## How cold `u` is now. The server sends a puppet's in its buff bits.
 static func cold_of(u) -> Cold:
-	if not u.alive:
-		return Cold.NONE
+	return cold_of_living(u) if u.alive else Cold.NONE
+
+
+## cold_of, also for one that is dying right now (MinionDeath.read).
+static func cold_of_living(u) -> Cold:
 	if u.puppet:
 		var sx := int(u.get_meta("sx", 0))
 		return Cold.FROZEN if sx & StatusFx.SX_FROZEN else Cold.CHILLED if sx & StatusFx.SX_CHILLED else Cold.NONE

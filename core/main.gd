@@ -101,6 +101,7 @@ func _on_champion_confirmed(pick: ChampionData, team_size: int, select: Node) ->
 	var reactor = select.get("reactor_page")
 	Game.picked_reactor_page = reactor.duplicate(true) if reactor is Dictionary else {}
 	Game.picked_enemy_cooldowns = select.get("show_enemy_cooldowns") == true
+	Game.picked_trained_laners = select.get("trained_laners") != false
 	select.queue_free()
 	_start_match()
 
@@ -444,6 +445,8 @@ func _new_bot(champ, slot: int) -> BotAI:
 	ai.stagger_decisions(slot * Game.team_count + champ.team, size * Game.team_count)
 	ai.hold_z = BOT_HOLD_Z[slot % BOT_HOLD_Z.size()]
 	ai.lane = _bot_lane(champ.team, slot)
+	if route != MatchSetup.LANE_JUNGLE:
+		TrainedLaner.give(ai)
 	return ai
 
 

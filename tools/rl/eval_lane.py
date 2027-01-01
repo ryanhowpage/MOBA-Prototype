@@ -11,7 +11,7 @@ import numpy as np
 
 from lane_env import ROOT, LaneBridge, exit_with, probabilities
 
-ROSTER = tuple(json.loads(Path(__file__).with_name("lane_roster.json").read_text(encoding="utf8")))
+ROSTER = tuple(json.loads((ROOT / "data/lane_roster.json").read_text(encoding="utf8")))
 PAIRS = tuple(f"{blue},{red}" for blue, red in itertools.product(ROSTER, repeat=2))
 # Every pair would take days with a full roster. A ring still gives each Voyager both
 # roles and both sides, against the next one and the one before it.

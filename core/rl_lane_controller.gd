@@ -1,6 +1,6 @@
 extends "res://addons/godot_rl_agents/controller/ai_controller_3d.gd"
-## Only attached by the headless lane scene. One instance survives all resets.
-## tests/lane_policy_pilot.gd plays a trained policy through it in full bot matches.
+## Attached by the headless lane scene, where one instance survives all resets, and
+## by core/trained_laner.gd, which plays a trained policy through it in full matches.
 const ACTIONS := ["hold", "advance", "retreat", "last_hit", "attack", "Q", "W", "E", "R", "recall", "hit_low", "hit_high", "step_up", "spell_hit", "normal"]
 static var roster := _load_roster()
 static var obs_names := _observation_names()
@@ -100,7 +100,7 @@ func get_action_space() -> Dictionary:
 
 static func _load_roster() -> Dictionary:
 	var result := {}
-	for id in preload("res://tools/rl/lane_roster.json").data:
+	for id in preload("res://data/lane_roster.json").data:
 		# Keep both observation columns in training order even on a build without this Voyager.
 		var path := "res://data/%s.tres" % id
 		result[id] = load(path) if ResourceLoader.exists(path) else null
