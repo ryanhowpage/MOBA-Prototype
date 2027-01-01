@@ -831,6 +831,7 @@ func _show_cast(key: String, target_point: Vector3) -> void:
 	if model != null:
 		model.cast_key = key
 		model.on_cast(a.kind)
+		model.aim_cast(a, global_position, target_point)
 	# Heard now too; the server's echo of the cast is skipped (consume_predicted_fx).
 	Audio.play_cast(self, key, a.kind, global_position, FxDirector.burst_info(self, a, key) if a.burst_window > 0.0 else {})
 	_predicted_fx[FxCatalog.key_for(self, a)] = Time.get_ticks_usec() + int((net.round_trip_ms() / 1000.0 + 0.5) * 1000000.0)

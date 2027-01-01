@@ -109,6 +109,15 @@ var motion_body: Node3D
 ## The flinch or stagger of a hit (HitReact), made by watch_hits(); null in
 ## menus and for anyone never fed.
 var hits: HitReact
+## The weight of its movement (MoveWeight), made by watch_walk(); null in
+## menus and for anyone never fed.
+var weight: MoveWeight
+## Where "ahead" is for a gun in hand, in radians from the model's front: not 0
+## only while the upper body aims past the running legs.
+var ahead := 0.0
+## The turn MoveWeight left on the model itself, and what was there before.
+var _lag_written := 0.0
+var _lag_base := 0.0
 ## Most the hips sink (m) for a style's walk bounce and crouch.
 const WALK_SINK := 0.006
 ## What _motion() last wrote on each node it moved, and what the node held
@@ -523,6 +532,7 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if melee_windup > 0.0 or _swing_weight > 0.0 or _swing_released:
 		_advance_swing(delta, is_winding)
 	_motion_undo()
+	_drop_lag()
 	# Stop travel and show the stun immediately. Give the idle and walk
 	# poses a tenth of a second to settle so ornaments do not teleport.
 	_stun_blend = move_toward(_stun_blend, 1.0 if is_stunned else 0.0, delta * 10.0)
@@ -578,6 +588,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		_recall_pose(ease01(recall_w))
 	if not dying:
 		_motion()
+		if weight != null:
+			_wear_lag()
 	attack_kick = kick
 	if not _swing_joints.is_empty():
 		_blend_swing()
@@ -651,6 +663,37 @@ func watch_hits(u: Unit, delta: float) -> void:
 	hits.watch(u, self, delta)
 
 
+## Gives the body weight while `u`, the unit that wears this model, moves.
+## `walking` is false while anything but its own legs moves or holds it. Called
+## every frame before update_state().
+func watch_walk(u: Unit, delta: float, walking: bool) -> void:
+	if weight == null:
+		weight = MoveWeight.new()
+	weight.watch(u, self, delta, walking)
+
+
+## How much of a stun the body shows, 0..1.
+func stun_blend() -> float:
+	return _stun_blend
+
+
+## Turns the model by what the body still trails the unit's facing, on top of
+## any turn its own script gave it.
+func _wear_lag() -> void:
+	ahead = weight.gun
+	if weight.lag != 0.0:
+		_lag_base = rotation.y
+		rotation.y += weight.lag
+		_lag_written = rotation.y
+
+
+func _drop_lag() -> void:
+	if _lag_written != 0.0:
+		if is_equal_approx(rotation.y, _lag_written):
+			rotation.y = _lag_base
+		_lag_written = 0.0
+
+
 ## Whether it is recalling now, with `left` of `total` seconds to go. Called by
 ## the champion every frame, before update_state().
 func set_recall(on: bool, left: float, total: float) -> void:
@@ -678,6 +721,8 @@ func on_attack() -> void:
 		_contact_hold = 0.0
 		_swing_released = true
 	attack_kick = 1.0
+	if weight != null:
+		weight.attacked()
 	if gun_shots != null:
 		gun_shots.attacked()
 	if gun_aim != null:
@@ -693,6 +738,14 @@ func on_cast(kind: String) -> void:
 	cast_pulse = 1.0
 	if gun_shots != null:
 		gun_shots.cast(cast_key)
+
+
+## The cast of `a` went from `from` to `point`: the upper body aims there while
+## the legs run on.
+func aim_cast(a: AbilityData, from: Vector3, point: Vector3) -> void:
+	var way := Vector2(point.x - from.x, point.z - from.z)
+	if weight != null and not dying and way.length() > 0.05 and MoveWeight.aims(voyager_id, a):
+		weight.cast_to(atan2(way.x, way.y))
 
 
 ## The kit showed something of its own (see `act`).
@@ -782,6 +835,10 @@ func on_death() -> void:
 	_undo_collapse()
 	if hits != null:
 		hits.clear()
+	_drop_lag()
+	ahead = 0.0
+	if weight != null:
+		weight.clear()
 	dying = true
 	act = ""
 	act_t = INF
@@ -1204,10 +1261,15 @@ func _motion() -> void:
 	var wind := windup_blend * (1.0 - kick)
 	var t := cast_t()
 	var e := sin(PI * clampf(t / 0.4, 0.0, 1.0)) * s.cast_amp if cast_pulse > 0.0 else 0.0
+	var heavy := weight != null and weight.active()
+	if heavy:
+		MoveWeightPose.walk(self, weight)
 	if hips != null:
 		_motion_rig(s, fe, ft, strike, roll, wind, kick, t, e)
 	else:
 		_motion_whole(nodes[0], s, fe, ft, strike, roll, wind, kick, t, e)
+	if heavy:
+		MoveWeightPose.play(self, weight)
 	if hits != null and hits.active():
 		hits.pose(self)
 	for i in nodes.size():
