@@ -532,10 +532,7 @@ func _draw_drawer() -> void:
 		return
 	var style := DarkRelay.window_style()
 	style.border_color = Color(d.color_tint, 0.8)
-	# Square where the portrait touches the frame.
-	style.corner_radius_top_left = 0
-	style.corner_radius_bottom_left = 0
-	style.set_content_margin_all(1)
+	style.set_content_margin_all(DarkRelay.FRAME)
 	_drawer.add_theme_stylebox_override("panel", style)
 	_drawer_face.texture = AbilityIcons.portrait(d)
 	_drawer_name.text = d.display_name.to_upper()

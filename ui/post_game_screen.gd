@@ -117,7 +117,7 @@ var _gold_rects := []  ## [Rect2 in design units, row]: pointing there opens the
 var _mouse := Vector2(-1, -1)
 ## Without the Top Plays: the Gold tab is open instead of the scoreboard.
 var _gold_tab := false
-var _panel: StyleBoxFlat
+var _panel: ShipBox
 ## WIDTH, and the flag column when there is one.
 var _w := WIDTH
 var _s := 1.0  ## Design units to pixels (fit_screen).

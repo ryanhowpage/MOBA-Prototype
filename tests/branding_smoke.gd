@@ -50,8 +50,8 @@ func _run() -> void:
 		var see_through := []
 		for type in ["Button", "OptionButton", "MenuButton"]:
 			for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-				var box := theme.get_stylebox(state, type) as StyleBoxFlat
-				if box == null or not box.draw_center or box.bg_color.a < 1.0:
+				var box := theme.get_stylebox(state, type) as ShipBox
+				if box == null or box.modulate.a < 1.0 or not ShipParts.PARTS.has(box.part):
 					see_through.append("%s %s" % [type, state])
 		_check(see_through.is_empty(), "buttons are solid in every state %s" % [see_through])
 
@@ -78,8 +78,8 @@ func _run() -> void:
 	_check((menu._beta_tag != null) == beta, "DEV BUILD tag only on the DEV client")
 	var b := Button.new()
 	menu.add_child(b)
-	var fill := (b.get_theme_stylebox("normal") as StyleBoxFlat)
-	_check(fill != null and fill.bg_color.a == 1.0, "a menu button picks up the solid style")
+	var fill := (b.get_theme_stylebox("normal") as ShipBox)
+	_check(fill != null and fill.part == &"button" and fill.modulate.a == 1.0, "a menu button picks up the solid style")
 	b.queue_free()
 	await get_tree().create_timer(1.6).timeout
 	await _shot("menu_logo.png")
