@@ -150,7 +150,7 @@ static func _shader(code: String) -> Shader:
 	if _shaders.has(code):
 		return _shaders[code]
 	var s := Shader.new()
-	s.code = MapLook.shader_code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL))
+	s.code = MapLook.shader_code(code.replace("#NOISE", NOISE_GLSL).replace("#FOG", FOG_GLSL).replace("#PART", BrushSway.GLSL))
 	_shaders[code] = s
 	return s
 
@@ -239,6 +239,7 @@ varying float inner;
 #NOISE
 #AA
 #FOG
+#PART
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -246,7 +247,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = world_pos.xz * 0.45;
+	vec3 part = brush_part(world_pos.xz);
+	vec2 p = (world_pos.xz - part.xy * 0.5) * 0.45;
 	float t = TIME * 0.12;
 	float n = noise(p + vec2(t, -t * 0.6)) * 0.6 + noise(p * 2.7 - vec2(t * 0.8, t)) * 0.4;
 	float body = smoothstep(0.0, 0.45, inner);
@@ -254,7 +256,7 @@ void fragment() {
 	float wisps = smoothstep(0.45, 0.75, n);
 	float fog = fog_amount(world_pos.xz);
 	ALBEDO = mix(cloud_col * (0.55 + 0.7 * n), edge_col, max(rim * 0.7, wisps * 0.35));
-	ALPHA = clamp((body * (0.16 + 0.34 * n + 0.2 * wisps) + rim * 0.32) * strength * (1.0 - fog * 0.6), 0.0, 1.0);
+	ALPHA = clamp((body * (0.16 + 0.34 * n + 0.2 * wisps) * (1.0 - 0.75 * part.z) + rim * 0.32) * strength * (1.0 - fog * 0.6), 0.0, 1.0);
 }
 """
 

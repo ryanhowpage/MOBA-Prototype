@@ -193,7 +193,7 @@ func _ready() -> void:
 	_post_quality.tooltip_text = "Soft contact shadows (ambient occlusion) where Voyagers, walls and props meet the ground, and a clean dark outline round everything that stands up. Low uses faster shadows; Off turns both off for more frames on slower graphics cards. Each map's color grade stays on at every level."
 	var atmosphere := CheckBox.new()
 	atmosphere.text = "Map Atmosphere"
-	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures, turning roof fans and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
+	atmosphere.tooltip_text = "Drifting dust, light shafts, water ripples, ambient creatures, turning roof fans, brush that parts, footprints in the snow, work and passing ships outside the bases, and a quiet ambient sound on each map. Turn off for more frames on slower graphics cards."
 	atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 	atmosphere.toggled.connect(Display.set_map_atmosphere)
 	_toggle_row(video, atmosphere)
@@ -209,6 +209,12 @@ func _ready() -> void:
 	light.set_pressed_no_signal(Display.ability_light)
 	light.toggled.connect(Display.set_ability_light)
 	_toggle_row(video, light)
+	var splashes := CheckBox.new()
+	splashes.text = "Animated Splash Art"
+	splashes.tooltip_text = NewContent.tag_feature("Voyagers breathe, capes sway and lights move in the splash art of Voyager select, the menus and the loading screen. Turn off for still pictures. It starts off on computers without a separate graphics card.", "splash_motion")
+	splashes.set_pressed_no_signal(Display.splash_motion)
+	splashes.toggled.connect(Display.set_splash_motion)
+	_toggle_row(video, splashes)
 	video.add_child(_heading("Cursor"))
 	_add_cursor_rows(video)
 	video.add_child(_heading("Troubleshooting"))
@@ -232,6 +238,7 @@ func _ready() -> void:
 		atmosphere.set_pressed_no_signal(Display.map_atmosphere)
 		detail.set_pressed_no_signal(Display.map_detail)
 		light.set_pressed_no_signal(Display.ability_light)
+		splashes.set_pressed_no_signal(Display.splash_motion)
 		bright_value.text = "%d%%" % roundi(Display.brightness * 100.0)
 		percent.text = "%d%%" % Display.render_scale
 		counter.set_pressed_no_signal(Display.perf_counter)
@@ -290,10 +297,17 @@ func _ready() -> void:
 	kills.set_pressed_no_signal(Display.kill_effects)
 	kills.toggled.connect(Display.set_kill_effects)
 	text_grid.add_child(kills)
+	var banners := CheckBox.new()
+	banners.text = "Kill Banners"
+	banners.tooltip_text = NewContent.tag_feature("A short banner under the score bar when a Voyager gets two or more kills in a row, or a whole team is down.\nOff, only the normal announcements show.", "kill_banners")
+	banners.set_pressed_no_signal(Display.kill_banners)
+	banners.toggled.connect(Display.set_kill_banners)
+	text_grid.add_child(banners)
 	_refreshers.append(func() -> void:
 		numbers.set_pressed_no_signal(Display.damage_numbers)
 		popups.set_pressed_no_signal(Display.gold_popups)
-		kills.set_pressed_no_signal(Display.kill_effects))
+		kills.set_pressed_no_signal(Display.kill_effects)
+		banners.set_pressed_no_signal(Display.kill_banners))
 
 	# Camera extras (core/camera_rig.gd), each switchable for testing.
 	gameplay.add_child(_heading("Camera"))

@@ -688,6 +688,7 @@ func _make_unit(d: Dictionary):
 		"minion":
 			u = Minion.new()
 			u.configure(d.minion, team)
+			u.look = int(d.get("look", 0))
 			u.set_meta("druid_owner_id", int(d.get("druid_owner", 0)))
 		"truss":
 			u = TrussBuild.new()
@@ -2530,6 +2531,7 @@ const REWIND_KEEPS := ["champion", "minion", "tower", "core", "gate", "fountain_
 ## the Voyagers stay; other units come and go to match `state`, and effects in
 ## flight are dropped. Replays only: nothing here asks the server.
 func rewind_to(state: ReplayState) -> void:
+	get_tree().call_group(MatchEnding.GROUP, "undo")
 	# The Top Plays run behind the results of a match that stays over.
 	Game.game_over = _clips != null
 	Game.match_time = state.match_seconds
@@ -2685,9 +2687,12 @@ func _settle_champion(c: Champion, row: Array) -> void:
 func _clear_effects() -> void:
 	_samples.clear()
 	_drop = null
+	FloorMarks.clear()
 	for n in get_children():
 		if n is LastSeen:
 			n.forget()
+		elif n is BrushSway or n is SnowPrints:
+			n.clear()
 		if not n is Node3D or n is Camera3D or n is Unit or n is Jammer or _stage.has(n.get_instance_id()):
 			continue
 		if n is TowerRuin:

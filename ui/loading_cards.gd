@@ -51,6 +51,8 @@ class Seat extends Control:
 	var unit_scale := 1.0
 	var picture := Portrait.new()
 	var muted_material: ShaderMaterial
+	## Moves the picture (null: it stays still).
+	var motion: SplashMotion
 
 	func _ready() -> void:
 		picture.show_behind_parent = true
@@ -62,7 +64,11 @@ class Seat extends Control:
 		if percent == value:
 			return
 		percent = value
-		picture.material = null if value == 100 else muted_material
+		var look: Material = null if value == 100 else muted_material
+		if motion != null:
+			motion.mute(value < 100, look)
+		else:
+			picture.material = look
 		queue_redraw()
 
 	func fit(rect: Rect2, factor: float) -> void:
@@ -208,6 +214,7 @@ func populate(rows: Array, map_id: String, connection: DedicatedServer = null) -
 			if net == null and card.mine:
 				skin = AccountProgress.worn_skin(d)
 			card.picture.image = AbilityIcons.splash(d, skin)
+			card.motion = SplashMotion.on(card.picture, d, skin)
 			card.ranked = human.has("rank")
 			card.rank = int(human.get("rank", -1))
 			card.step = int(human.get("step", 0))

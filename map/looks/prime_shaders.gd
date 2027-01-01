@@ -706,6 +706,7 @@ varying float inner;
 #PRIME
 #AA
 #FOG
+#PART
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -713,15 +714,19 @@ void vertex() {
 }
 
 void fragment() {
-	vec2 p = world_pos.xz;
+	vec3 part = brush_part(world_pos.xz);
+	vec2 p = world_pos.xz - part.xy * 0.6;
 	float bend = texture(grain, p * 0.06 + vec2(TIME * 0.006, 0.0)).r;
 	vec4 g = texture(grain, p * 0.12 + vec2(bend * 0.3 - TIME * 0.011, bend * 0.2 + TIME * 0.008));
 	float curl = smoothstep(0.3, 0.8, g.r);
 	float rim = 1.0 - smoothstep(0.0, 0.3, inner);
 	float line = 1.0 - smoothstep(0.0, 0.06, inner);
-	float fog = fog_amount(p);
-	ALBEDO = mix(cloud_col * (0.3 + 0.65 * g.r), edge_col, clamp(line * 0.25 + curl * 0.22, 0.0, 1.0));
-	ALPHA = clamp(0.28 + 0.34 * curl + 0.18 * rim + 0.05 * line, 0.0, 0.85) * (1.0 - fog * 0.6);
+	float fog = fog_amount(world_pos.xz);
+	// The gas piles up a little round whoever parts it.
+	float heap = part.z * (1.0 - part.z) * 4.0;
+	ALBEDO = mix(cloud_col * (0.3 + 0.65 * g.r), edge_col, clamp(line * 0.25 + curl * 0.22 + heap * 0.14, 0.0, 1.0));
+	float open = 1.0 - 0.78 * part.z * smoothstep(0.0, 0.12, inner);
+	ALPHA = clamp((0.28 + 0.34 * curl) * open + 0.18 * rim + 0.05 * line, 0.0, 0.85) * (1.0 - fog * 0.6);
 }
 """
 
@@ -737,10 +742,11 @@ varying vec3 world_pos;
 varying vec3 world_n;
 #PRIME
 #FOG
+#PART
 
 void vertex() {
 	float t = TIME * 0.5 + MODEL_MATRIX[3].x * 0.9 + MODEL_MATRIX[3].z * 0.6;
-	VERTEX *= 1.0 + 0.06 * sin(t);
+	VERTEX *= (1.0 + 0.06 * sin(t)) * (1.0 - 0.65 * brush_part(MODEL_MATRIX[3].xz).z);
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
@@ -822,6 +828,6 @@ static var _cache := {}
 static func shader(code: String) -> Shader:
 	if not _cache.has(code):
 		var s := Shader.new()
-		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL))
+		s.code = ShaderAA.code(code.replace("#PRIME", COMMON).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("prime", true)).replace("#PAINT", MapLook.paint("prime")).replace("#FOG", FogOverlay.FOG_GLSL).replace("#PART", BrushSway.GLSL))
 		_cache[code] = MapLight.light(s, "prime")
 	return _cache[code]

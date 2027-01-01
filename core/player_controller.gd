@@ -270,7 +270,7 @@ func cast_point(key: String) -> Vector3:
 
 ## The ground point under screen point `m`.
 func _ground_at(m: Vector2) -> Vector3:
-	var origin := cam.project_ray_origin(m)
+	var origin := cam.steady_ray(m)
 	var dir := cam.project_ray_normal(m)
 	if absf(dir.y) < 0.0001:
 		return cam.mouse_ground_point()

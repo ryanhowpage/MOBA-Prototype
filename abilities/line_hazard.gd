@@ -57,6 +57,8 @@ var _lit_ribbon: MeshInstance3D
 var _lit_next_update := 0.0
 
 var _time := 0.0
+## Its mark on the floor is laid (FloorMarks).
+var _marked := false
 var _next_tick := 0.0
 ## Units that already got this line's once-only effect (cross_shield) or
 ## were already marked for crowd control credit.
@@ -261,5 +263,8 @@ func _animate(_delta: float) -> void:
 	# Grows in over the first 0.15 s, fades over the last 0.5 s.
 	var fade := clampf((duration - _time) / 0.5, 0.0, 1.0) * clampf(_time / 0.15, 0.0, 1.0)
 	_lane.fade(fade)
+	if not _marked and duration - _time < 0.5:
+		_marked = true
+		FloorMarks.line(FxCatalog.recipe(fx_style, "line", self), team, a, b, width)
 	for pair in _fade_mats:
 		pair[0].albedo_color.a = pair[1] * fade

@@ -104,6 +104,19 @@ func _ready() -> void:
 
 func _enter_tree() -> void:
 	Social.messages.arrived.connect(_on_friend_wrote)
+	_keep_typing.call_deferred()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and _open and is_inside_tree():
+		_keep_typing.call_deferred()
+
+
+## Hiding the chat (the match ending) or moving it (the results) takes the
+## cursor out of the text box: back to the line that was being written.
+func _keep_typing() -> void:
+	if _open and is_visible_in_tree() and not line.has_focus():
+		line.grab_focus()
 
 
 func _exit_tree() -> void:
@@ -295,7 +308,7 @@ func _refresh() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not _open or not event is InputEventKey or not event.pressed:
+	if not _open or not is_visible_in_tree() or not event is InputEventKey or not event.pressed:
 		return
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("main_menu"):
 		get_viewport().set_input_as_handled()
@@ -309,7 +322,7 @@ func _input(event: InputEvent) -> void:
 ## use (F-keys, for example) stop here, so typing never casts, buys or opens
 ## anything in the match.
 func _unhandled_input(event: InputEvent) -> void:
-	if not event is InputEventKey:
+	if not event is InputEventKey or not is_visible_in_tree():
 		return
 	if _open:
 		get_viewport().set_input_as_handled()
