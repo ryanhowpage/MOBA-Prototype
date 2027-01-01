@@ -132,3 +132,23 @@ func TestReleasePlan(t *testing.T) {
 		}
 	}
 }
+
+// Switching a skin off while someone pays for it must not cost them the skin.
+func TestReleaseOffWhilePaying(t *testing.T) {
+	f := setup(t, true)
+	admin := f.login()
+	p := f.store()
+	a := f.player()
+	got := f.buy(a.JWT, 200)
+	if f.release(admin.JWT, f.s.cfg.publicURL, "dev", "off", 0, oneSkin) != 200 {
+		t.Fatal("a release was refused")
+	}
+	f.buy(a.JWT, 404)
+	p.set("ORDER1", "APPROVED", "")
+	f.page("/pay/done?token=ORDER1&PayerID=X", 200, "Thank You!")
+	f.has(a.JWT, true)
+	f.bought(a.JWT, got.ID, "paid")
+	if !slices.Contains(f.shown("dev", a.JWT).Skins.All, oneSkin) {
+		t.Fatal("the buyer doesn't see the skin")
+	}
+}

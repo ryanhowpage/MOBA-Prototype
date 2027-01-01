@@ -49,7 +49,11 @@ function setter(skins, label, date) {
 	for (const state of ["off", "soon", "on"]) {
 		const b = el("button", skins.every(s => s.now === state) ? "on" : "", NAMES[state]);
 		b.setAttribute("aria-pressed", String(b.className === "on"));
-		b.onclick = () => send(ids, state, 0, `${label}: ${NAMES[state]}`);
+		b.onclick = () => {
+			// Showing a scheduled skin early keeps its day. Off clears it.
+			const at = state === "soon" && skins.every(s => s.now !== "on" && s.at === skins[0].at) ? skins[0].at : 0;
+			send(ids, state, at, `${label}: ${NAMES[state]}${at ? " now, on " + day(at) : ""}`);
+		};
 		box.append(b);
 	}
 	const pick = el("input");
