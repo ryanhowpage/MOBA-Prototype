@@ -4,7 +4,8 @@ extends Node
 ##   godot --headless --path . res://tests/hit_react_smoke.tscn
 ## 1. Every Voyager flinches and staggers: the body moves, only the joints
 ##    HitReactPose may touch do, the boots stay near the floor, and at the end
-##    it stands exactly as one that was never hit.
+##    it stands exactly as one that was never hit. With `-- skins` every skin
+##    that moves in its own way is checked too (about a minute).
 ## 2. In a match: what counts as a hit, a flinch and a stagger; that the
 ##    Voyager's own moves come first; and that the unit itself is untouched.
 ## Prints PASS/FAIL lines and exits with code 1 if anything failed.
@@ -44,12 +45,19 @@ func _test_bodies() -> void:
 	var left: PackedStringArray = []
 	var wild: PackedStringArray = []
 	var count := 0
+	var looks: Array = []
 	for f in DirAccess.get_files_at("res://entities/models/"):
-		var id := f.get_basename()
-		if not f.ends_with(".gd") or not ResourceLoader.exists("res://data/%s.tres" % id):
-			continue
-		var hit := _spawn(id)
-		var calm := _spawn(id)
+		if f.ends_with(".gd") and ResourceLoader.exists("res://data/%s.tres" % f.get_basename()):
+			looks.append([f.get_basename(), ""])
+	if "skins" in OS.get_cmdline_user_args():
+		for f in DirAccess.get_files_at(ChampionModel.SKIN_DIR):
+			var skin := f.get_basename()
+			if f.ends_with(".gd") and VoyagerSkins.every().has(skin):
+				looks.append([VoyagerSkins.every()[skin]["voyager"], skin])
+	for look in looks:
+		var id: String = look[1] if look[1] != "" else look[0]
+		var hit := _spawn(look[0], look[1])
+		var calm := _spawn(look[0], look[1])
 		if hit == null:
 			continue
 		count += 1
@@ -79,14 +87,14 @@ func _test_bodies() -> void:
 						left.append(id)
 		hit.get_parent().free()
 		calm.get_parent().free()
-	_check(count >= 78, "%d Voyagers checked" % count)
+	_check(count >= 78, "%d looks checked" % count)
 	_check(still.is_empty(), "a hit from any side shows on every one %s" % ", ".join(still))
 	_check(wild.is_empty(), "no joint swings too far %s" % ", ".join(wild))
 	_check(left.is_empty(), "each ends where it would have stood %s" % ", ".join(left))
 
 
-func _spawn(id: String) -> ChampionModel:
-	var m := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0))
+func _spawn(id: String, skin := "") -> ChampionModel:
+	var m := ChampionModel.create(load("res://data/%s.tres" % id), Color(0.3, 0.55, 1.0), skin)
 	if m == null:
 		return null
 	var holder := Node3D.new()
@@ -203,6 +211,19 @@ func _test_match() -> void:
 	me.knocked = true
 	_lose(me, 0.03)
 	_check(r.now.kind == HitReact.STAGGER and r.active(), "a knockback with damage is a stagger")
+
+	# Online, where the server's snapshots set health and the flags.
+	_fresh(me)
+	me.puppet = true
+	_lose(me, 0.1)
+	_check(r.active() and r.now.kind == HitReact.FLINCH, "another player's Voyager flinches online")
+	_step(me, 90)
+	_lose(me, 0.03)
+	_step(me, 6)
+	me.knocked = true
+	_step(me, 1)
+	_check(r.active() and r.now.kind == HitReact.STAGGER, "and staggers when the knockback arrives 0.1 s after the damage")
+	me.puppet = false
 
 	# What it does itself comes first.
 	_fresh(me)
