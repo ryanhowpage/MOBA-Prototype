@@ -75,7 +75,7 @@ func _pose(delta: float) -> void:
 	var point := Vector3(0.5 - 0.27 * flick, 0.29 + 0.25 * flick, 0.24)
 	var lift := Basis(Quaternion(Vector3.DOWN, point.normalized()))
 	var wait := Basis.from_euler(Vector3(-1.45, 0.34, 0.44))
-	arm_l.basis = arm_l.basis.slerp(lift.slerp(wait, release), reach * calm)
+	arm_l.basis = arm_l.basis.orthonormalized().slerp(lift.slerp(wait, release), reach * calm)
 	var flip := ease01((u - 0.35) / 0.22)
 	var turn := PI * flip + 0.13 * sin(PI * ease01((u - 0.56) / 0.13))
 	# Alternate directions so the glass stays inverted between flourishes.
