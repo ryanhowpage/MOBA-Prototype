@@ -440,6 +440,9 @@ func _draw_marks() -> void:
 			continue
 		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
 			continue
+		if Game.holdout != null and u.is_monster and _visible(u):
+			_holdout_foe(u)
+			continue
 		if u.is_monster or not _visible(u):
 			continue
 		var p := to_map(u.global_position)
@@ -635,3 +638,13 @@ func _draw_sweep() -> void:
 	for i in 6:
 		var a := 0.22 * (1.0 - i / 6.0)
 		draw_line(Vector2(x - i * 3.0, 0), Vector2(x - i * 3.0, size.y), Color(DarkRelay.UI_LINE, a), 2.0)
+
+
+## Holdout: a boss is a large diamond, a Raider or flying drone a larger dot.
+func _holdout_foe(u) -> void:
+	var p := to_map(u.global_position)
+	var col := Game.team_color(u.team).lightened(0.15)
+	if u == Game.holdout.boss:
+		_diamond(self, p, 8.0, col)
+	else:
+		DrawShapes.circle(self, p, 3.2, col)

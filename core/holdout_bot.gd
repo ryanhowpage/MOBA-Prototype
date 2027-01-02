@@ -8,6 +8,7 @@ extends BotAI
 
 ## How far in front of the towers it goes to meet an enemy (meters of road).
 const MEET := 9.0
+const WALKER_MEET := 6.0
 ## It leaves a fight below this share of its health, and comes back above the other.
 const LEAVE := 0.3
 const RETURN := 0.9
@@ -181,7 +182,8 @@ func _pick_foe(d: HoldoutDirector):
 			if way is Lane:
 				if not fronts.has(way):
 					fronts[way] = front_of(way) + MEET
-				if way.progress(f.global_position) > fronts[way]:
+				# A Siege Walker shells the towers from farther out.
+				if way.progress(f.global_position) > fronts[way] + (WALKER_MEET if f is HoldoutWalker else 0.0):
 					continue
 		var score: float = dist + 4.0 * f.hp / f.max_hp
 		if champ.in_attack_range(f):

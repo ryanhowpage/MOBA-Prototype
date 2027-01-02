@@ -12,6 +12,8 @@ on:
     branches-ignore: [main]
     paths:
       - "data/map/**"
+      - "data/holdout*.json"
+      - "map/holdout/**"
       - "map/lane_walls.gd"
       - "map/lane_wall_graph.gd"
       - "map/terrain.gd"
