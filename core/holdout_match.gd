@@ -125,6 +125,7 @@ func _start_match() -> void:
 	_finish_loading(loading)
 	_started = true
 	add_to_group(AudioSettings.LEAVE_GROUP)
+	_play_intro()
 
 
 func _holdout_bot(champ, slot: int, size: int) -> HoldoutBot:

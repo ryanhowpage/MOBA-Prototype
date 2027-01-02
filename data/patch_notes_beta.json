@@ -1,6 +1,14 @@
 {
 	"title": "DEV patch notes",
 	"entries": [
+		{"date":"2027-01-02","title":"Holdout, a new co-op mode: hold your Core against twenty waves and four bosses","notes":[
+			"New: Holdout, under Play on the main menu. One to five Voyagers hold their Core against twenty waves of enemies, with bosses on waves 5, 10, 15 and 20. Play it alone or with bots as your team. It runs on your own computer for now, so friends can't join yet.",
+			"New: Holdout's first map, The Shell, is one long road that winds in to your Core. Four doors in its walls let only your team through, and they move to new places after each boss. From wave 11 enemies also land halfway along the road.",
+			"New: In Holdout everyone is paid the same gold and XP for each wave, and after each of the first three bosses you pick one of three relics. Press Ready in a break to start the next wave early.",
+			"New: The Holdout Reactor opens on waves 4, 8, 12 and 16. Hold its ring for 20 seconds to repair your Core and towers.",
+			"New: In Holdout, stand on a fallen teammate's marker for 3 seconds to bring them back at half health. Fallen towers can be rebuilt for gold.",
+			"New: Beating wave 10 on a Holdout map opens the next one, even if you lose later. Holding all 20 waves opens Hard on that map. The Freighter, The Well and The Garden are on the map screen and can be played once they are built."
+		]},
 		{"date":"2027-01-01","title":"27 Voyagers reworked, with 52 new abilities, and fights that feel heavier: hits that stagger, movement with weight, marks on the floor, towers that show damage, kill banners, moving splash art, and a real ending to every match","notes":[
 			"Talents: The point you get at level 10, 15, 20 and 25 is now saved for your talent. Leveling an ability can no longer use it up, it waits until you choose, and the game never picks a talent for you, not even in your first match.",
 			"New: Settings > Video has a Graphics Preset: Low for laptops and older computers, Medium for computers a few years old, and High for the full look. It sets every graphics option and visual effect at once, and you can still change each one. A new player's game starts on the preset that fits their computer. Your own settings stay as they are.",

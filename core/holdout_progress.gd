@@ -8,7 +8,7 @@ extends RefCounted
 
 const CONFIG_PATH := "user://holdout.cfg"
 
-## Tests write somewhere else.
+## Tests write somewhere else (use_file).
 static var path := CONFIG_PATH
 static var _cfg: ConfigFile = null
 
@@ -20,8 +20,9 @@ static func _file() -> ConfigFile:
 	return _cfg
 
 
-## Forgets what was read (after `path` changed).
-static func reload() -> void:
+## Tests: reads and writes `file` from here on.
+static func use_file(file: String) -> void:
+	path = file
 	_cfg = null
 
 

@@ -1,7 +1,7 @@
 class_name HoldoutBot
 extends BotAI
 ## A teammate bot in Holdout (core/holdout_director.gd). It holds beside the
-## frontmost tower of the way that needs it most, fights what comes, keeps clear
+## first tower on the way from the landing that needs it most, fights what comes, keeps clear
 ## of a boss's big moves, falls back to the Core to heal and shop, revives
 ## fallen teammates, takes the Reactor, rebuilds towers it can afford and picks
 ## its relics. Its casts, items and heals are BotAI's.
@@ -96,66 +96,81 @@ func _think() -> void:
 		if not _wants_to_shop():
 			d.set_ready(champ)
 	note = "hold"
-	var spot := _hold_spot(d)
+	var spot := _hold_spot(d, _my_landing(d))
 	if Game.flat_dist(champ.global_position, spot) > 1.2:
 		champ.order_move(spot)
 
 
 # ---------------------------------------------------------------- where to be
 
-## Each way in, with how much is coming down it.
-static func _weight(d: HoldoutDirector, at: int) -> float:
-	var lane: Lane = Game.lanes[d.landings()[at][0]]
-	var w := 1.0
-	for f in d.foes:
-		if is_instance_valid(f) and f.alive and f.get("lane") == lane:
-			w += f.hp / 400.0
-	return w
+## The landing `f` came from, or has walked past: on one road, the nearest one
+## that isn't closer to the Core than it is.
+static func landing_of(d: HoldoutDirector, f) -> int:
+	var best := -1
+	var far := -1
+	for i in d.map.landing_from_wave.size():
+		if d.map.landing_from_wave[i] > maxi(1, d.wave):
+			continue
+		var at: Array = d.landings()[i]
+		if Game.lanes[at[0]] != f.get("lane"):
+			continue
+		if far < 0 or at[1] > d.landings()[far][1]:
+			far = i
+		if at[1] >= Game.lanes[at[0]].progress(f.global_position) - 4.0 and (best < 0 or at[1] < d.landings()[best][1]):
+			best = i
+	return best if best >= 0 else maxi(far, 0)
 
 
-## The way this bot looks after: every Voyager takes the way with the most
+## The landing this bot looks after: every Voyager takes the one with the most
 ## enemies per defender, in seat order, so the team spreads by need.
-func _my_lane(d: HoldoutDirector) -> Lane:
-	var open := d.landings_of(mini(d.wave_count(), d.wave + (1 if d.phase == "break" else 0)))
-	var ways := {}
-	for at in open:
-		var i: int = d.landings()[at][0]
-		ways[i] = maxf(ways.get(i, 0.0), _weight(d, at))
-	if ways.size() == 1:
-		return Game.lanes[ways.keys()[0]]
+func _my_landing(d: HoldoutDirector) -> int:
+	var open := {}
+	for at in d.landings_of(mini(d.wave_count(), d.wave + (1 if d.phase == "break" else 0))):
+		open[at] = 1.0
+	for f in d.foes:
+		if is_instance_valid(f) and f.alive:
+			var at := landing_of(d, f)
+			open[at] = open.get(at, 1.0) + f.hp / 400.0
+	if open.size() == 1:
+		return open.keys()[0]
 	var there := {}
 	# The player counts where they stand.
-	for c in Game.voyagers:
-		if c == Game.player and c.alive:
-			var near = Game.nearest_lane(c.global_position)
-			for i in ways:
-				if Game.lanes[i] == near:
-					there[i] = 1
+	if is_instance_valid(Game.player) and Game.player.alive:
+		var near := -1
+		for at in open:
+			if near < 0 or Game.flat_dist(Game.player.global_position, _hold_spot(d, at)) < Game.flat_dist(Game.player.global_position, _hold_spot(d, near)):
+				near = at
+		there[near] = 1
 	for c in Game.voyagers:
 		if c == Game.player:
 			continue
 		var best := -1
-		for i in ways:
-			if best < 0 or ways[i] / (1.0 + there.get(i, 0)) > ways[best] / (1.0 + there.get(best, 0)) + 0.01:
-				best = i
+		for at in open:
+			if best < 0 or open[at] / (1.0 + there.get(at, 0)) > open[best] / (1.0 + there.get(best, 0)) + 0.01:
+				best = at
 		if c == champ:
-			return Game.lanes[best]
+			return best
 		there[best] = there.get(best, 0) + 1
-	return Game.lanes[ways.keys()[0]]
+	return open.keys()[0]
 
 
-## Meters of road between the Core and the frontmost tower or gate on `way`.
-static func front_of(way: Lane) -> float:
+## Meters of road between the Core and the first tower or gate that stands in
+## the way of landing `at`.
+static func front_of(d: HoldoutDirector, at: int) -> float:
+	var way: Lane = Game.lanes[d.landings()[at][0]]
+	var from: float = d.landings()[at][1]
 	var out := 8.0
 	for u in Game.units:
 		if is_instance_valid(u) and u.alive and u.team == Game.TEAM_BLUE and (u is Tower or u is LaneGate) and way.distance_to(u.global_position) <= way.width * 0.5 + 4.0:
-			out = maxf(out, way.progress(u.global_position))
+			var s := way.progress(u.global_position)
+			if s <= from + 2.0:
+				out = maxf(out, s)
 	return out
 
 
-func _hold_spot(d: HoldoutDirector) -> Vector3:
-	var way := _my_lane(d)
-	var s := front_of(way) - (1.0 if champ.attack_range < 4.0 else 3.5)
+func _hold_spot(d: HoldoutDirector, at: int) -> Vector3:
+	var way: Lane = Game.lanes[d.landings()[at][0]]
+	var s := front_of(d, at) - (1.0 if champ.attack_range < 4.0 else 3.5)
 	return Game.push_out_of_rocks(way.point_at(s) + way.normal_at(s) * hold_z, champ.radius)
 
 
@@ -180,10 +195,11 @@ func _pick_foe(d: HoldoutDirector):
 		if not on_me and not champ.in_attack_range(f) and f.get("foe") != "salvage_drone":
 			var way = f.get("lane")
 			if way is Lane:
-				if not fronts.has(way):
-					fronts[way] = front_of(way) + MEET
+				var from := landing_of(d, f)
+				if not fronts.has(from):
+					fronts[from] = front_of(d, from) + MEET
 				# A Siege Walker shells the towers from farther out.
-				if way.progress(f.global_position) > fronts[way] + (WALKER_MEET if f is HoldoutWalker else 0.0):
+				if way.progress(f.global_position) > fronts[from] + (WALKER_MEET if f is HoldoutWalker else 0.0):
 					continue
 		var score: float = dist + 4.0 * f.hp / f.max_hp
 		if champ.in_attack_range(f):

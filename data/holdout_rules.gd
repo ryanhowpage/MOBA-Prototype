@@ -25,9 +25,9 @@ const FOE_NAMES := {"grunt": "Grunt", "gunner": "Gunner", "cannon": "Cannon", "s
 ## Share of the full numbers (and of a boss's health) by players, bots included.
 @export var team_share := PackedFloat32Array([0.4, 0.55, 0.7, 0.85, 1.0])
 ## Health added per wave after the first, as a share of the first wave's.
-@export var hp_per_wave := 0.08
+@export var hp_per_wave := 0.09
 ## Damage added per wave after the first, the same way (bosses keep theirs).
-@export var damage_per_wave := 0.06
+@export var damage_per_wave := 0.08
 @export var hard_hp := 1.35
 @export var hard_damage := 1.2
 ## Seconds between two enemies landing at the same place.
