@@ -182,7 +182,7 @@ func _card_line(m: HoldoutMapData, before: HoldoutMapData, open: bool) -> Contro
 		return col
 	var need := HoldoutRules.get_rules().unlock_wave
 	var so_far := mini(need, maxi(HoldoutProgress.best(before.id, false), HoldoutProgress.best(before.id, true)))
-	var ask := DarkRelay.label("Beat Wave %d On %s" % [need, before.display_name], 13)
+	var ask := DarkRelay.label("Wave %d On %s" % [need, before.display_name], 13)
 	ask.clip_text = true
 	col.add_child(ask)
 	var line := HBoxContainer.new()
