@@ -30,6 +30,7 @@ var _beacon: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	hip_height = HOVER
@@ -248,3 +249,24 @@ func _death_extra(d: float) -> void:
 	_claw.rotation = Vector3(-0.22 * roll, -0.93 * split, -0.47 * split)
 	_driver.rotation = Vector3(-0.19 * roll, 0.98 * split, 0.54 * split)
 	_fade_glow(1.0 - ease01(d / 0.44))
+
+
+## Level off, swing the gantry to one side and raise the welding claw on the other.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lift := ease01((t - 0.12) / 0.29)
+	var lock := ease01((t - 0.21) / 0.31)
+	var check := sin(PI * ease01((t - 0.34) / 0.28))
+	var bob := 0.036 * sin(t * 6.0)
+	_body.position.y += (-0.14 + 0.26 * lift + bob) * w
+	_hull.rotation.x += (0.32 - 0.42 * lift) * w
+	_hull.rotation.z += (0.24 * lift + bob) * w
+	_frame.rotation.z -= (1.08 * lock + 0.12 * check) * w
+	_frame.position.y += 0.14 * lift * w
+	_claw.rotation += Vector3(-1.62 * lift, -0.86 * lift, -0.35 * check) * w
+	_driver.rotation.y += 0.87 * lock * w
+	_lens.rotation.y = lerpf(_lens.rotation.y, 0.58 * lift - 0.72 * lock, w)
+	_shade.rotation.x += 0.51 * check * w
+	_hook.rotation.z += (0.84 * lock - 0.31 * check - bob) * w
+	_tags.rotation.z -= (0.24 * lift + 0.32 * check) * w
+	_beacon.rotation.y += TAU * fposmod(lock, 1.0) * w
