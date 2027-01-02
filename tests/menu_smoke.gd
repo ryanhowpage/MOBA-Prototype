@@ -70,7 +70,7 @@ func _run() -> void:
 	_check(top_labels == PackedStringArray(["Shop", "Collection", "Play", "Patch Notes", "Settings"]), "the bar has five labeled buttons with Play in the middle")
 	menu._play_button.pressed.emit()
 	var tutorial_label := "Tutorial ✓" if PlayerProfile.tutorial_done() else "Tutorial"
-	_check(menu._play_box.get_children().filter(func(b): return b.visible).map(func(b): return b.text) == ["Play Vs Bots", "Online", "Practice Range", tutorial_label], "Play offers bot matches, online play, practice and the tutorial while ranked is off")
+	_check(menu._play_box.get_children().filter(func(b): return b.visible).map(func(b): return b.text) == ["Play Vs Bots", "Online", "Holdout", "Practice Range", tutorial_label], "Play offers bot matches, online play, Holdout, practice and the tutorial while ranked is off")
 	menu._play_box.get_child(1).pressed.emit()
 	menu._direct_toggle.button_pressed = true
 	for arg in OS.get_cmdline_user_args():

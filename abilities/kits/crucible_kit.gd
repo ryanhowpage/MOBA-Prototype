@@ -125,7 +125,7 @@ func _bot_wall(ai) -> bool:
 
 ## Otherwise it is damage and a slow on whoever is in front of her.
 func _bot_pour(ai) -> bool:
-	if not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.is_champion:
+	if not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager():
 		return false
 	var a: AbilityData = c.abilities.Q
 	var e = ai.enemy
@@ -192,7 +192,7 @@ class Strip extends KitZone:
 		for e in Game.enemies_of(team):
 			if not e.is_structure and not e.is_ward and e.alive and e.targetable and holds(e):
 				e.apply_slow(slow, TICK + 0.15)
-				if e.is_champion and is_instance_valid(caster):
+				if e.counts_as_voyager() and is_instance_valid(caster):
 					e.mark_cc(caster, TICK, false)
 
 	## Ends the dash of `u` at the edge if it leads onto the metal. One that

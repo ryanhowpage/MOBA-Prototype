@@ -559,6 +559,11 @@ func _lane_choices(team: int) -> Dictionary:
 	return out
 
 
+## Whether this match has relics to choose.
+func _uses_relics() -> bool:
+	return _map_id() == MatchSetup.MAP_PRIME
+
+
 func _is_spire_mode() -> bool:
 	return _map_id() == MatchSetup.MAP_SPIRE
 
@@ -752,7 +757,7 @@ func _refresh() -> void:
 		relic_ids = Relics.default_loadout(pick.champion_class).map(func(r): return r.id)
 	_sync_spells(pick)
 	_loadout.show_groups(not FirstMatches.hides("spells"), not _guided,
-		map_id == MatchSetup.MAP_PRIME and not FirstMatches.hides("relics"))
+		_uses_relics() and not FirstMatches.hides("relics"))
 	_loadout.show_relics(relic_ids)
 	_sync_reactor(pick)
 	if _is_spire_mode():

@@ -87,7 +87,7 @@ func _bot_line(ai) -> bool:
 	var best = Vector3.INF
 	var best_score := 0.0
 	for e in ai._visible_enemies():
-		if not e.is_champion or holds(e):
+		if not e.counts_as_voyager() or holds(e):
 			continue
 		var v: Vector3 = e.get("velocity") if e.get("velocity") is Vector3 else Vector3.ZERO
 		var spot: Vector3 = Game.clamp_to_map(e.global_position + v * Game.flat_dist(c.global_position, e.global_position) / maxf(a.speed, 1.0))
@@ -141,7 +141,7 @@ func _bot_ring(ai) -> bool:
 		mid += u.global_position / hurt.size()
 	var threat = null
 	for e in ai._visible_enemies():
-		if e.is_champion and (threat == null or Game.flat_dist(e.global_position, mid) < Game.flat_dist(threat.global_position, mid)):
+		if e.counts_as_voyager() and (threat == null or Game.flat_dist(e.global_position, mid) < Game.flat_dist(threat.global_position, mid)):
 			threat = e
 	if threat == null or Game.flat_dist(threat.global_position, mid) > 12.0:
 		return false

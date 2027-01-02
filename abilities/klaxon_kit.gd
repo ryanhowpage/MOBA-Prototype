@@ -7,7 +7,7 @@ static func owns(c) -> bool:
 
 
 static func taunt(c, enemy, seconds: float) -> bool:
-	if not enemy.is_champion or not enemy.alive or enemy.in_stasis() or enemy.cc_immune_time > 0.0:
+	if not enemy.counts_as_voyager() or not enemy.alive or enemy.in_stasis() or enemy.cc_immune_time > 0.0:
 		return false
 	if enemy.can_parry_hit(c):
 		enemy.take_damage(0.0, c)
@@ -97,7 +97,7 @@ static func charge_step(c, finish: Vector3) -> bool:
 	var best = null
 	var earliest := INF
 	for e in Game.enemies_of(c.team):
-		if not e.is_champion or not e.targetable or not e.alive:
+		if not e.counts_as_voyager() or not e.targetable or not e.alive:
 			continue
 		var offset: Vector3 = e.global_position - start
 		offset.y = 0.0

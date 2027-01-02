@@ -120,7 +120,7 @@ static func hit(caster, target, base: float, a: AbilityData) -> bool:
 			target.mark_cc(src, a.root_duration, false)
 		elif a.kind == "jump_ship" and a.silence_duration > 0.0:
 			target.mark_cc(src, a.silence_duration, false)
-	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.is_champion or target.is_monster or target is Minion):
+	if a != null and a.clock_extend > 0.0 and src is Champion and not src.puppet and target.alive and (target.counts_as_voyager() or target.is_monster or target is Minion):
 		if src.data.passive != null and src.data.passive.effect == "clock":
 			if src.clocks == null:
 				src.clocks = ClockMarks.new()
@@ -192,7 +192,7 @@ static func pull(caster, target, a: AbilityData) -> void:
 	var stop: float = caster.radius + target.radius + (0.0 if a.hook_lunge > 0.0 else 0.3)
 	var gap: float = to.length() - stop
 	var dist := minf(a.pull_distance, gap)
-	if a.pull_meet and target.is_champion and gap > 0.1 and can_be_hauled(caster) and not caster.is_charging():
+	if a.pull_meet and target.counts_as_voyager() and gap > 0.1 and can_be_hauled(caster) and not caster.is_charging():
 		dist = gap * 0.5
 		Game.emit_fx("hooked", target, null, {"ability": a, "source": caster, "meet": true})
 		caster.start_dash(caster.global_position - to.normalized() * dist, maxf(a.speed, 12.0))
@@ -238,7 +238,7 @@ static func apply_on_hit(target, a: AbilityData, caster = null) -> void:
 static func apply_nebula_hit(target, a: AbilityData) -> void:
 	if a == null or target == null or not is_instance_valid(target) or not target.alive:
 		return
-	if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0 and target.is_champion:
+	if a.sight_cap_radius > 0.0 and a.sight_cap_duration > 0.0 and target.counts_as_voyager():
 		target.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
 		Game.emit_fx("sight_capped", target, null, {"ability": a})
 	if a.ground_duration > 0.0:
@@ -257,7 +257,7 @@ static func apply_nebula_hit(target, a: AbilityData) -> void:
 static func apply_talent_hit(src, target, a: AbilityData, base: float, dealt: float, field: FieldEffect = null) -> void:
 	if a == null or target == null or not is_instance_valid(target):
 		return
-	var champ_hit: bool = target.is_champion
+	var champ_hit: bool = target.counts_as_voyager()
 	DuelKits.on_hit(src, target, a, dealt)
 	EclipseKits.on_hit(src, target, a, dealt, field)
 	if a.drain_pct > 0.0 and champ_hit and dealt > 0.0 and src != null and src.has_method("heal"):
@@ -341,7 +341,7 @@ static func ally_target(caster, point: Vector3, max_range: float, with_minions :
 	for u in Game.units:
 		if not (is_instance_valid(u) and u.alive and u.team == caster.team) or u == caster:
 			continue
-		if not (u.is_champion or (with_minions and u is Minion)):
+		if not (u.counts_as_voyager() or (with_minions and u is Minion)):
 			continue
 		if Game.flat_dist(caster.global_position, u.global_position) > max_range + (u.radius if include_radius else 0.0):
 			continue
@@ -451,7 +451,7 @@ static func pet_leap_target(caster, point: Vector3, max_range: float, prefer_cha
 		var d: float = Game.flat_dist(e.global_position, point)
 		if d > 3.0 + e.radius:
 			continue
-		var score := d - (2.0 if prefer_champions and e.is_champion else 0.0)
+		var score := d - (2.0 if prefer_champions and e.counts_as_voyager() else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e
@@ -588,7 +588,7 @@ static func _guard_land(caster, t, a: AbilityData) -> void:
 		if a.slow_pct > 0.0:
 			e.apply_slow(a.slow_pct, a.slow_duration)
 			e.mark_cc(caster, a.slow_duration, false)
-		if e.is_champion:
+		if e.counts_as_voyager():
 			near += 1
 	near = mini(near, a.guard_resist_max_enemies)
 	if near > 0 and a.guard_resist_per_enemy > 0.0 and caster.has_method("add_timed_stats"):
@@ -642,7 +642,7 @@ static func _root_around(caster, a: AbilityData) -> void:
 			continue
 		e.mark_cc(caster, a.root_duration, false)
 		Game.emit_fx("rooted", e, null, {"ability": a, "source": caster})
-		if e.is_champion:
+		if e.counts_as_voyager():
 			caught += 1
 	if caught > 0 and a.perm_hp_per_champion > 0.0 and caster.has_method("add_permanent_health"):
 		caster.add_permanent_health(a.perm_hp_per_champion * caught)
@@ -658,7 +658,7 @@ static func _root_around(caster, a: AbilityData) -> void:
 static func _champions_near(caster, r: float) -> int:
 	var n := 0
 	for e in Game.enemies_of(caster.team):
-		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable \
+		if is_instance_valid(e) and e.alive and e.counts_as_voyager() and e.targetable \
 				and Game.flat_dist(caster.global_position, e.global_position) <= r + e.radius:
 			n += 1
 	return n
@@ -676,7 +676,7 @@ static func _blink_strike(caster, a: AbilityData) -> void:
 		var d := Game.flat_dist(c, e.global_position)
 		if d > a.radius + e.radius or not arrival_clear(c, e.global_position):
 			continue
-		var score := d + (0.0 if e.is_champion else 100.0)
+		var score := d + (0.0 if e.counts_as_voyager() else 100.0)
 		if score < best_score:
 			best_score = score
 			best = e
@@ -1064,7 +1064,7 @@ static func execute(caster, a: AbilityData, point: Vector3) -> void:
 			if a.display_name == "Nightfall":
 				LoreBondsC.nightfall(caster, a.sight_cap_duration)
 			for e in Game.enemies_of(caster.team):
-				if is_instance_valid(e) and e.alive and e.is_champion:
+				if is_instance_valid(e) and e.alive and e.counts_as_voyager():
 					e.apply_sight_cap(a.sight_cap_radius, a.sight_cap_duration)
 					e.mark_cc(caster, a.sight_cap_duration, false)
 					Game.emit_fx("sight_capped", e, null, {"ability": a, "source": caster})
@@ -1670,7 +1670,7 @@ static func flock_target(caster, point: Vector3, a: AbilityData, exclude = null)
 		if e.flock_by != caster or e.flock_stacks <= 0:
 			continue
 		var rng := a.cast_range
-		if a.revealed_range > 0.0 and e.is_champion and e.is_revealed_to(caster.team):
+		if a.revealed_range > 0.0 and e.counts_as_voyager() and e.is_revealed_to(caster.team):
 			rng = maxf(rng, a.revealed_range)
 		if Game.flat_dist(caster.global_position, e.global_position) > rng + e.radius:
 			continue
@@ -1708,7 +1708,7 @@ static func strike_target(caster, point: Vector3, max_range: float):
 	var best = null
 	var best_d := INF
 	for e in Game.visible_enemies_of(caster.team):
-		if not e.is_champion or not e.targetable or not e.alive:
+		if not e.counts_as_voyager() or not e.targetable or not e.alive:
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > max_range + e.radius:
 			continue
@@ -1789,7 +1789,7 @@ static func _trail_charge_step(caster, a: AbilityData, state: Dictionary, base: 
 	var dir := segment.normalized()
 	var first := INF
 	for e in Game.enemies_of(caster.team):
-		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
+		if not (is_instance_valid(e) and e.alive and e.counts_as_voyager() and e.targetable):
 			continue
 		var offset := Vector3(e.global_position.x - from.x, 0, e.global_position.z - from.z)
 		var reach: float = caster.radius + e.radius + 0.4
@@ -1942,7 +1942,7 @@ static func manifest_drop(caster, radius: float) -> void:
 	var point: Vector3 = caster.global_position
 	var nearest := INF
 	for u in Game.units:
-		if not is_instance_valid(u) or u == caster or not u.alive or not u.is_champion or u.team != caster.team:
+		if not is_instance_valid(u) or u == caster or not u.alive or not u.counts_as_voyager() or u.team != caster.team:
 			continue
 		var distance := Game.flat_dist(caster.global_position, u.global_position)
 		if distance <= radius and distance < nearest:
@@ -2126,7 +2126,7 @@ static func burnout_hits(caster, from: Vector3, a: AbilityData) -> void:
 	var seg := Vector3(to.x - from.x, 0.0, to.z - from.z)
 	var picks := []
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
+		if not is_instance_valid(e) or not e.alive or not e.counts_as_voyager() or not e.targetable:
 			continue
 		var ap := Vector3(e.global_position.x - from.x, 0.0, e.global_position.z - from.z)
 		var t := clampf(ap.dot(seg) / maxf(seg.length_squared(), 0.0001), 0.0, 1.0)
@@ -2227,7 +2227,7 @@ static func _bounce_pick(caster, point: Vector3, reach: float, from: Vector3, do
 			continue
 		if Game.flat_dist(from, u.global_position) > reach + u.radius:
 			continue
-		var score: float = Game.flat_dist(u.global_position, point) - (2.0 if u.is_champion else 0.0)
+		var score: float = Game.flat_dist(u.global_position, point) - (2.0 if u.counts_as_voyager() else 0.0)
 		if score < best_score:
 			best_score = score
 			best = u
@@ -2280,7 +2280,7 @@ static func planet_spin(caster, a: AbilityData) -> void:
 	caster.set_meta("spin_ability", a)
 	var sped := [caster]
 	for p in PlanetOrbiter.planets_of(caster):
-		if is_instance_valid(p.host) and p.host.alive and not sped.has(p.host) and p.host.is_champion:
+		if is_instance_valid(p.host) and p.host.alive and not sped.has(p.host) and p.host.counts_as_voyager():
 			sped.append(p.host)
 	for u in sped:
 		u.apply_haste(a.move_speed_pct, 0.0, a.duration)

@@ -152,6 +152,9 @@ var _host_wait_left := -1.0
 var _menu_center := Control.new()
 ## The Play screen's right side.
 var _side := VBoxContainer.new()
+## Holdout's maps, wider than the other parts (ui/holdout_maps.gd).
+var _holdout := HoldoutMaps.new()
+var _holdout_button: Button
 ## Leaves the connection that is being made.
 var _cancel: Button
 var _status_panel := PanelContainer.new()
@@ -342,6 +345,9 @@ func _build() -> void:
 	_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play_page.add_child(_side)
 	_side.add_child(_single_map)
+	_holdout.hide()
+	_holdout.play.connect(_open_holdout)
+	_play_page.add_child(_holdout)
 	_unranked_button = _play_row("Unranked", open_unranked)
 	_unranked_button.name = "UnrankedButton"
 	_unranked_button.tooltip_text = NewContent.tag_feature("Find A 5v5 Match, Alone Or With Up To Four Friends", "unranked")
@@ -356,6 +362,10 @@ func _build() -> void:
 	_online_button = _play_row("Online", _show_join)
 	_online_button.toggle_mode = true
 	_play_box.add_child(_online_button)
+	_holdout_button = _play_row("Holdout", _show_side.bind(_holdout))
+	_holdout_button.name = "HoldoutButton"
+	_holdout_button.toggle_mode = true
+	_play_box.add_child(_feature_tip(_holdout_button, "Hold Your Core Against Twenty Waves And Four Bosses, Alone Or With Bots", "holdout"))
 	var practice := _play_row("Practice Range", open_practice_range)
 	practice.tooltip_text = NewContent.tag_feature("Try Any Voyager's Kit On Training Dummies: No Cooldowns, Free Items, Bots And A Damage Meter", "practice_range")
 	_practice_button = practice
@@ -560,7 +570,7 @@ func _build() -> void:
 	_status.add_theme_color_override("font_outline_color", DarkRelay.VOID)
 	_status.add_theme_constant_override("outline_size", 6)
 	_status_panel.add_child(_status)
-	_side_group([_single_button, _online_button])
+	_side_group([_single_button, _online_button, _holdout_button])
 	resized.connect(_fit)
 	_fit()
 	_shown = _main_box
@@ -609,6 +619,8 @@ func _fit() -> void:
 	if queue_bar > 0.0 and _side_reaches_middle():
 		_side.position.y += queue_bar / shrink + DarkRelay.SP_2
 	_side.size = Vector2(PANEL_W + 36.0, 0)
+	_holdout.position = Vector2(_column.position.x + PLAY_W + 28.0, _side.position.y)
+	_holdout.fit(Vector2(_menu_center.size.x - edge, _menu_center.size.y - 12.0) - _holdout.position)
 	for b: Control in _single_map.get_children():
 		if b is Button and b.name.begins_with("Map_"):
 			b.custom_minimum_size.y = roundf(lerpf(MAP_CARD_H, 190.0, k))
@@ -832,10 +844,11 @@ func _on_single_map_picked(id: String) -> void:
 ## Opens the Play screen with `part` on its right: the maps, the Online panel
 ## or the replays.
 func _show_side(part: Control) -> void:
-	for box: Control in [_single_map, _join_box, _replay_box]:
+	for box: Control in [_single_map, _join_box, _replay_box, _holdout]:
 		box.visible = box == part
 	_single_button.set_pressed_no_signal(part == _single_map)
-	_online_button.set_pressed_no_signal(part != _single_map)
+	_online_button.set_pressed_no_signal(part in [_join_box, _replay_box])
+	_holdout_button.set_pressed_no_signal(part == _holdout)
 	_front = MenuTopBar.PLAY
 	_sync()
 
@@ -935,6 +948,12 @@ func _open_offline(id: String) -> void:
 	if id == MatchSetup.MAP_PRIME:
 		FirstMatches.begin()
 	MatchLoading.change(self, OFFLINE_SCENE, "Voyager Select", show_load_error)
+
+
+## Opens Voyager select for a Holdout map (holdout.tscn, core/holdout_match.gd).
+func _open_holdout(map_id: String, hard: bool) -> void:
+	_save_config(_address.text.strip_edges(), int(_port.value))
+	HoldoutMatch.open(self, map_id, hard, Game.picked_team_size if Game.picked_team_size > 0 else HoldoutMatch.TEAM_MAX, show_load_error)
 
 
 ## Opens the Practice Range (practice.tscn, core/practice_range.gd) with the

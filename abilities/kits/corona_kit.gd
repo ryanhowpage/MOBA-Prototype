@@ -81,7 +81,7 @@ func died(_killer) -> void:
 
 func ability_hit(t) -> void:
 	var a = Unit.pending_hit_ability
-	if not a is AbilityData or not t.is_champion or t.team == c.team:
+	if not a is AbilityData or not t.counts_as_voyager() or t.team == c.team:
 		return
 	var g: Glow = glows.get(t)
 	if g == null:
@@ -157,7 +157,7 @@ func _bot_flare(ai) -> bool:
 		return false
 	var leaving := false
 	for e in ai._visible_enemies():
-		if not e.is_champion or not z.holds(e):
+		if not e.counts_as_voyager() or not z.holds(e):
 			continue
 		var v: Vector3 = e.get("velocity") if e.get("velocity") is Vector3 else Vector3.ZERO
 		if Game.flat_dist(e.global_position + v * 0.35, c.global_position) <= z.radius + e.radius:

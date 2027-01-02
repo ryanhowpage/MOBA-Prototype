@@ -75,7 +75,7 @@ func _surface(a: AbilityData, from: Vector3) -> void:
 	var hit := false
 	for u in Game.enemies_of(c.team).duplicate():
 		if is_instance_valid(u) and u.alive and not u.is_structure and not u.is_ward and Game.flat_dist(at, u.global_position) <= a.radius + u.radius:
-			if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a) and u.is_champion:
+			if AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a) and u.counts_as_voyager():
 				hit = true
 	moment("surface" if a.key == "Q" else "breakout", a.key, null, at, {"r": a.radius})
 	_strike_pose("R")
@@ -124,7 +124,7 @@ func hold_done(a: AbilityData, _point: Vector3) -> void:
 		for u in Game.enemies_of(c.team):
 			if is_instance_valid(u) and u.alive and not u.is_structure and not u.is_ward and z.holds(u):
 				caught[u] = int(caught.get(u, 0)) + 1
-				if u.is_champion and not lucky.is_finite():
+				if u.counts_as_voyager() and not lucky.is_finite():
 					lucky = z.global_position
 		moment("blast", "W", null, z.global_position, {"r": a.radius})
 		z.finish()
@@ -225,7 +225,7 @@ func bot(ai, hp_ratio: float) -> bool:
 
 
 func _foe(ai):
-	return ai.enemy if ai._enemy_valid() and ai.enemy.is_champion and Game.can_see(c.team, ai.enemy) else null
+	return ai.enemy if ai._enemy_valid() and ai.enemy.counts_as_voyager() and Game.can_see(c.team, ai.enemy) else null
 
 
 ## Healthy, not outnumbered, and the spot isn't under an enemy tower.
@@ -283,7 +283,7 @@ func _bot_set_off(ai) -> bool:
 	var in_two := {}
 	for z in planted_charges():
 		for u in Game.enemies_of(c.team):
-			if not is_instance_valid(u) or not u.alive or not u.is_champion or not Game.can_see(c.team, u) or not z.holds(u):
+			if not is_instance_valid(u) or not u.alive or not u.counts_as_voyager() or not Game.can_see(c.team, u) or not z.holds(u):
 				continue
 			in_two[u] = int(in_two.get(u, 0)) + 1
 			if in_two[u] > 1 or z.left < 1.5 or u.hp <= AbilityRunner.scaled_damage(c, c.abilities.W):
@@ -310,7 +310,7 @@ func _bot_wall(ai) -> bool:
 		if not is_instance_valid(u) or not u.alive or u.team != c.team or u.hp > u.max_hp * 0.45:
 			continue
 		for e in Game.enemies_of(c.team):
-			if not is_instance_valid(e) or not e.alive or not e.is_champion or not Game.can_see(c.team, e):
+			if not is_instance_valid(e) or not e.alive or not e.counts_as_voyager() or not Game.can_see(c.team, e):
 				continue
 			var gap := Game.flat_dist(e.global_position, u.global_position)
 			var at: Vector3 = u.global_position.lerp(e.global_position, 0.6)

@@ -100,7 +100,7 @@ static func bolt_target(t: TrussBuild):
 		var d: float = Game.flat_dist(e.global_position, pos) - e.radius
 		if d > reach:
 			continue
-		if e.is_champion and d < best_champ_d:
+		if e.counts_as_voyager() and d < best_champ_d:
 			best_champ_d = d
 			best_champ = e
 		if d < best_d:

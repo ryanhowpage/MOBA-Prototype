@@ -3080,7 +3080,7 @@ func on_ability_hit(target) -> void:
 	_flux_hit(target)
 	_roadmap_hit(target, true)
 	if is_instance_valid(target) and data != null and data.passive != null:
-		if not target.is_champion and not (data.passive.hit_lane_and_jungle and (target is Minion or target.is_monster)):
+		if not target.counts_as_voyager() and not (data.passive.hit_lane_and_jungle and (target is Minion or target.is_monster)):
 			return
 		# Feed adds at most one charge every `cooldown` seconds (a channel
 		# beam's ticks don't fill the core at once).
@@ -3351,7 +3351,7 @@ func _fire_passive(p: PassiveData, target) -> void:
 			# Enemy champions around this one (alternate_radius when it's the alternate).
 			var r: float = p.alternate_radius if eff == p.alternate_effect and p.alternate_radius > 0.0 else p.radius
 			for e in Game.enemies_of(team):
-				if is_instance_valid(e) and e.alive and e.is_champion \
+				if is_instance_valid(e) and e.alive and e.counts_as_voyager() \
 						and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
 					e.take_damage_as(p, amt, self, p.damage_type_id())
 	if p.reveal_duration > 0.0 and t_ok:
@@ -4577,7 +4577,7 @@ func _spell_drain(target, amount: float) -> void:
 
 ## Starlight Censer: hitting an enemy an ally of ours marked heals us once.
 func _censer_heal(target) -> void:
-	if not target.is_champion or target.get("censer_until") == null or target.censer_until <= Game.match_time:
+	if not target.counts_as_voyager() or target.get("censer_until") == null or target.censer_until <= Game.match_time:
 		return
 	var by = target.censer_by
 	if by == null or not is_instance_valid(by) or by == self or by.team != team or censer_healed_has(target):
@@ -4729,7 +4729,7 @@ func _tick_slow_aura(delta: float) -> void:
 		var elapsed := float(_aura_exposure.get(e, -1.0))
 		var now := elapsed + delta if elapsed >= 0.0 else 0.0
 		var tier := mini(floori(now + 0.00001), p.slow_aura_steps)
-		if e.is_champion and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)) and Game.can_see(team, e):
+		if e.counts_as_voyager() and (elapsed < 0.0 or tier > floori(elapsed + 0.00001)) and Game.can_see(team, e):
 			Game.emit_fx("passive", self, null, {"effect": "horizon_tick_%d" % (tier + 1), "target": e})
 		_aura_exposure[e] = now
 		e.proximity_slows[self] = p.slow_pct + tier * p.slow_aura_step
@@ -5262,7 +5262,7 @@ func _enemy_within(r: float) -> bool:
 ## abilities that has it refreshes that ability's cooldown. The killing blow's
 ## source is still in Unit.pending_source while the death is announced.
 func _kill_reset_check(u, killer) -> void:
-	if killer != self or u == self or not u.is_champion or u.team == team:
+	if killer != self or u == self or not u.counts_as_voyager() or u.team == team:
 		return
 	var src = Unit.pending_source
 	if not (src is AbilityData and src.kill_reset) and Unit.pending_hit_ability is AbilityData:
@@ -5343,7 +5343,7 @@ func _flux_hit(target) -> void:
 	var p: PassiveData = data.passive if data != null else null
 	if p == null or p.trigger != "flux" or puppet or not alive:
 		return
-	if target == null or not is_instance_valid(target) or not target.alive or not target.is_champion or target.team == team:
+	if target == null or not is_instance_valid(target) or not target.alive or not target.counts_as_voyager() or target.team == team:
 		return
 	var full := maxi(p.count, 1)
 	if passive_stacks >= full and _flux_counted != _cast_serial:
@@ -5425,7 +5425,7 @@ func _bounce_target(from: Vector3, r: float, skip: Array):
 		var d := Game.flat_dist(from, e.global_position)
 		if d > r + e.radius:
 			continue
-		var score := d - (100.0 if e.is_champion else 0.0)
+		var score := d - (100.0 if e.counts_as_voyager() else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e

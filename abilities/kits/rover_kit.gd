@@ -33,11 +33,11 @@ func bot(ai, hp_ratio: float) -> bool:
 				or Game.flat_dist(u.global_position, c.global_position) > a.cast_range + a.radius * 0.5:
 			continue
 		for e in ai._visible_enemies():
-			if e.is_champion and Game.flat_dist(e.global_position, u.global_position) <= 7.0 \
+			if e.counts_as_voyager() and Game.flat_dist(e.global_position, u.global_position) <= 7.0 \
 					and u.velocity.normalized().dot(e.global_position.direction_to(u.global_position)) > 0.2:
 				return c.cast("W", u.global_position + u.velocity * 0.4)
 	var hook: AbilityData = c.abilities["E"]
-	if c.can_cast("E") and c.mana >= a.mana_cost + hook.mana_cost and ai._enemy_valid() and ai.enemy.is_champion and hp_ratio > 0.45 \
+	if c.can_cast("E") and c.mana >= a.mana_cost + hook.mana_cost and ai._enemy_valid() and ai.enemy.counts_as_voyager() and hp_ratio > 0.45 \
 			and ai._numbers_advantage() >= 0 and not ai._in_enemy_tower_range(ai.enemy.global_position, 0.0):
 		var far := Game.flat_dist(c.global_position, ai.enemy.global_position)
 		if far > 2.5 and far <= hook.cast_range and c.cast("W", c.global_position):

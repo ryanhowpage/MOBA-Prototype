@@ -113,7 +113,7 @@ func _bot_hedge(ai) -> bool:
 ## The ranged enemy Voyager that is after `u`, or null.
 func _shooter_at(ai, u: Champion):
 	for e in ai._visible_enemies():
-		if e.is_champion and e.attack_range > 3.5 and (e.attack_target == u or (u.last_hit_by == e and Game.match_time - u.last_hit_at < 1.5)) \
+		if e.counts_as_voyager() and e.attack_range > 3.5 and (e.attack_target == u or (u.last_hit_by == e and Game.match_time - u.last_hit_at < 1.5)) \
 				and Game.flat_dist(e.global_position, u.global_position) <= e.attack_range + 3.0:
 			return e
 	return null
@@ -249,7 +249,7 @@ class Hedge extends KitZone:
 			return
 		_caught[u] = time
 		if u.team == team:
-			if weave.move_speed_pct > 0.0 and u.is_champion:
+			if weave.move_speed_pct > 0.0 and u.counts_as_voyager():
 				u.apply_haste(weave.move_speed_pct, 0.0, weave.buff_duration)
 			return
 		if not u.targetable or not u.is_proc_target() or (u is Champion and u.ghost_time > 0.0):

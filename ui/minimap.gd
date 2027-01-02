@@ -283,6 +283,8 @@ func _still_state() -> Array:
 			jammer.captured, jammer.progress, jammer.team, jammer.position])
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		out.append(_ruin_shows(ruin))
+	if Game.holdout != null:
+		out.append(Game.holdout.trick().minimap_marks())
 	return out
 
 
@@ -407,6 +409,11 @@ func _draw_places(scale_x: float, pits: Dictionary) -> void:
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		if _ruin_shows(ruin):
 			_still.draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
+	if Game.holdout != null:
+		for mark: Array in Game.holdout.trick().minimap_marks():
+			var r := Rect2(to_map(mark[0]) - Vector2(3.5, 3.5), Vector2(7, 7))
+			_still.draw_rect(r, mark[1] if mark[2] else Color(mark[1], 0.25))
+			_still.draw_rect(r, Color(mark[1], 0.9), false, 1.0)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})
@@ -439,6 +446,9 @@ func _draw_marks() -> void:
 			champs.append(u)
 			continue
 		if u is SupplyPod or (u is SiegeWalker and champ is NetChampion):
+			continue
+		if Game.holdout != null and u.is_monster and _visible(u):
+			_holdout_foe(u)
 			continue
 		if u.is_monster or not _visible(u):
 			continue
@@ -635,3 +645,13 @@ func _draw_sweep() -> void:
 	for i in 6:
 		var a := 0.22 * (1.0 - i / 6.0)
 		draw_line(Vector2(x - i * 3.0, 0), Vector2(x - i * 3.0, size.y), Color(DarkRelay.UI_LINE, a), 2.0)
+
+
+## Holdout: a boss is a large diamond, a Raider or flying drone a larger dot.
+func _holdout_foe(u) -> void:
+	var p := to_map(u.global_position)
+	var col := Game.team_color(u.team).lightened(0.15)
+	if u == Game.holdout.boss:
+		_diamond(self, p, 8.0, col)
+	else:
+		DrawShapes.circle(self, p, 3.2, col)

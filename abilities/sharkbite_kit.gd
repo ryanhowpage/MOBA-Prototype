@@ -38,14 +38,14 @@ func ready_to_surface(c) -> bool:
 func combat(c, other) -> void:
 	if not is_instance_valid(other) or c.team == other.team:
 		return
-	if other.is_champion or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target()):
+	if other.counts_as_voyager() or (float(c.data.passive.shark_rules.get("any_combat", 0)) > 0.0 and other.is_proc_target()):
 		combat_at = Game.match_time
 
 ## While riding Jarvis, each hit on an enemy Voyager refills the ride to full.
 func hit_landed(c, target) -> void:
 	if c.shark_form != "jarvis" or not c.alive or float(c.data.passive.shark_rules.get("hit_refresh", 0)) <= 0.0:
 		return
-	if not is_instance_valid(target) or target.team == c.team or not target.is_champion or not target.is_proc_target():
+	if not is_instance_valid(target) or target.team == c.team or not target.counts_as_voyager() or not target.is_proc_target():
 		return
 	ride_left = c.passive_value("duration")
 	bar = 100.0
@@ -162,7 +162,7 @@ static func bite_target(c, point: Vector3, radius: float):
 	var best = null
 	var distance := INF
 	for u in nearby(c, c.global_position, radius):
-		if not u.is_champion or not Game.can_see(c.team, u):
+		if not u.counts_as_voyager() or not Game.can_see(c.team, u):
 			continue
 		var d := Game.flat_dist(point, u.global_position)
 		if d < distance:
@@ -171,7 +171,7 @@ static func bite_target(c, point: Vector3, radius: float):
 	return best
 
 func mark(c, u, n: int) -> void:
-	if is_instance_valid(u) and u.alive and u.is_champion and c.team != u.team:
+	if is_instance_valid(u) and u.alive and u.counts_as_voyager() and c.team != u.team:
 		var total := StackMarks.add(c, u, n, c.data.passive.count, c.data.passive.stack_duration)
 		fx(c, "mark", u, {"n": total, "dur": c.data.passive.stack_duration})
 
@@ -185,7 +185,7 @@ func cash_hit(c, u, a: AbilityData) -> int:
 	var damage := AbilityRunner.scaled_damage(c, a)
 	if _resolve_parry(c, u, a, damage):
 		return 0
-	var n := StackMarks.consume(c, u) if u.is_champion else 0
+	var n := StackMarks.consume(c, u) if u.counts_as_voyager() else 0
 	if n > 0:
 		var p: PassiveData = c.data.passive
 		damage += n * p.amount_for(c)
@@ -271,7 +271,7 @@ func hop_land(c, a: AbilityData, dir: Vector3, bounce: bool, credit: Dictionary)
 		if _resolve_parry(c, u, a, damage):
 			continue
 		touched = true
-		var earned: float = rules.ability_voyager if u.is_champion else rules.ability_other
+		var earned: float = rules.ability_voyager if u.counts_as_voyager() else rules.ability_other
 		if earned > float(credit.gain) and c.shark_form == "sharkbite" and spent_left <= 0.0:
 			gain_amount(c, earned - float(credit.gain))
 			credit.gain = earned
@@ -315,12 +315,12 @@ func shot_hit(c, target, a: AbilityData, damage: float, point: Vector3) -> void:
 		quarry = target
 		trail_left = a.duration
 	else:
-		gain(c, "ability_voyager" if target.is_champion else "ability_other")
+		gain(c, "ability_voyager" if target.counts_as_voyager() else "ability_other")
 		stick(c, target, point, a.duration)
 	AbilityRunner.hit(c, target, damage, a)
 
 func attack_landed(c, u) -> void:
-	gain(c, "attack_voyager" if u.is_champion else "attack_other")
+	gain(c, "attack_voyager" if u.counts_as_voyager() else "attack_other")
 	# Structures and wards don't use up the lunge.
 	if lunge_left <= 0.0 or not u.is_proc_target():
 		return
@@ -330,7 +330,7 @@ func attack_landed(c, u) -> void:
 		c.start_dash(destination(c, u.global_position, a.cast_range), 18.0)
 	if u.alive:
 		mark(c, u, int(a.residue_gain))
-		gain(c, "ability_voyager" if u.is_champion else "ability_other")
+		gain(c, "ability_voyager" if u.counts_as_voyager() else "ability_other")
 		AbilityRunner.hit(c, u, AbilityRunner.scaled_damage(c, a), a)
 
 func move_mult(c) -> float:
@@ -379,7 +379,7 @@ func bot_cast(c, enemy, hp_ratio: float) -> bool:
 			var score := -1
 			var a: AbilityData = options.R
 			for u in nearby(c, c.global_position, a.cast_range):
-				if not u.is_champion or not Game.can_see(c.team, u):
+				if not u.counts_as_voyager() or not Game.can_see(c.team, u):
 					continue
 				var n := StackMarks.count(c, u)
 				var p: PassiveData = c.data.passive
@@ -403,7 +403,7 @@ func bot_cast(c, enemy, hp_ratio: float) -> bool:
 		return false
 	if hp_ratio < 0.35:
 		return escape_cast(c, c.spawn_point)
-	if enemy.is_champion and enemy.hp < enemy.max_hp * 0.6 and bar >= 50.0 and dist <= c.abilities.R.cast_range and c.cast("R", pos):
+	if enemy.counts_as_voyager() and enemy.hp < enemy.max_hp * 0.6 and bar >= 50.0 and dist <= c.abilities.R.cast_range and c.cast("R", pos):
 		return true
 	if dist >= 3.0 and dist <= 6.0 and c.cast("W", pos):
 		return true

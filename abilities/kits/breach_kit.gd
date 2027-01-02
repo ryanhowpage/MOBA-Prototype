@@ -344,7 +344,7 @@ func bot_urgent(ai) -> bool:
 		return false
 	for e in ai._visible_enemies():
 		var off: Vector3 = e.global_position - c.global_position
-		if e.is_champion and off.dot(door.dir) > 0.0 and off.length() <= door.radius + a.num("shove_range") and off.normalized().dot(door.dir) > 0.6:
+		if e.counts_as_voyager() and off.dot(door.dir) > 0.0 and off.length() <= door.radius + a.num("shove_range") and off.normalized().dot(door.dir) > 0.6:
 			return c.cast("E", e.global_position)
 	return false
 
@@ -352,7 +352,7 @@ func bot_urgent(ai) -> bool:
 ## Breaching Charge waits for a run-up, unless there is no room left for one or
 ## it would finish somebody.
 func bot_keeps(ai, key: String) -> bool:
-	return key == "Q" and shown < STEPS * 0.6 and ai._enemy_valid() and ai.enemy.is_champion and ai.enemy.hp > ai.enemy.max_hp * 0.25 \
+	return key == "Q" and shown < STEPS * 0.6 and ai._enemy_valid() and ai.enemy.counts_as_voyager() and ai.enemy.hp > ai.enemy.max_hp * 0.25 \
 			and Game.flat_dist(c.global_position, ai.enemy.global_position) > 3.5
 
 
@@ -362,7 +362,7 @@ func bot(ai, hp_ratio: float) -> bool:
 
 ## Where the ram would end: near friends, or under a tower of theirs.
 func _bot_breach(ai, hp_ratio: float) -> bool:
-	if hp_ratio < 0.35 or not c.can_cast("R") or not ai._enemy_valid() or not ai.enemy.is_champion:
+	if hp_ratio < 0.35 or not c.can_cast("R") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager():
 		return false
 	var a: AbilityData = c.abilities["R"]
 	var from := c.global_position
@@ -387,7 +387,7 @@ func _bot_breach(ai, hp_ratio: float) -> bool:
 func _bot_brace(ai) -> bool:
 	var coming: bool = ai._shot_incoming(7.0)
 	for e in ai._visible_enemies():
-		if not e.is_champion or e.attack_range < 3.0 and not coming or Game.flat_dist(e.global_position, c.global_position) > 11.0:
+		if not e.counts_as_voyager() or e.attack_range < 3.0 and not coming or Game.flat_dist(e.global_position, c.global_position) > 11.0:
 			continue
 		var to: Vector3 = c.global_position.direction_to(e.global_position)
 		var at_me: bool = coming or e.attack_target == c or (c.last_hit_by == e and Game.match_time - c.last_hit_taken_at < 1.0)
@@ -401,7 +401,7 @@ func _bot_brace(ai) -> bool:
 
 ## He starts his walk to a fight from far out and keeps it straight.
 func _bot_run_up(ai, hp_ratio: float) -> bool:
-	if shown >= STEPS * 0.6 or hp_ratio < 0.5 or not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.is_champion or c.is_slowed():
+	if shown >= STEPS * 0.6 or hp_ratio < 0.5 or not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager() or c.is_slowed():
 		return false
 	var at: Vector3 = ai.enemy.global_position
 	var d := Game.flat_dist(c.global_position, at)

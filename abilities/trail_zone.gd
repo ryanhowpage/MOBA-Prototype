@@ -114,7 +114,7 @@ func _tick() -> void:
 				Unit.pending_source = ability
 			var dealt: float = e.take_damage(dps * TICK, src, damage_type)
 			Unit.pending_source = was_source
-			if dealt > 0.0 and ability != null and ability.refund_on_kill > 0.0 and e.is_champion and e.alive and is_instance_valid(src):
+			if dealt > 0.0 and ability != null and ability.refund_on_kill > 0.0 and e.counts_as_voyager() and e.alive and is_instance_valid(src):
 				src.watch_refund(e, ability, 3.0)
 
 

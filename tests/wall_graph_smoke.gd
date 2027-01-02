@@ -19,6 +19,7 @@ func _check_maps() -> void:
 		return
 	LaneWalls._rebuild_graphs = true
 	_warm_up_maps()
+	_check_holdout()
 	LaneWalls._rebuild_graphs = false
 	LaneWalls._graph_cache.clear()
 	get_tree().quit(1 if _failures > 0 else 0)
@@ -30,6 +31,24 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	if LaneWalls._graph_cache.is_empty():
 		push_error("No wall graph built for " + map)
 		_failures += 1
+	_compare(map)
+
+
+## Holdout's maps: each place their doors can be has walls of its own.
+func _check_holdout() -> void:
+	for m in HoldoutRules.get_rules().maps:
+		if not m.built():
+			continue
+		LaneWalls._graph_cache.clear()
+		Game.map_id = m.map_id()
+		var world := Node3D.new()
+		add_child(world)
+		HoldoutMap.build(world, m, HoldoutRules.get_rules().reactor)
+		_compare(m.map_id())
+		world.queue_free()
+
+
+func _compare(map: String) -> void:
 	for key in LaneWalls._graph_cache:
 		var fresh: LaneWallGraph = LaneWalls._graph_cache[key]
 		var path := LaneWallGraph.path_for(key)

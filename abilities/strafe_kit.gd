@@ -47,7 +47,7 @@ static func landed(c, t, gun: String, true_shot: bool) -> void:
 	var p: PassiveData = c.data.passive
 	if c.timed_stats.has("hot_mags"):
 		c.cooldowns.Q = maxf(0.0, c.cooldowns.Q - c.abilities.W.slide_refund)
-	if t.is_champion:
+	if t.counts_as_voyager():
 		c.strafe_voyager_hit = Game.match_time
 		if Game.match_time <= c.strafe_slide_end + p.tally_window and Game.match_time >= c.strafe_slide_ready:
 			c.strafe_slide_ready = Game.match_time + c.passive_value("slide_tally_cd")
@@ -95,7 +95,7 @@ static func moving_target(c):
 	var best = null
 	var nearest := INF
 	for t in Game.visible_enemies_of(c.team):
-		if not t.is_champion or not c.in_attack_range(t):
+		if not t.counts_as_voyager() or not c.in_attack_range(t):
 			continue
 		var dist := Game.flat_dist(c.global_position, t.global_position)
 		if dist < nearest:

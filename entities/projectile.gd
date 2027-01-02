@@ -294,14 +294,15 @@ func _process(delta: float) -> void:
 
 ## A tower bolt at the ramp cap: hits the other enemy Voyagers, pets and
 ## minions within splash_radius of the target for splash_share of its damage
-## (structures, wards and monsters are left out).
+## (structures, wards and monsters are left out; in Holdout the monsters are
+## the enemy).
 func _splash(src) -> void:
 	if src == null or splash_share <= 0.0:
 		return
 	var at: Vector3 = target.global_position
 	var team: int = src.team
 	for u in Game.enemies_of(team):
-		if u == target or u.is_structure or u.is_ward or u.is_monster or u.team == Game.TEAM_NEUTRAL:
+		if u == target or u.is_structure or u.is_ward or (u.is_monster and Game.holdout == null) or u.team == Game.TEAM_NEUTRAL:
 			continue
 		if Game.flat_dist(at, u.global_position) > splash_radius + u.radius:
 			continue

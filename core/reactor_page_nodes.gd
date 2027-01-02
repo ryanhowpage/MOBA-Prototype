@@ -11,7 +11,7 @@ const REPAIR_DELAY := 5.0
 
 
 static func _enemy_voyager(champ, other) -> bool:
-	return is_instance_valid(other) and other.is_champion and other.team != champ.team
+	return is_instance_valid(other) and other.counts_as_voyager() and other.team != champ.team
 
 
 # Inventory's roaming timer also resets on PvE. Repair Drone is Voyager combat only.
@@ -115,7 +115,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 	if ReactorPage.has(src, "brawler") and Game.flat_dist(src.global_position, target.global_position) <= ReactorPage.value(src, "brawler", "range"):
 		mult *= 1.0 + ReactorPage.value(src, "brawler", "bonus_pct")
 	# The HP threshold is fixed. Only the damage bonus scales with points.
-	if ReactorPage.has(src, "finisher") and target.is_champion and target.hp < target.max_hp * ReactorPage.raw("finisher", "hp_below"):
+	if ReactorPage.has(src, "finisher") and target.counts_as_voyager() and target.hp < target.max_hp * ReactorPage.raw("finisher", "hp_below"):
 		mult *= 1.0 + ReactorPage.value(src, "finisher", "bonus_pct")
 	if ReactorPage.has(src, "siege_rounds") and _siege_target(target):
 		mult *= 1.0 + ReactorPage.value(src, "siege_rounds", "bonus_pct")

@@ -103,7 +103,7 @@ func _landed(what: String, unit, at: Vector3, info: Dictionary) -> void:
 	z.kind = "scorch"
 	z.radius = info.ability.radius
 	for u in Game.enemies_of(c.team):
-		if u.is_champion and u.alive and z.radius + u.radius >= Game.flat_dist(at, u.global_position):
+		if u.counts_as_voyager() and u.alive and z.radius + u.radius >= Game.flat_dist(at, u.global_position):
 			z.caught = u
 	z.place(c, at, pnum("scorch"))
 
@@ -184,7 +184,7 @@ func _bot_through_scorch(ai) -> bool:
 ## With a flare about to land near them, keeps the bolt for its mark and
 ## attacks meanwhile.
 func _bot_wait_for_flare(ai, hp_ratio: float) -> bool:
-	if hp_ratio < 0.45 or not c.can_cast("W") or not ai._enemy_valid() or not ai.enemy.is_champion or not c.in_attack_range(ai.enemy):
+	if hp_ratio < 0.45 or not c.can_cast("W") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager() or not c.in_attack_range(ai.enemy):
 		return false
 	for z in c.get_parent().get_children():
 		if z is AreaEffect and z.caster == c and not z.visual_only and not z._fired and z.ability != null and z.ability.key == "Q" \

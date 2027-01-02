@@ -156,7 +156,7 @@ func bot_urgent(ai) -> bool:
 	var near := 0
 	var weak := false
 	for e in ai._visible_enemies():
-		if e.is_champion and e.targetable and in_front(e, c.global_position, door.dir, door.radius, a.num("reach")):
+		if e.counts_as_voyager() and e.targetable and in_front(e, c.global_position, door.dir, door.radius, a.num("reach")):
 			near += 1
 			weak = weak or e.hp < e.max_hp * 0.25
 	# Held shut as long as it helps, thrown open in their faces at the end.
@@ -203,7 +203,7 @@ func _bot_shut(ai) -> bool:
 	if shut() or not c.can_cast("R"):
 		return false
 	var here := c.global_position
-	var foes: Array = ai._visible_enemies().filter(func(e) -> bool: return e.is_champion and Game.flat_dist(e.global_position, here) <= 10.0)
+	var foes: Array = ai._visible_enemies().filter(func(e) -> bool: return e.counts_as_voyager() and Game.flat_dist(e.global_position, here) <= 10.0)
 	var most := 0
 	var at := Vector3.ZERO
 	for e in foes:

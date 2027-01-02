@@ -301,7 +301,7 @@ func _big_hit_coming(ai) -> bool:
 
 
 func bot(ai, hp_ratio: float) -> bool:
-	if ai._ability_delay > 0.0 or not ai._enemy_valid() or not ai.enemy.is_champion or not ai._tower_attack_safe(ai.enemy, hp_ratio):
+	if ai._ability_delay > 0.0 or not ai._enemy_valid() or not ai.enemy.counts_as_voyager() or not ai._tower_attack_safe(ai.enemy, hp_ratio):
 		return false
 	var e = ai.enemy
 	var dist := Game.flat_dist(c.global_position, e.global_position)

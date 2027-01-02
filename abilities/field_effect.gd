@@ -80,7 +80,7 @@ func _tick() -> void:
 		var parried: bool = dps > 0.0 and e.can_parry_hit(src)
 		var affects_enemy: bool = dps > 0.0 or ability.slow_pct > 0.0 or ability.stun_duration > 0.0 \
 				or ability.silence_duration > 0.0 or ability.ground_duration > 0.0 \
-				or (e.is_champion and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
+				or (e.counts_as_voyager() and (ability.heal_cut_pct > 0.0 or ability.zone_cut_pct > 0.0))
 		if not parried and can_proc and affects_enemy and Game.synergies != null and not _stunned.has(e):
 			Game.synergies.on_ability_hit(src, e, ability)
 		if dps > 0.0:
@@ -104,7 +104,7 @@ func _tick() -> void:
 				ReactorPage.on_ability_hit(src, e, ability, dealt)
 		if not can_proc:
 			continue
-		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.is_champion:
+		if dps <= 0.0 and ability.heal_cut_pct > 0.0 and e.counts_as_voyager():
 			# A damage-free field that only wounds (Quarantine Field).
 			e.apply_wounds(ability.heal_cut_pct, maxf(ability.heal_cut_duration, TICK + 0.1))
 		if ability.slow_pct > 0.0:

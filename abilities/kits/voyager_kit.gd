@@ -508,7 +508,7 @@ func bot_keeps(_ai, _key: String) -> bool:
 ## Enemy Voyagers the bot can see and hit within `r` of it, nearest first.
 func bot_foes(ai, r: float) -> Array:
 	var out: Array = ai._visible_enemies().filter(func(u) -> bool:
-		return u.is_champion and u.alive and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r + u.radius)
+		return u.counts_as_voyager() and u.alive and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r + u.radius)
 	out.sort_custom(func(x, y) -> bool: return Game.flat_dist(c.global_position, x.global_position) < Game.flat_dist(c.global_position, y.global_position))
 	return out
 

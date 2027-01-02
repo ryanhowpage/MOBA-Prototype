@@ -37,12 +37,12 @@ func bot_support(ai) -> bool:
 	var best: Champion = null
 	var most := 0.0
 	for u in Game.voyagers:
-		if not is_instance_valid(u) or not u.alive or not u.is_champion or u.team != c.team or u == c or u.in_stasis() \
+		if not is_instance_valid(u) or not u.alive or not u.counts_as_voyager() or u.team != c.team or u == c or u.in_stasis() \
 				or Game.flat_dist(u.global_position, c.global_position) > a.cast_range:
 			continue
 		var after := 0
 		for e in ai._visible_enemies():
-			after += int(e.is_champion and e.attack_target == u)
+			after += int(e.counts_as_voyager() and e.attack_target == u)
 		if after == 0 and not ai._under_fire(u):
 			continue
 		var share: float = u.hp / u.max_hp

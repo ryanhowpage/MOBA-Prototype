@@ -129,7 +129,7 @@ static func toward_enemy(c, dir: Vector3) -> bool:
 	var nearest = null
 	var distance := 10.0
 	for e in Game.visible_enemies_of(c.team):
-		if not e.is_champion or not e.alive:
+		if not e.counts_as_voyager() or not e.alive:
 			continue
 		var d := Game.flat_dist(c.global_position, e.global_position)
 		if d <= distance:
@@ -143,7 +143,7 @@ static func swing_aim(c, a: AbilityData):
 	var best = null
 	var best_count := 0
 	for primary in nearby:
-		if not primary.is_champion:
+		if not primary.counts_as_voyager():
 			continue
 		var aim: Vector3 = c.global_position.direction_to(primary.global_position)
 		var count := 0

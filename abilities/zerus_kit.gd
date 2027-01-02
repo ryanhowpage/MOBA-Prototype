@@ -38,7 +38,7 @@ func add_mark(c, target, amount: int) -> void:
 func targets(c) -> Array:
 	var result := []
 	for u in Game.enemies_of(c.team):
-		if u.is_champion or u.is_monster or u is Minion:
+		if u.counts_as_voyager() or u.is_monster or u is Minion:
 			result.append(u)
 	return result
 
@@ -223,7 +223,7 @@ func lethal(c, u, a: AbilityData, n: int) -> bool:
 		return false
 	var damage: float = u.preview_damage(crystal_damage(c, u, a, n) + c.amplify_bonus(), c, Unit.DMG_ENERGY)
 	var after: float = u.hp - maxf(0.0, damage - u.shield)
-	return after <= 0.0 or (u.is_champion and n >= a.execute_stacks and after <= u.max_hp * c.abilities.R.execute_threshold)
+	return after <= 0.0 or (u.counts_as_voyager() and n >= a.execute_stacks and after <= u.max_hp * c.abilities.R.execute_threshold)
 
 func resolve(c, a: AbilityData, pos: Vector3) -> void:
 	match a.kind:
@@ -258,7 +258,7 @@ func unit_died(c, victim, killer) -> void:
 			c.targetable = true
 	if tether.get("target") == victim:
 		tether.clear()
-	if victim.is_champion and is_instance_valid(killer) and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0):
+	if victim.counts_as_voyager() and is_instance_valid(killer) and killer.team == c.team and Game.match_time <= assists.get(victim, -1.0):
 		var cds: Dictionary = c.cooldowns if c.zerus_form == "condensed" else c.inactive_cooldowns
 		var a := condensed_e(c)
 		cds.E = maxf(0.0, cds.E - c.cooldown_after_haste(a) * a.refund_on_kill)
@@ -341,10 +341,11 @@ func tick(c, delta: float) -> void:
 		AbilityRunner.hit(c, u, crystal_damage(c, u, shell.a, shell.n), shell.a)
 		# The execute counts as a lethal hit: a target Shimmer just saved (veiled) is
 		# left alone, and Shimmer gets its chance to save the target from the execute.
-		if not parried and u.alive and u.targetable and u.is_champion and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold \
+		if not parried and u.alive and u.targetable and u.counts_as_voyager() and shell.n >= shell.a.execute_stacks and u.hp <= u.max_hp * c.abilities.R.execute_threshold \
 				and not u._on_lethal(c):
 			Game.emit_fx("passive", c, u.global_position, {"effect": "execute", "target": u})
-			u.recap.executed = true
+			if u is Champion:
+				u.recap.executed = true
 			u.die(c)
 	for u in assists.keys():
 		if not is_instance_valid(u) or Game.match_time > assists[u]:
@@ -354,7 +355,7 @@ func bot_should_crystallize(c) -> bool:
 	var a := condensed_e(c)
 	var heavy_voyagers := 0
 	for t in targets(c):
-		if not t.is_champion:
+		if not t.counts_as_voyager():
 			continue
 		var n := stacks(t)
 		if n < a.shell_min_stacks or Game.flat_dist(c.global_position, t.global_position) > a.radius or not Game.can_see(c.team, t):
@@ -372,16 +373,16 @@ func bot_cast(c, enemy) -> bool:
 		return false
 	var d := Game.flat_dist(c.global_position, enemy.global_position)
 	if c.zerus_form == "shroud":
-		if enemy.is_champion and c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
+		if enemy.counts_as_voyager() and c.ranks.E > 0 and c.inactive_cooldowns.E <= 0 and c.mana >= condensed_e(c).mana_cost and bot_should_crystallize(c) and c.cast("R", enemy.global_position):
 			return true
 		for f in fields:
 			if Game.flat_dist(c.global_position, f.pos) <= c.abilities.E.radius:
 				for t in targets(c):
-					if t.is_champion and Game.can_see(c.team, t) and Game.flat_dist(f.pos, t.global_position) <= f.a.radius and c.cast("E", t.global_position):
+					if t.counts_as_voyager() and Game.can_see(c.team, t) and Game.flat_dist(f.pos, t.global_position) <= f.a.radius and c.cast("E", t.global_position):
 						return true
 		if enemy is Minion and c.mana < c.max_mana * 0.5:
 			for t in targets(c):
-				if t.is_champion and Game.can_see(c.team, t) and Game.flat_dist(c.global_position, t.global_position) <= 12.0:
+				if t.counts_as_voyager() and Game.can_see(c.team, t) and Game.flat_dist(c.global_position, t.global_position) <= 12.0:
 					return false
 		for key in ["Q", "W"]:
 			if d <= c.abilities[key].cast_range and c.cast(key, enemy.global_position):
@@ -396,9 +397,9 @@ func bot_cast(c, enemy) -> bool:
 				continue
 			if dist <= c.abilities.Q.cast_range and (most == null or stacks(t) > stacks(most)):
 				most = t
-		if enemy.is_champion and d <= c.abilities.Q.cast_range and (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
+		if enemy.counts_as_voyager() and d <= c.abilities.Q.cast_range and (reset_ready or (c.cooldowns.Q > 0 and c.cooldowns.W > 0 and c.cooldowns.E > 0)) and c.cast("R", c.global_position):
 			return true
-		if enemy.is_champion and d <= c.abilities.Q.cast_range:
+		if enemy.counts_as_voyager() and d <= c.abilities.Q.cast_range:
 			most = enemy
 		if most != null and c.cast("Q", most.global_position):
 			return true

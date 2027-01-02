@@ -93,7 +93,7 @@ func bot_hurry() -> bool:
 
 ## Bends Ram after a target that steps out of its way.
 func bot_urgent(ai) -> bool:
-	if not bot_hurry() or not c.can_cast("E") or not ai._enemy_valid() or not ai.enemy.is_champion:
+	if not bot_hurry() or not c.can_cast("E") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager():
 		return false
 	var rest := Game.flat_dist(c.global_position, c._dash_target)
 	if rest < 1.0:
@@ -106,7 +106,7 @@ func bot_urgent(ai) -> bool:
 
 ## Drags whoever Provoke holds back toward his own side.
 func bot(ai, _hp_ratio: float) -> bool:
-	if not c.can_cast("E") or c.dashing or not provoked().any(func(u): return u.is_champion):
+	if not c.can_cast("E") or c.dashing or not provoked().any(func(u): return u.counts_as_voyager()):
 		return false
 	var home := c.spawn_point
 	for u in Game.voyagers:

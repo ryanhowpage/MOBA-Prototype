@@ -53,7 +53,7 @@ static func tick(c, delta: float) -> void:
 		var r: float = c.passive_value("tithe_radius")
 		var pct: float = c.passive_value("tithe_pct")
 		for e in Game.enemies_of(c.team):
-			if is_instance_valid(e) and e.alive and e.is_champion and e.has_method("add_heal_cut") \
+			if is_instance_valid(e) and e.alive and e.counts_as_voyager() and e.has_method("add_heal_cut") \
 					and Game.flat_dist(c.global_position, e.global_position) <= r + e.radius:
 				e.add_heal_cut(tithe_key(c), pct, TICK + 0.15, c, true, true)
 	c.roche_payout_left -= delta
@@ -130,7 +130,7 @@ static func execute(c, a: AbilityData, point: Vector3, _dir: Vector3) -> void:
 					continue
 				if Game.flat_dist(at, e.global_position) > a.radius + e.radius:
 					continue
-				if e.is_champion and e.shield > 0.0 and not e.can_parry_hit(c):
+				if e.counts_as_voyager() and e.shield > 0.0 and not e.can_parry_hit(c):
 					var cut := minf(e.shield, shatter)
 					e.shield -= cut
 					Game.emit_fx("passive", c, e.global_position, {"effect": "shatter", "target": e, "amount": cut})

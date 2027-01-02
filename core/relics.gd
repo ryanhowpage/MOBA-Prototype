@@ -118,7 +118,7 @@ static func on_ally_spell(caster) -> void:
 
 ## Bastion Field: `src` crowd-controlled `target`. Counts against enemy Voyagers only.
 static func on_cc(src, target) -> void:
-	if target != null and is_instance_valid(target) and target.is_champion and src != null \
+	if target != null and is_instance_valid(target) and target.counts_as_voyager() and src != null \
 			and is_instance_valid(src) and src.get("team") != target.team:
 		_bastion_field(src)
 
@@ -150,7 +150,7 @@ static func _bastion_field(champ) -> void:
 static func _phase_opener(champ, target, dealt: float) -> void:
 	var t := _tier_of(champ, "phase_drive")
 	if t <= 0 or dealt <= 0.0 or target == null or not is_instance_valid(target) \
-			or not target.is_champion or target.team == champ.team:
+			or not target.counts_as_voyager() or target.team == champ.team:
 		return
 	var r: RelicData = champ.relic
 	var last := float(champ.get_meta("phase_combat_at", -INF))

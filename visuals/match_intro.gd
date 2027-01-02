@@ -123,6 +123,9 @@ func _exit_tree() -> void:
 ## The base of another team, or the middle of the map. From the map itself:
 ## online the buildings may not have arrived yet.
 func _start_point() -> Vector3:
+	# Holdout has no second base: from where the enemies land to the Core.
+	if Game.holdout != null and not Game.map_info.get("landings", []).is_empty():
+		return Game.map_info.landings[0][2] * Vector3(1, 0, 1)
 	for t in Game.teams():
 		var base = Game.map_info.get(t)
 		if t != Game.player.team and base is Dictionary and base.get("fountain") is Vector3:

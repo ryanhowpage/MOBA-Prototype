@@ -75,7 +75,7 @@ static func focus_target(c, point: Vector3):
 	var distance := INF
 	var r := radius(c)
 	for u in Game.visible_enemies_near(c.team, c.global_position, r):
-		if u.is_champion and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r:
+		if u.counts_as_voyager() and u.targetable and Game.flat_dist(c.global_position, u.global_position) <= r:
 			var d := Game.flat_dist(point, u.global_position)
 			if d < distance:
 				best = u

@@ -75,6 +75,9 @@ class Actor extends Node3D:
 	var healed := 0.0
 	var grow_time := 0.0
 
+	func counts_as_voyager() -> bool:
+		return is_champion
+
 	func heal(amount: float, _source) -> void:
 		healed += amount
 

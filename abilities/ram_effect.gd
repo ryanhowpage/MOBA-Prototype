@@ -50,7 +50,7 @@ func _sweep() -> void:
 		_hit[e] = true
 		if not AbilityRunner.hit(caster, e, damage, ability):
 			continue
-		if ability != null and ability.refund_on_kill > 0.0 and e.is_champion and caster.has_method("watch_refund"):
+		if ability != null and ability.refund_on_kill > 0.0 and e.counts_as_voyager() and caster.has_method("watch_refund"):
 			# Salvage Cutter: a Voyager it hit dying soon after, to anyone, refunds it.
 			caster.watch_refund(e, ability, 3.0)
 		if not e.alive or ability == null or ability.knockback <= 0.0:

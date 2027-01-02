@@ -135,7 +135,7 @@ func _tick() -> void:
 		if not touches(u):
 			continue
 		if u.team == team:
-			if not u.is_champion:
+			if not u.counts_as_voyager():
 				continue
 			if ally_damage_cut > 0.0:
 				u.apply_damage_cut(ally_damage_cut, TICK + 0.2)
@@ -160,7 +160,7 @@ func _tick() -> void:
 					_touched[u] = true
 					if src != null:
 						u.mark_cc(src, slow_linger, false)
-			if src != null and u.is_champion:
+			if src != null and u.counts_as_voyager():
 				RouteToll.try_toll(src, u)
 	if burst_damage > 0.0 and not _burst_done and _time >= burst_delay:
 		_burst_done = true

@@ -188,13 +188,13 @@ func _on_hit(c, target, a: AbilityData) -> void:
 	var b: Dictionary
 	var follower
 	var follow_ability: String
-	if a.display_name in ["Safety Tether", "Momentum Shot"] and target.is_champion:
+	if a.display_name in ["Safety Tether", "Momentum Shot"] and target.counts_as_voyager():
 		b = _bond("trust_your_gut", c)
 		if b.is_empty() or c != b.a:
 			return
 		follower = b.b
 		follow_ability = "Comms Burst"
-	elif a.display_name == "Provoke" and target.is_champion:
+	elif a.display_name == "Provoke" and target.counts_as_voyager():
 		b = _bond("stowed_in_the_hold", c)
 		if b.is_empty() or c != b.a:
 			return
@@ -213,7 +213,7 @@ func _on_hit(c, target, a: AbilityData) -> void:
 
 static func core_drill_stun(c, target) -> void:
 	var b := _bond("deep_bore", c)
-	if not b.is_empty() and c == b.a and target.is_champion and target.alive and target.team != c.team:
+	if not b.is_empty() and c == b.a and target.counts_as_voyager() and target.alive and target.team != c.team:
 		arm_followup(b, c, b.b, target, "Spanner Swing")
 
 

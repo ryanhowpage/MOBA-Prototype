@@ -62,6 +62,10 @@ static func checked_map(id: String, size: int) -> String:
 
 ## The player-facing name of map `id` ("" or unknown: the default for `size`).
 static func map_title(id: String, size := THREE_LANE_SIZE) -> String:
+	if id.begins_with("holdout_"):
+		var held := HoldoutRules.get_rules().map_named(id)
+		if held != null:
+			return held.display_name
 	return MAP_TITLES[checked_map(id, size)]
 
 

@@ -36,7 +36,7 @@ static func preview_power(c, it: ItemData, before: float, change: Dictionary, pc
 
 
 static func seam_mult(src, target) -> float:
-	if src is Champion and src.inventory != null and target is Champion and target.team != src.team and target.max_hp > src.max_hp:
+	if src is Champion and src.inventory != null and target.counts_as_voyager() and target.team != src.team and target.max_hp > src.max_hp:
 		var it: ItemData = src.inventory.find_effect("seam_finder")
 		if it != null:
 			return 1.0 + it.param("bonus", 0.0)
@@ -46,7 +46,7 @@ static func seam_mult(src, target) -> float:
 ## The attack source label persists through on-hit procs. Only arm the
 ## actual melee/projectile impact, and consume it after parry/stasis checks.
 static func attack_hit(src, target, damage: float, kind: int) -> float:
-	if not (src is Champion) or src.inventory == null or not (target is Champion) or target.team == src.team:
+	if not (src is Champion) or src.inventory == null or not target.counts_as_voyager() or target.team == src.team:
 		return target.take_damage(damage, src, kind)
 	var state: ItemPassivesA = src.inventory.passives_a
 	state._primary_target = target
@@ -83,7 +83,7 @@ static func shield_mult(src, kind: int) -> float:
 
 
 static func split_plating(inv: Inventory, target, amount: float, crit: bool) -> void:
-	if not crit or amount <= 0.0 or not is_instance_valid(target) or not (target is Champion) or not inv._enemy_champ(target):
+	if not crit or amount <= 0.0 or not is_instance_valid(target) or not inv._enemy_champ(target):
 		return
 	var it := inv.find_effect("split_plating")
 	if it == null:

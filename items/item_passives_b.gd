@@ -61,7 +61,7 @@ func on_hit(inv: Inventory, target, amount: float, kind: int) -> void:
 		var peak := inv.find_effect("peak_output")
 		if peak != null:
 			_refund(inv, peak, _cast_for(inv, Unit.pending_source), Unit.pending_source)
-	if not target.is_champion:
+	if not target.counts_as_voyager():
 		return
 	var now := Game.match_time
 	var id: int = target.get_instance_id()
@@ -159,7 +159,7 @@ func damage_mult(inv: Inventory) -> float:
 
 
 static func drain_mult(inv: Inventory, target) -> float:
-	if inv != null and target.is_champion and target.team != inv.champ.team:
+	if inv != null and target.counts_as_voyager() and target.team != inv.champ.team:
 		var it := inv.find_effect("void_hunger")
 		if it != null:
 			return it.param("drain_mult", 1)

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/holdout_map_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/holdout/maps/freighter.jpg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "freighter"
+display_name = "The Freighter"
+tagline = "Five Hatches"
+about = "Raiders board your ship through five hatches. Hold them at the front bulkhead, then at the rear one."
+gimmick_name = "Hatch Lock"
+gimmick_text = "Before every wave your team locks one hatch. Nobody boards there, and its enemies use the others."
+layout_path = ""
+picture = ExtResource("2")

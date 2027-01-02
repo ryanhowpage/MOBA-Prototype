@@ -11,7 +11,7 @@ const COMBAT_GAP := 5.0
 
 
 static func _enemy(champ, target) -> bool:
-	return is_instance_valid(target) and target.get("is_champion") == true and target.team != champ.team
+	return is_instance_valid(target) and target is Unit and target.counts_as_voyager() and target.team != champ.team
 
 
 static func _cue(champ, id: String, target = null) -> void:

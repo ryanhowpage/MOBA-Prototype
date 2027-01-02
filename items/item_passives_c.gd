@@ -75,7 +75,7 @@ func attack(inv: Inventory, target, amount: float, crit: bool) -> void:
 		var p: Dictionary = it.effect_params
 		match it.effect:
 			"recharge_loop":
-				if target.is_champion and Game.match_time >= recharge_ready:
+				if target.counts_as_voyager() and Game.match_time >= recharge_ready:
 					recharge_ready = Game.match_time + p.cooldown
 					for key in ["Q", "W", "E"]:
 						if c.abilities.has(key):

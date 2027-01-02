@@ -35,7 +35,7 @@ static func note_combat(c, other) -> void:
 		return
 	if other.is_pet and other.get("owner_champ") != null:
 		other = other.owner_champ
-	if other.is_champion or other.is_structure:
+	if other.counts_as_voyager() or other.is_structure:
 		var was_ready := orbit_ready(c)
 		c.drogue_combat_at = Game.match_time
 		if was_ready:

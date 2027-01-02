@@ -112,7 +112,7 @@ func bot_support(ai) -> bool:
 	var best: Champion = null
 	var most := 0.0
 	for u in Game.voyagers:
-		if not is_instance_valid(u) or not u.alive or not u.is_champion or u.team != c.team or u.in_stasis() \
+		if not is_instance_valid(u) or not u.alive or not u.counts_as_voyager() or u.team != c.team or u.in_stasis() \
 				or Game.flat_dist(u.global_position, c.global_position) > a.cast_range:
 			continue
 		var share: float = u.hp / u.max_hp
@@ -120,7 +120,7 @@ func bot_support(ai) -> bool:
 		if c.passive_alternate:
 			# Whoever the enemy is hitting right now.
 			for e in ai._visible_enemies():
-				worth += float(e.is_champion and e.attack_target == u)
+				worth += float(e.counts_as_voyager() and e.attack_target == u)
 			if worth > 0.0:
 				worth += 0.9 - share * 0.5
 			if not _notes(u).is_empty():

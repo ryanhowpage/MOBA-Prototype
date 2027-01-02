@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="HoldoutRules" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://data/holdout_rules.gd" id="1"]
+[ext_resource type="Resource" path="res://data/holdout/shell.tres" id="2"]
+[ext_resource type="Script" path="res://data/reactor_rules.gd" id="3"]
+[ext_resource type="Script" path="res://data/holdout_map_data.gd" id="4"]
+[ext_resource type="Resource" path="res://data/holdout/freighter.tres" id="5"]
+[ext_resource type="Resource" path="res://data/holdout/well.tres" id="6"]
+[ext_resource type="Resource" path="res://data/holdout/garden.tres" id="7"]
+
+[sub_resource type="Resource" id="reactor"]
+script = ExtResource("3")
+display_name = "Reactor"
+where = "on the map"
+open_seconds = 0.0
+radius = 5.0
+capture_seconds = 20.0
+charge_per_extra_voyager = 0.0
+decay_per_second = 0.5
+reform_seconds = 0.0
+gold_each = 0
+pool_gold = 0
+waves = 0
+
+[resource]
+script = ExtResource("1")
+maps = Array[ExtResource("4")]([ExtResource("2"), ExtResource("5"), ExtResource("6"), ExtResource("7")])
+waves = PackedStringArray("G8 U4", "G10 U6", "G10 U6 S4", "G12 U8 C2", "G10 U6", "G10 U8 R6", "G12 U8 C2 S6", "G10 U8 D4", "G12 U10 C3 R6", "G8 U6 D3", "G12 U8 R3 W2", "G14 U10 C4 S8", "P8 U10 R6", "P10 U8 C4 D5", "P8 U8", "P12 U10 W3", "P12 U8 R9 S8", "P12 U10 C4 D6", "P14 U10 W3 R6", "P10 U8")
+reactor = SubResource("reactor")

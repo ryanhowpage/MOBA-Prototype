@@ -940,7 +940,7 @@ func _draw_economy(font: Font) -> void:
 	var r := Shop.rules()
 	if r.passive_gold_interval > 0.0:
 		var bonus: float = champ.inventory.item_passive_gold() if champ.inventory != null else 0.0
-		var rate := r.passive_gold + bonus
+		var rate := (r.passive_gold if Game.holdout == null else 0.0) + bonus
 		if rate > 0.0:
 			var amount: String = str(int(rate)) if is_equal_approx(rate, roundf(rate)) else "%.1f" % rate
 			var txt := "+%s / %d s" % [amount, int(r.passive_gold_interval)]

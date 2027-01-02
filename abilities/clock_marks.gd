@@ -85,7 +85,7 @@ func _strike(source, target, mult: float) -> void:
 func wants_midnight(source, ability: AbilityData) -> bool:
 	var count := 0
 	for enemy in Game.visible_enemies_of(source.team):
-		if not enemy.is_champion or not active.has(enemy) or Game.flat_dist(source.global_position, enemy.global_position) > ability.radius:
+		if not enemy.counts_as_voyager() or not active.has(enemy) or Game.flat_dist(source.global_position, enemy.global_position) > ability.radius:
 			continue
 		var raw: float = source.data.passive.amount_for(source) * active[enemy].chimes * ability.strike_mult
 		count += 1

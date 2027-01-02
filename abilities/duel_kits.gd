@@ -93,7 +93,7 @@ static func _tether(caster, t, a: AbilityData, kind: String) -> void:
 		caster.lock_target = t
 		caster.lock_time = a.duration
 		caster.lock_amp = a.damage_amp_pct
-	if t.is_champion:
+	if t.counts_as_voyager():
 		t.note_assist(caster)
 
 
@@ -134,7 +134,7 @@ static func outgoing_mult(src, target) -> float:
 			var reach := maxf(p.radius - melee, 0.1)
 			m += p.amount * clampf(1.0 - (d - melee) / reach, 0.0, 1.0)
 		"equal_measure":
-			if target.is_champion:
+			if target.counts_as_voyager():
 				var gap: float = target.hp / maxf(target.max_hp, 1.0) - src.hp / maxf(src.max_hp, 1.0)
 				if gap > 0.0:
 					m += p.amount * gap
@@ -154,7 +154,7 @@ static func attack_mult(src, target) -> float:
 ## An attack on `target` is being released: Focal Length at its full bonus on an
 ## enemy Voyager shows a lens closing on them.
 static func note_focal(src, target) -> void:
-	if target != null and is_instance_valid(target) and target.is_champion and target.team != src.team \
+	if target != null and is_instance_valid(target) and target.counts_as_voyager() and target.team != src.team \
 			and attack_mult(src, target) >= 1.0 + src.data.passive.amount - 0.001:
 		Game.emit_fx("passive", src, null, {"target": target, "effect": "focal"})
 

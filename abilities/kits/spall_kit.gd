@@ -80,11 +80,11 @@ func bot(ai, _hp_ratio: float) -> bool:
 	var a: AbilityData = c.abilities["E"]
 	for u in bot_foes(ai, c.attack_range + c.radius):
 		var way := Vector3(u.global_position.x - c.global_position.x, 0.0, u.global_position.z - c.global_position.z).normalized()
-		if cracks(u) >= 3 or behind(u, way, a.num("reach"), a.num("angle")).any(func(o) -> bool: return o.is_champion):
+		if cracks(u) >= 3 or behind(u, way, a.num("reach"), a.num("angle")).any(func(o) -> bool: return o.counts_as_voyager()):
 			return c.cast("E", c.global_position)
 	return false
 
 
 ## Otherwise it waits for the cracks.
 func bot_keeps(ai, key: String) -> bool:
-	return key == "E" and is_instance_valid(ai.enemy) and ai.enemy.is_champion
+	return key == "E" and is_instance_valid(ai.enemy) and ai.enemy.counts_as_voyager()

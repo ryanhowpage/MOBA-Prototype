@@ -127,7 +127,7 @@ func _strike() -> void:
 			if away.length() < 0.05:
 				away = dir
 			e.knock_to(e.global_position + away.normalized() * ability.knockback, maxf(ability.speed, 12.0))
-		if e.is_champion:
+		if e.counts_as_voyager():
 			champs += 1
 	if ability != null and ability.shield_hp_per_champion_hit > 0.0 and champs > 0 \
 			and caster != null and is_instance_valid(caster) and caster.alive:
