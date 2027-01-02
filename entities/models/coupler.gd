@@ -38,6 +38,7 @@ var _r_t := 99.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var hull := DarkRelay.hull_mat(OLIVE)
@@ -375,3 +376,27 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+## Haul one coupling high and snap it shut. The chains swing past the stop.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.58 * w
+	leg_r.rotation.z -= 0.58 * w
+	hips.position.y -= 0.034 * w * w
+	var haul := ease01((t - 0.15) / 0.34)
+	var bite := ease01((t - 0.46) / 0.08)
+	var sway := sin(10.0 * (t - 0.41)) * (1.0 - ease01((t - 0.52) / 0.81))
+	torso.rotation += Vector3(0.24 - 0.35 * haul, 0.27 * haul, 0.18 * haul) * w
+	head.rotation.y += (0.48 - 0.75 * bite) * w
+	_arm(arm_l, Vector3(-0.55 - 1.27 * haul, 0, 0.65), w)
+	_arm(arm_r, Vector3(-0.48, 0, -0.82 + 0.12 * haul), w)
+	_jaws[0].rotation.x = lerpf(_jaws[0].rotation.x, 0.89 * (1.0 - bite), w)
+	for i in _hang.size():
+		var arm := arm_l if i == 0 else arm_r
+		var wrist := torso.basis * arm.basis
+		var swing := Basis(Vector3.RIGHT, (0.48 if i == 0 else -0.18) * sway)
+		_hang[i].basis = _hang[i].basis.slerp(wrist.inverse() * swing, w)
+	_flap.rotation.x -= 0.54 * sin(PI * haul) * w
