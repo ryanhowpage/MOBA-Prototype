@@ -20,7 +20,8 @@ static func dashes_off_the_deck() -> Array[int]:
 			if _on_deck(rings, mid + side * 1.2):
 				side = -side
 			var from := mid - side * 1.2
-			if not _on_deck(rings, from):
+			# Nobody starts a dash inside a wall that stands at the rail.
+			if not _on_deck(rings, from) or not Game.spot_clear(Vector3(from.x, 0, from.y), c.radius):
 				continue
 			for reach: float in [1.5, 4.0, 9.0]:
 				var to := mid + side * reach

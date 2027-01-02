@@ -75,6 +75,12 @@ func bot_turn(_bot: HoldoutBot, _director: HoldoutDirector) -> bool:
 
 # --------------------------------------------------------------- the screens
 
+## What the players call each Core, in map_info.cores' order, on a map with
+## more than one ("Left Core").
+func core_names() -> Array:
+	return []
+
+
 ## A row of the card at the top left: [name, value], or nothing.
 func side_row() -> Array:
 	return []

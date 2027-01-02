@@ -135,7 +135,17 @@ func _show_landings(wave: int) -> void:
 		if not all.has(at):
 			all.append(at)
 	all.sort()
+	# Landings with the same name share one box (two paths to the same Core).
+	var places := {}
 	for at: int in all:
+		places.get_or_add(director.map.landing_names[at], []).append(at)
+	for place_name: String in places:
+		var group: Array = places[place_name]
+		var at: int = group[0]
+		var who := {}
+		for i: int in group:
+			for id: String in plan.get(i, {}):
+				who[id] = who.get(id, 0) + plan[i][id]
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", DarkRelay.inset_style())
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -144,7 +154,7 @@ func _show_landings(wave: int) -> void:
 		box.add_child(col)
 		var head := HBoxContainer.new()
 		col.add_child(head)
-		var place := DarkRelay.label(director.map.landing_names[at], 15, DarkRelay.TEXT_2)
+		var place := DarkRelay.label(place_name, 15, DarkRelay.TEXT_2)
 		place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		head.add_child(place)
 		if director.map.landing_from_wave[at] == wave and wave > 1:
@@ -152,8 +162,8 @@ func _show_landings(wave: int) -> void:
 		var foes := HBoxContainer.new()
 		foes.add_theme_constant_override("separation", 8)
 		col.add_child(foes)
-		for id: String in plan.get(at, {}):
-			foes.add_child(foe_tile(id, plan[at][id], 76.0 if all.size() < 3 else 54.0))
+		for id: String in who:
+			foes.add_child(foe_tile(id, who[id], 76.0 if places.size() < 3 else 54.0))
 		var part := director.trick().break_part(wave, at)
 		if part != null:
 			var room := Control.new()
