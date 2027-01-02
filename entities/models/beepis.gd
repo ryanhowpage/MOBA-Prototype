@@ -61,6 +61,7 @@ var _aim := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "topple"
@@ -494,3 +495,22 @@ func _death_extra(d: float) -> void:
 	var sputter := (1.0 - ease01(d / 0.6)) * absf(sin(d * 45.0))
 	_flame_mat.emission_energy_multiplier = 3.0 * sputter
 	_hold_gun()
+
+
+## Sling the long rail across the flight jacket, then let the aerial catch up.
+func _entrance_pose(w: float) -> void:
+	var tuck := 1.0 - ease01((entrance_t - 0.13) / 0.26)
+	var swing := ease01((entrance_t - 0.14) / 0.39)
+	var catch := sin(PI * ease01((entrance_t - 0.35) / 0.28))
+	var breath := sin(entrance_t * 5.0)
+	_settle_legs(w)
+	var split := 0.37 * w
+	_leg_l.rotation.z = split
+	_leg_r.rotation.z = -split
+	_hips.position.y -= 0.955 * (1.0 - cos(split)) - 0.07 * sin(split)
+	_hips.position.x -= 0.075 * w
+	_torso.rotation += Vector3(0.31 * tuck - 0.08 * swing, -0.32 * swing, -0.12 * swing) * w
+	_gun.position += Vector3(-0.07 * swing, 0.12 - 0.145 * swing + 0.018 * breath, 0.095 * swing) * w
+	_gun.rotation = _gun.rotation.lerp(Vector3(0.19 * tuck - 0.48 * swing - 0.06 * catch,
+			0.32 + 0.96 * swing, -0.25 * swing), w)
+	_antenna.rotation.z += (0.33 * catch - 0.12 * swing) * w
