@@ -265,6 +265,11 @@ func test_kits() -> void:
 	both("an enemy stands in the way of Nanite Mend", Vector3(3, 0, 0), func(who) -> bool:
 		ally.global_position = Vector3(6, 0, 0)
 		return c.kit.cut_by(ally, 0.5) == who)
+	me("rover")
+	both("Dust Cloud shortens an enemy's sight", Vector3(3, 0, 0), func(who) -> bool:
+		c.cast("W", who.global_position)
+		run(0.6)
+		return who.sight_cap_time > 0.0)
 	me("oort")
 	both("Oort's Belt stops an enemy's shot", Vector3(8, 0, 0), func(who) -> bool:
 		return OrbitBelt._is_voyager(who))
@@ -287,6 +292,28 @@ func test_moves() -> void:
 		vision.rebuild()
 		run(3.0)
 		check(c.hp < c.max_hp, "%s fights a Voyager next to it" % who.foe)
+	me("rover")
+	for who in [boss, beast]:
+		only(who, Vector3(6.0, 0, 0))
+		beast._slam_left = 99.0
+		beast._gust_left = 99.0
+		c.cast("W", Vector3(-3, 0, 0))
+		run(0.6)
+		c.cloud_exposed_until = 0.0
+		vision.rebuild()
+		beast._gust_left = 0.0
+		who._retarget = 0.0
+		run(0.5)
+		check(HoldoutMarch.hidden(c) and who.attack_target == null and beast.telegraph().is_empty(), "%s doesn't go for a Voyager hidden in Dust Cloud" % who.foe)
+		for z in zones("dust"):
+			z.finish()
+		run(STEP * 2)
+		vision.rebuild()
+		who._retarget = 0.0
+		run(0.5)
+		check(who.attack_target == c or not beast.telegraph().is_empty(), "and does when the dust is gone")
+		beast._move = ""
+	me("rivet")
 	Game.vision = null
 	only(beast, Vector3(3, 0, 0))
 	beast._slam_left = 0.0

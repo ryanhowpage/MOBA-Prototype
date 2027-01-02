@@ -240,7 +240,7 @@ func _attack_damage_against(t) -> float:
 
 func _modified_damage(amount: float, src) -> float:
 	amount = super._modified_damage(amount, src)
-	if Game.match_time < druid_guard_until and src != null and is_instance_valid(src) and src.is_champion and src.team != team:
+	if Game.match_time < druid_guard_until and src != null and is_instance_valid(src) and src.counts_as_voyager() and src.team != team:
 		amount *= 1.0 - druid_guard_pct
 	return amount
 
@@ -252,11 +252,11 @@ func _on_attack_landed(t, amount: float) -> void:
 		return
 	if has_meta("garden_radius"):
 		LoreBondsC.garden_hit(self, t)
-	if druid_hornet_sting and t.is_champion:
+	if druid_hornet_sting and t.counts_as_voyager():
 		t.apply_slow(druid_sting_slow, 1.0)
 	if kind == "caster" and t == druid_focus_target and Game.match_time < druid_focus_until:
 		for other in Game.visible_enemies_near(team, t.global_position, druid_splash_radius):
-			if other != t and other.team != Game.TEAM_NEUTRAL and (other.is_champion or other is Minion) \
+			if other != t and other.team != Game.TEAM_NEUTRAL and (other.counts_as_voyager() or other is Minion) \
 					and Game.flat_dist(t.global_position, other.global_position) <= druid_splash_radius:
 				other.take_damage(_attack_damage_against(t) * druid_splash_pct, self, attack_damage_type)
 

@@ -76,10 +76,15 @@ static func nearest_voyager(p: Vector3, reach := INF):
 	return nearest(p, Game.voyagers.filter(func(c): return is_instance_valid(c) and c.team == Game.TEAM_BLUE and not hidden(c)), reach)
 
 
-## Out of sight by a veil or another kit's stealth, as for an enemy Voyager.
-## Fog doesn't count: they know where to look.
+## Out of sight by a veil (Rover's Dust Cloud) or a kit's stealth, as for an
+## enemy Voyager. Fog doesn't count: they know where to look.
 static func hidden(c: Champion) -> bool:
-	return c.stealthed and not Game.can_see(Game.TEAM_RED, c)
+	return (c.stealthed or _veiled(c)) and not Game.can_see(Game.TEAM_RED, c)
+
+
+static func _veiled(c: Champion) -> bool:
+	return VisionDome.veils.any(func(v): return is_instance_valid(v) and not v.is_queued_for_deletion() \
+		and Game.flat_dist(v.global_position, c.global_position) <= v.radius)
 
 
 ## The tower, gate or Core closest to `p` within `reach`, or null.
