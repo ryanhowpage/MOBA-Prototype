@@ -78,14 +78,15 @@ var _daylight := {}
 
 func _shadow(amount: float) -> void:
 	if amount > 0.0 and sculpted != null and _daylight.is_empty():
-		var body := sculpted.body
-		for i in body.get_surface_override_material_count():
-			var paint := body.get_surface_override_material(i) as StandardMaterial3D
+		for i in sculpted.painted_mesh().get_surface_count():
+			var paint := sculpted.paint(i) as StandardMaterial3D
 			if paint != null and not paint.emission_enabled and paint != mat_team:
 				_daylight[paint] = paint.albedo_color
 	for paint: StandardMaterial3D in _daylight:
 		var color: Color = _daylight[paint]
 		paint.albedo_color = color.darkened(0.92 * amount)
+	if not _daylight.is_empty():
+		sculpted.repaint()
 	if amount <= 0.0:
 		_daylight.clear()
 

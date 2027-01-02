@@ -97,9 +97,8 @@ func _shade(amount: float) -> void:
 		if amount <= 0.0:
 			return
 		var paint := {}
-		var mesh := sculpted.body
-		for i in mesh.get_surface_override_material_count():
-			var mat := mesh.get_surface_override_material(i) as StandardMaterial3D
+		for i in sculpted.painted_mesh().get_surface_count():
+			var mat := sculpted.paint(i) as StandardMaterial3D
 			if mat != null and mat.vertex_color_use_as_albedo and not mat.emission_enabled:
 				paint[mat] = mat.albedo_color
 		_moons.set_meta(&"eclipse_paint", paint)
@@ -112,6 +111,7 @@ func _shade(amount: float) -> void:
 	for mat: StandardMaterial3D in colors:
 		var color: Color = colors[mat]
 		mat.albedo_color = color.lerp(Color(0.035, 0.045, 0.14, color.a), 0.91 * amount)
+	sculpted.repaint()
 
 
 func _recall_pose(w: float) -> void:

@@ -78,6 +78,10 @@ var kept_below: PackedByteArray = []
 var kept_base: Array[Transform3D] = []
 var kept_written: Array[Transform3D] = []
 var hidden_parts: Array[MeshInstance3D] = []
+## Draws the surfaces in one go (matches only), or null: body.mesh and its
+## materials are then the joined ones. Use painted_mesh() and paint() for those
+## of each role.
+var merged: MergedBody
 ## Every mesh part the model itself is made of, hidden or kept.
 var _own_parts: Array[MeshInstance3D] = []
 ## The mesh's own lights ("glow:" and "ghost:"), which go out with the model.
@@ -276,6 +280,22 @@ static func attach(m: ChampionModel, id: String, was: SculptedBody = null) -> Sc
 	return sb
 
 
+## The mesh with one surface per role, joined or not.
+func painted_mesh() -> ArrayMesh:
+	return merged.mesh if merged != null else body.mesh as ArrayMesh
+
+
+## The material of role surface `s`, which the model may animate.
+func paint(s: int) -> Material:
+	return merged.paints[s] if merged != null else body.get_surface_override_material(s)
+
+
+## Shows colors a script has just changed on the body's own paint.
+func repaint() -> void:
+	if merged != null:
+		merged.repaint()
+
+
 ## Draws a part attach() hid again. Hidden, the renderer isn't told where it
 ## moves.
 static func show_part(mi: MeshInstance3D) -> void:
@@ -382,6 +402,8 @@ func sync() -> void:
 			kept_base[k] = part.transform
 		part.transform = kept_base[k]
 	_sync_bones()
+	if merged != null:
+		merged.update()
 
 
 ## Puts kept parts back where the model script left them (undoing the bend
