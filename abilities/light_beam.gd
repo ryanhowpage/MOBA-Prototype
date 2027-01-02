@@ -190,7 +190,7 @@ func _branch_target(from: Vector3, reach: float):
 	var best = null
 	var best_d := INF
 	for e in Game.visible_enemies_of(team):
-		if not e.is_champion or not e.alive or not e.targetable or hits.has(e):
+		if not e.counts_as_voyager() or not e.alive or not e.targetable or hits.has(e):
 			continue
 		var dd := Game.flat_dist(from, e.global_position)
 		if dd <= reach and dd < best_d:

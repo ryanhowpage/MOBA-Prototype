@@ -168,7 +168,7 @@ func _bot_recall(ai) -> void:
 		return
 	var z: Drone = out[0]
 	for e in ai._visible_enemies():
-		if e.is_structure or e.is_ward or not (e.is_champion or z.left < 0.5):
+		if e.is_structure or e.is_ward or not (e.counts_as_voyager() or z.left < 0.5):
 			continue
 		if AbilityRunner._seg_dist(z.global_position, c.global_position, e.global_position) <= z.width * 0.5 + e.radius:
 			c.cast("Q", z.global_position)
@@ -176,7 +176,7 @@ func _bot_recall(ai) -> void:
 
 
 func _bot_volley(ai) -> bool:
-	if not c.can_cast("Q") or c._recast_until.get("Q", 0.0) > Game.match_time or not ai._enemy_valid() or not ai.enemy.is_champion or not Game.can_see(c.team, ai.enemy):
+	if not c.can_cast("Q") or c._recast_until.get("Q", 0.0) > Game.match_time or not ai._enemy_valid() or not ai.enemy.counts_as_voyager() or not Game.can_see(c.team, ai.enemy):
 		return false
 	var a: AbilityData = c.abilities.Q
 	var spot: Vector3 = ai._predict(Game.flat_dist(c.global_position, ai.enemy.global_position) / maxf(a.speed, 1.0))
@@ -194,7 +194,7 @@ func _bot_volley(ai) -> bool:
 
 ## Away from an enemy on top of her, or toward a fight her side is winning.
 func _bot_boost(ai) -> bool:
-	if not c.can_cast("W") or not ai._enemy_valid() or not ai.enemy.is_champion:
+	if not c.can_cast("W") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager():
 		return false
 	var foe = ai.enemy
 	var a: AbilityData = c.abilities.W
@@ -286,7 +286,7 @@ class Drone extends KitZone:
 				if e.is_structure or e.is_ward or not e.targetable or not holds(e):
 					continue
 				e.apply_slow(slow, TICK + 0.1)
-				if e.is_champion:
+				if e.counts_as_voyager():
 					e.mark_cc(caster, TICK, false)
 
 	func _step(to: Vector3, delta: float) -> void:

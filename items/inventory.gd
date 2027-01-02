@@ -569,14 +569,14 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 	if amount > 0.0:
 		_enter_combat()
 		# Spend damage-based Starless on the main hit before any item can re-enter.
-		if target.is_champion and target.alive and target.team != champ.team \
+		if target.counts_as_voyager() and target.alive and target.team != champ.team \
 				and (shroud_time > 0.0 or _starless_window > 0.0):
 			var starless := find_effect("starless")
 			if starless != null and starless.param_str("starless") in ["bonus_damage", "isolated"]:
 				_on_starless_hit(starless, target, amount, kind)
 		passives_b.on_hit(self, target, amount, kind)
 		passives_c.ability_hit(self, target)
-	if amount <= 0.0 or not target.is_champion or target.team == champ.team:
+	if amount <= 0.0 or not target.counts_as_voyager() or target.team == champ.team:
 		return
 	for it in items():
 		if not target.alive:
@@ -628,7 +628,7 @@ func on_damage_dealt(target, amount: float, kind: int = Unit.DMG_KINETIC) -> voi
 ## They take thorns damage and are wounded. Called before the attacker's
 ## lifesteal, so that heal is already cut.
 func on_attacked_by(attacker) -> void:
-	if attacker == null or not is_instance_valid(attacker) or not attacker.is_champion \
+	if attacker == null or not is_instance_valid(attacker) or not attacker.counts_as_voyager() \
 			or attacker.team == champ.team or not attacker.alive or not champ.alive:
 		return
 	var slow_it := find_effect("attacker_slow")
@@ -650,7 +650,7 @@ func on_attacked_by(attacker) -> void:
 
 ## "razorwire": this champion just stunned enemy `target`.
 func on_stunned_enemy(target) -> void:
-	if target == null or not is_instance_valid(target) or not target.is_champion \
+	if target == null or not is_instance_valid(target) or not target.counts_as_voyager() \
 			or target.team == champ.team or not target.alive:
 		return
 	var it := find_effect("razorwire")
@@ -676,9 +676,9 @@ func on_damaged(source = null, taken := 0.0) -> void:
 		return
 	_on_damaged_more(source, taken)
 	if taken > 0.0 and is_instance_valid(source) and source.team != champ.team:
-		if source.is_champion:
+		if source.counts_as_voyager():
 			_stack_resists()
-		if source.is_champion or source.is_pet:
+		if source.counts_as_voyager() or source.is_pet:
 			_start_shroud_heal()
 	_check_grounding()
 	passives_d.on_damaged(self, taken)
@@ -1041,7 +1041,7 @@ func bonus_health() -> float:
 
 
 func _enemy_champ(t) -> bool:
-	return t != null and is_instance_valid(t) and t.alive and t.is_champion and t.team != champ.team
+	return t != null and is_instance_valid(t) and t.alive and t.counts_as_voyager() and t.team != champ.team
 
 
 ## True while an ability (not a basic attack or item passive) is landing.
@@ -1095,7 +1095,7 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 	passives_c.attack(self, target, amount, crit)
 	if target.is_ward:
 		return
-	var is_unit: bool = not target.is_champion and not target.is_structure
+	var is_unit: bool = not target.counts_as_voyager() and not target.is_structure
 	for it in items():
 		if not is_instance_valid(target) or not target.alive:
 			return
@@ -1107,7 +1107,7 @@ func on_attack_landed(target, amount: float, crit: bool) -> void:
 				if not target.is_structure:
 					_on_hit(it, target)
 			"spin_up":
-				if target.is_champion:
+				if target.counts_as_voyager():
 					_spin_up(it, target)
 			"primer":
 				if _primed_until > _now() and _primer_cooldown <= 0.0:
@@ -1141,7 +1141,7 @@ func _on_hit(it: ItemData, target) -> void:
 			+ it.param("self_max_hp_ratio", 0.0) * champ.max_hp \
 			+ it.param("target_hp_ratio", 0.0) * target.hp
 	dmg = maxf(dmg, it.param("min_damage", 0.0))
-	if not target.is_champion and it.param("max_vs_units", 0.0) > 0.0:
+	if not target.counts_as_voyager() and it.param("max_vs_units", 0.0) > 0.0:
 		dmg = minf(dmg, it.param("max_vs_units", 0.0))
 	_item_damage(target, dmg, _dtype(it.param_str("damage_type", "kinetic")), it)
 
@@ -1190,7 +1190,7 @@ func _opener(it: ItemData, target) -> void:
 ## Nightfall Shard (Sharkbite's javelin recast reaching an impaled Voyager).
 func note_ability_hit(target, key: String) -> void:
 	var it := find_effect("double_tap")
-	if it == null or not is_instance_valid(target) or not target.is_champion or target.team == champ.team:
+	if it == null or not is_instance_valid(target) or not target.counts_as_voyager() or target.team == champ.team:
 		return
 	# Only a hit that could land counts: not on the dead, the untargetable or
 	# a target in stasis.
@@ -1277,7 +1277,7 @@ func on_overheal(target, excess: float) -> void:
 ## Damage multiplier for this champion's hits on `target` (execute, crit
 ## execute, burn amp). Read by Champion.outgoing_damage_mult.
 func outgoing_mult(target) -> float:
-	if target == null or not is_instance_valid(target) or not target.is_champion or target.team == champ.team:
+	if target == null or not is_instance_valid(target) or not target.counts_as_voyager() or target.team == champ.team:
 		return 1.0
 	var mult := 1.0
 	for it in items():
@@ -1304,7 +1304,7 @@ func crit_lifesteal_mult() -> float:
 
 
 func _on_damaged_more(source, amount: float) -> void:
-	if source != null and is_instance_valid(source) and (source.is_champion or source.is_pet) and source.team != champ.team:
+	if source != null and is_instance_valid(source) and (source.counts_as_voyager() or source.is_pet) and source.team != champ.team:
 		_recent_hits.append([_now(), amount])
 	var frac: float = champ.hp / maxf(1.0, champ.max_hp)
 	var lf := find_effect("lifeline")
@@ -1540,14 +1540,14 @@ func _tick_immolate(step: float) -> void:
 			if Game.flat_dist(e.global_position, champ.global_position) > r + e.radius:
 				continue
 			var amt := dps * step
-			if not e.is_champion:
+			if not e.counts_as_voyager():
 				amt *= it.param("unit_mult", 1.0)
 			var was_source = Unit.pending_source
 			Unit.pending_source = "dot"
 			var dealt: float = e.take_damage_as(it, amt, champ, Unit.DMG_ENERGY)
 			Unit.pending_source = was_source
 			any = true
-			if e.is_champion:
+			if e.counts_as_voyager():
 				healed += dealt
 		if healed > 0.0 and it.param("heal_share", 0.0) > 0.0:
 			champ.heal(healed * it.param("heal_share", 0.0), champ)

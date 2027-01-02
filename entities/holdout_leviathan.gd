@@ -12,6 +12,19 @@ var lane_off := 0.0
 var is_boss := true
 var foe := "relay_beast"
 var _retarget := 0.0
+## What bots and kits read of an enemy Voyager: how it moves, and the price on
+## its head (none).
+var velocity := Vector3.ZERO
+var bounty := 0
+var _was_at := Vector3.INF
+## Starlight Censer's mark (Inventory, Champion._censer_heal).
+var censer_by = null
+var censer_until := 0.0
+var censer_healed: Array = []
+var _debuffs := HoldoutDebuffs.new()
+var timed_stats: Dictionary:
+	get:
+		return _debuffs.on
 
 
 static func make() -> HoldoutLeviathan:
@@ -48,6 +61,9 @@ func _fighters() -> Array:
 
 
 func _think(delta: float) -> void:
+	_debuffs.tick(self)
+	velocity = (global_position - _was_at) / maxf(delta, 0.0001) if _was_at.is_finite() else Vector3.ZERO
+	_was_at = global_position
 	home = global_position
 	# Finishes the move that is winding up, and does nothing else until then.
 	var busy := _move != "" or _slam_windup_left >= 0.0
@@ -86,4 +102,18 @@ func coming_move() -> Dictionary:
 
 
 func take_aggro(_u) -> void:
+	pass
+
+# ----------------------- what items and abilities put on an enemy Voyager
+
+func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
+	_debuffs.add(self, key, stats, seconds)
+
+
+## Nothing here heals, so there is nothing to cut.
+func apply_wounds(_strength: float, _duration: float) -> void:
+	pass
+
+
+func add_heal_cut(_key: String, _pct: float, _duration: float, _owner = null, _heals := true, _shields := true) -> void:
 	pass

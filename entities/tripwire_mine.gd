@@ -67,7 +67,7 @@ func _simulate(delta: float) -> void:
 	for e in Game.units:
 		if not is_instance_valid(e) or not (e.is_champion or e.is_monster) or not e.alive or not e.targetable or e.team == team:
 			continue
-		if not e.is_champion and not (e.has_method("is_lead") and e.is_lead()):
+		if not e.counts_as_voyager() and not (e.has_method("is_lead") and e.is_lead()):
 			continue
 		if Game.flat_dist(e.global_position, global_position) <= reach + e.radius:
 			TrussKit.mine_blast(self)

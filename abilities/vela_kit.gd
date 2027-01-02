@@ -103,7 +103,7 @@ static func attack_landed(c, t) -> void:
 	if t.alive:
 		t.take_damage_as(r, AbilityRunner.scaled_damage(c, r), c, Unit.DMG_ENERGY)
 	# Only Voyagers and jungle monsters build stacks (not minions, pets or summons).
-	if not (t.is_champion or t.get("is_monster")):
+	if not (t.counts_as_voyager() or t.get("is_monster")):
 		return
 	var cap := int(r.max_stacks)
 	if c.vela_solar_stacks < cap:

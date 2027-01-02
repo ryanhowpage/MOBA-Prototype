@@ -34,6 +34,19 @@ var _crash_at = null
 ## The Crawler: quarters of its health already lost.
 var _quarters := 0
 var _aura_left := 0.0
+## What bots and kits read of an enemy Voyager: how it moves, and the price on
+## its head (none).
+var velocity := Vector3.ZERO
+var bounty := 0
+var _was_at := Vector3.INF
+## Starlight Censer's mark (Inventory, Champion._censer_heal).
+var censer_by = null
+var censer_until := 0.0
+var censer_healed: Array = []
+var _debuffs := HoldoutDebuffs.new()
+var timed_stats: Dictionary:
+	get:
+		return _debuffs.on
 
 
 static func make(id: String) -> HoldoutBeast:
@@ -90,6 +103,9 @@ func flies() -> bool:
 
 
 func _think(delta: float) -> void:
+	_debuffs.tick(self)
+	velocity = (global_position - _was_at) / maxf(delta, 0.0001) if _was_at.is_finite() else Vector3.ZERO
+	_was_at = global_position
 	_retarget -= delta
 	match foe:
 		"scrap_scout":
@@ -256,3 +272,21 @@ func _collide_with_units(delta: float) -> void:
 	if not flies():
 		push += Minion.crowd_push(self)
 	Minion.apply_crowd_push(self, push, delta)
+
+# ----------------------- what items and abilities put on an enemy Voyager
+
+func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
+	_debuffs.add(self, key, stats, seconds)
+
+
+## Nothing here heals, so there is nothing to cut.
+func apply_wounds(_strength: float, _duration: float) -> void:
+	pass
+
+
+func add_heal_cut(_key: String, _pct: float, _duration: float, _owner = null, _heals := true, _shields := true) -> void:
+	pass
+
+## Team minions stay out of its way (Minion.crowd_push).
+func can_bump_enemy_wave(_wave_team: int) -> bool:
+	return false

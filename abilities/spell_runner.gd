@@ -135,7 +135,7 @@ static func enemy_champion_near(caster, point: Vector3, reach: float):
 	var best = null
 	var best_d := INF
 	for e in Game.visible_enemies_of(caster.team):
-		if not (e.is_champion and e.alive and e.targetable):
+		if not (e.counts_as_voyager() and e.alive and e.targetable):
 			continue
 		if Game.flat_dist(caster.global_position, e.global_position) > reach + caster.radius + e.radius:
 			continue

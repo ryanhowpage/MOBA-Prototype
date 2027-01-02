@@ -30,7 +30,7 @@ class Storm extends FieldEffect:
 		var kit: IonKit = caster.kit
 		var every := ability.num("charge_every")
 		for e in Game.enemies_of(team):
-			if not e.is_champion or not e.is_proc_target():
+			if not e.counts_as_voyager() or not e.is_proc_target():
 				continue
 			var inside: bool = e.alive and Game.flat_dist(global_position, e.global_position) <= ability.radius + e.radius
 			if not inside:
@@ -78,7 +78,7 @@ func charges(t) -> int:
 
 
 func _chargeable(t) -> bool:
-	return not c.puppet and not is_guest() and is_instance_valid(t) and t.alive and t.is_champion and t.team != c.team \
+	return not c.puppet and not is_guest() and is_instance_valid(t) and t.alive and t.counts_as_voyager() and t.team != c.team \
 			and t.is_proc_target() and not t.in_stasis()
 
 
@@ -223,9 +223,9 @@ func cast(a: AbilityData, point: Vector3, dir: Vector3) -> void:
 # --------------------------------------------------------------------- bots
 
 func bot(ai, hp_ratio: float) -> bool:
-	if ai._ability_delay > 0.0 or not ai._enemy_valid() or not ai.enemy.is_champion or not ai._tower_attack_safe(ai.enemy, hp_ratio):
+	if ai._ability_delay > 0.0 or not ai._enemy_valid() or not ai.enemy.counts_as_voyager() or not ai._tower_attack_safe(ai.enemy, hp_ratio):
 		return false
-	var foes: Array = ai._visible_enemies().filter(func(e): return e.is_champion and e.alive and e.targetable)
+	var foes: Array = ai._visible_enemies().filter(func(e): return e.counts_as_voyager() and e.alive and e.targetable)
 	if _bot_pulse(foes, true) or _bot_field(ai, foes) or _bot_fan(foes) or _bot_pulse([ai.enemy] if foes.all(func(e): return charges(e) <= 1) else [], false):
 		ai._ability_delay = ai._rng.randf_range(0.5, 1.2)
 		return true

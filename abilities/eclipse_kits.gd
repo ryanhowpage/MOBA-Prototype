@@ -70,7 +70,7 @@ static func _penumbra_pulse(c) -> void:
 	var r: float = c.passive_value("radius")
 	var near := 0
 	for e in Game.enemies_of(c.team):
-		if not (is_instance_valid(e) and e.alive and e.is_champion and e.targetable):
+		if not (is_instance_valid(e) and e.alive and e.counts_as_voyager() and e.targetable):
 			continue
 		if Game.flat_dist(c.global_position, e.global_position) > r + e.radius:
 			continue
@@ -173,7 +173,7 @@ static func step_target(c, point: Vector3, max_range: float):
 		if not (is_instance_valid(u) and u.alive) or u == c or u.is_structure or u.is_ward:
 			continue
 		if u.team == c.team:
-			if not u.is_champion:
+			if not u.counts_as_voyager():
 				continue
 		elif not (u.targetable and Game.can_see(c.team, u)):
 			continue
@@ -190,7 +190,7 @@ static func _nearest_enemy_champion(team: int, from: Vector3, max_range: float):
 	var best = null
 	var best_d := max_range
 	for e in Game.enemies_of(team):
-		if is_instance_valid(e) and e.alive and e.is_champion:
+		if is_instance_valid(e) and e.alive and e.counts_as_voyager():
 			var d := Game.flat_dist(from, e.global_position)
 			if d < best_d:
 				best_d = d
@@ -274,7 +274,7 @@ static func field_tick(field, tick: float) -> void:
 	var a: AbilityData = field.ability
 	var inside_enemies := 0
 	for e in Game.enemies_of(field.team):
-		if not (is_instance_valid(e) and e.alive and e.is_champion):
+		if not (is_instance_valid(e) and e.alive and e.counts_as_voyager()):
 			continue
 		if Game.flat_dist(field.global_position, e.global_position) > a.radius + e.radius:
 			continue
@@ -347,7 +347,7 @@ static func _debris_splash(k, target, prevented: float, shield_gain: bool) -> vo
 static func on_hit(src, target, a: AbilityData, _dealt: float, field: FieldEffect = null) -> void:
 	if a == null or not is_kessler(src) or src.puppet or target == null or not is_instance_valid(target):
 		return
-	if not target.is_champion or target.team == src.team:
+	if not target.counts_as_voyager() or target.team == src.team:
 		return
 	var field_tick := a.kind == "field"
 	if not field_tick and src.passive_stacks > 0 and target.alive:
@@ -416,10 +416,10 @@ static func _kessler_syndrome(k, a: AbilityData, point: Vector3) -> void:
 static func _chain_arrive(k, a: AbilityData, state: Dictionary, t) -> void:
 	if not is_instance_valid(k) or not is_instance_valid(t) or not t.alive:
 		return
-	var low: bool = t.is_champion and t.hp < t.max_hp * a.bounce_below_hp
+	var low: bool = t.counts_as_voyager() and t.hp < t.max_hp * a.bounce_below_hp
 	var landed := AbilityRunner.hit(k, t, state.base, a)
 	state.done += 1
-	if t.is_champion:
+	if t.counts_as_voyager():
 		state.hits[t] = int(state.hits.get(t, 0)) + 1
 		if landed and is_instance_valid(t) and t.alive and a.shield_lock_duration > 0.0:
 			t.add_heal_cut("kessler_syndrome", 1.0, a.shield_lock_duration, k, false, true)
@@ -442,12 +442,12 @@ static func _next_bounce(k, a: AbilityData, state: Dictionary, from):
 	for e in Game.visible_enemies_of(k.team):
 		if not (is_instance_valid(e) and e.alive and e.targetable) or e == from or e.is_structure or e.is_ward:
 			continue
-		if e.is_champion and int(state.hits.get(e, 0)) >= a.hits_per_target:
+		if e.counts_as_voyager() and int(state.hits.get(e, 0)) >= a.hits_per_target:
 			continue
 		var d := Game.flat_dist(from.global_position, e.global_position)
 		if d > a.bounce_range + e.radius:
 			continue
-		var score := d - (100.0 if e.is_champion else 0.0)
+		var score := d - (100.0 if e.counts_as_voyager() else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e

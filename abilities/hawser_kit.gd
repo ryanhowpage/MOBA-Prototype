@@ -42,7 +42,7 @@ static func tip_mult(c) -> float:
 
 static func tip_effect(c, target, healed: bool) -> bool:
 	Game.emit_fx("passive", c, null, {"effect": "tip", "target": target})
-	if not healed and (target.is_champion or target is RelayBeast or target is SalvageHauler or (target is Monster and target.is_lead())):
+	if not healed and (target.counts_as_voyager() or target is RelayBeast or target is SalvageHauler or (target is Monster and target.is_lead())):
 		c.heal(c.data.passive.tip_heal_ratio * c.max_hp, c)
 		return true
 	return healed
@@ -226,7 +226,7 @@ func fling(c) -> void:
 	var rules: Dictionary = c.abilities.R.cable_rules
 	var victims := []
 	for u in Game.enemies_of(c.team):
-		if u.is_champion and not u.in_stasis() and u.cc_immune_time <= 0.0 and u.belay_time <= 0.0 and distance(c, u) <= reach(c, "R"):
+		if u.counts_as_voyager() and not u.in_stasis() and u.cc_immune_time <= 0.0 and u.belay_time <= 0.0 and distance(c, u) <= reach(c, "R"):
 			victims.append(u)
 	victims.sort_custom(func(x, y): return c.global_position.distance_squared_to(x.global_position) < c.global_position.distance_squared_to(y.global_position))
 	victims.resize(mini(victims.size(), c.abilities.R.max_hits))

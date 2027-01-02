@@ -48,7 +48,7 @@ func bot_urgent(_ai) -> bool:
 	if not burning() or not c.can_cast("E"):
 		return false
 	for u in Game.enemies_of(c.team):
-		if u.is_champion and u.alive and u.targetable and _reaches(u):
+		if u.counts_as_voyager() and u.alive and u.targetable and _reaches(u):
 			return c.cast("E", u.global_position)
 	return false
 

@@ -203,7 +203,7 @@ func bot_urgent(ai) -> bool:
 	var me := c.global_position
 	var way: Vector3 = me.direction_to(on.global_position)
 	for e in ai._visible_enemies():
-		if not e.is_champion or not e.alive:
+		if not e.counts_as_voyager() or not e.alive:
 			continue
 		var to: Vector3 = e.global_position - me
 		var side := to - way * to.dot(way)
@@ -277,7 +277,7 @@ func _bot_glint(ai, least: float) -> bool:
 	var foes: Array = ai._visible_enemies().filter(func(e): return not e.is_structure and not e.is_ward and Game.flat_dist(e.global_position, me) <= a.cast_range + a.num("bounce"))
 	var hurt := _allies().filter(func(u): return u != c and u.hp < u.max_hp * 0.85 and Game.flat_dist(u.global_position, me) <= a.cast_range)
 	var aims := []
-	if ai._enemy_valid() and ai.enemy.is_champion:
+	if ai._enemy_valid() and ai.enemy.counts_as_voyager():
 		aims.append(ai._predict(Game.flat_dist(ai.enemy.global_position, me) / a.speed))
 	for u in hurt:
 		aims.append(u.global_position)
@@ -312,7 +312,7 @@ func _glint_worth(a: AbilityData, from: Vector3, way: Vector3, foes: Array, hurt
 		for e in foes:
 			if not passed.has(e) and AbilityRunner._seg_dist(at, next, e.global_position) <= half + e.radius:
 				passed[e] = true
-				worth += 1.0 if e.is_champion else 0.0
+				worth += 1.0 if e.counts_as_voyager() else 0.0
 				if not a.pierce:
 					return worth
 		at = next

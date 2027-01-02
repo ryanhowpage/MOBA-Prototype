@@ -191,7 +191,7 @@ func _process(delta: float) -> void:
 		# The Javelin of Jarvis never sticks in a Shelter Dome or similar.
 		if shark_shot and not e.is_proc_target():
 			continue
-		if ability != null and ability.kind == "grapple" and not e.is_champion:
+		if ability != null and ability.kind == "grapple" and not e.counts_as_voyager():
 			continue
 		if _hit.has(e):
 			continue
@@ -238,7 +238,7 @@ func _process(delta: float) -> void:
 				CouplerKit.hitch(caster, e)
 			var can_proc: bool = landed and e.is_proc_target()
 			if can_proc:
-				if ability != null and ability.wall_speedup > 0.0 and e.is_champion and caster != null and is_instance_valid(caster):
+				if ability != null and ability.wall_speedup > 0.0 and e.counts_as_voyager() and caster != null and is_instance_valid(caster):
 					caster.set("wall_speedup", ability.wall_speedup)
 				if ability != null and ability.kind == "hook" and e.alive:
 					AbilityRunner.pull(caster, e, ability)
@@ -298,7 +298,7 @@ func _shark_owner_valid() -> bool:
 func _sweep_contacts(candidates: Array, before: Vector3, step: float, voyagers_only: bool, pierce: bool) -> float:
 	var contacts := []
 	for e in candidates:
-		if e.is_structure or e.is_ward or _hit.has(e) or (voyagers_only and not e.is_champion):
+		if e.is_structure or e.is_ward or _hit.has(e) or (voyagers_only and not e.counts_as_voyager()):
 			continue
 		if e.get("ghost_time") != null and e.ghost_time > 0.0:
 			continue

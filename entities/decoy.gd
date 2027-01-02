@@ -121,7 +121,7 @@ func arm(by, a: AbilityData) -> void:
 		projectile_origin_height = source.projectile_origin_height
 	if a.taunt_duration > 0.0 and a.taunt_radius > 0.0:
 		for e in Game.enemies_of(team):
-			if not is_instance_valid(e) or not e.alive or not e.is_champion or not e.targetable:
+			if not is_instance_valid(e) or not e.alive or not e.counts_as_voyager() or not e.targetable:
 				continue
 			if Game.flat_dist(e.global_position, global_position) <= a.taunt_radius + e.radius:
 				if e.can_parry_hit(by):
@@ -140,7 +140,7 @@ func _think(_delta: float) -> void:
 		attack_target = null
 		return
 	if attack_target != null and is_instance_valid(attack_target) and attack_target.alive \
-			and attack_target.targetable and in_attack_range(attack_target) and (attack_target.is_champion or _no_voyager_in_range()):
+			and attack_target.targetable and in_attack_range(attack_target) and (attack_target.counts_as_voyager() or _no_voyager_in_range()):
 		return
 	attack_target = _pick_target()
 
@@ -155,7 +155,7 @@ func _pick_target():
 		if not in_attack_range(e) or not Game.can_see(team, e):
 			continue
 		var d := Game.flat_dist(global_position, e.global_position)
-		var champ: bool = e.is_champion
+		var champ: bool = e.counts_as_voyager()
 		if (champ and not best_champ) or (champ == best_champ and d < best_d):
 			best = e
 			best_d = d
@@ -165,7 +165,7 @@ func _pick_target():
 
 func _no_voyager_in_range() -> bool:
 	for e in Game.enemies_of(team):
-		if is_instance_valid(e) and e.alive and e.is_champion and e.targetable and in_attack_range(e) and Game.can_see(team, e):
+		if is_instance_valid(e) and e.alive and e.counts_as_voyager() and e.targetable and in_attack_range(e) and Game.can_see(team, e):
 			return false
 	return true
 

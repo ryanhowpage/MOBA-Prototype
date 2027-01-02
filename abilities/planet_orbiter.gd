@@ -115,7 +115,7 @@ static func _nearest_enemy(owner, from: Vector3, r: float):
 		var d := Game.flat_dist(from, e.global_position)
 		if d > r + e.radius:
 			continue
-		var score := d - (3.0 if e.is_champion else 0.0)
+		var score := d - (3.0 if e.counts_as_voyager() else 0.0)
 		if score < best_score:
 			best_score = score
 			best = e

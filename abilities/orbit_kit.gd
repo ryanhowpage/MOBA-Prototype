@@ -71,7 +71,7 @@ static func lock_point_spot(caster, a: AbilityData, dir: Vector3) -> Vector3:
 	var reach := a.cast_range
 	var best := reach
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or not e.is_champion or not e.alive or not e.targetable:
+		if not is_instance_valid(e) or not e.counts_as_voyager() or not e.alive or not e.targetable:
 			continue
 		var rel := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)
 		var along := rel.dot(dir)
@@ -150,7 +150,7 @@ static func mooring_stop(caster, a: AbilityData, point: Vector3, dir: Vector3) -
 	var hit = null
 	var best := reach
 	for e in Game.enemies_of(caster.team):
-		if not is_instance_valid(e) or not e.is_champion or not e.alive or not e.targetable:
+		if not is_instance_valid(e) or not e.counts_as_voyager() or not e.alive or not e.targetable:
 			continue
 		var rel := Vector3(e.global_position.x - origin.x, 0.0, e.global_position.z - origin.z)
 		var along := rel.dot(dir)
@@ -240,7 +240,7 @@ static func orbit_targets(caster) -> Array:
 			continue
 		if Game.in_arena(u.global_position):
 			continue
-		if u.is_champion:
+		if u.counts_as_voyager():
 			if (u.has_method("is_recalling") and u.is_recalling()) or (u.has_method("at_fountain") and u.at_fountain()):
 				continue
 			if u.has_method("in_stasis") and u.in_stasis():

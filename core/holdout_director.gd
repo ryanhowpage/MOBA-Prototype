@@ -196,6 +196,19 @@ func plan(w: int) -> Dictionary:
 	return out
 
 
+## A Raider or a boss down counts as a takedown for everyone who hit it lately:
+## resets, relics and items go off as they do for an enemy Voyager.
+func _takedown(u: Unit, killer) -> void:
+	if killer is Pet or killer is Decoy:
+		killer = killer.get("owner_champ") if killer is Pet else killer.maker
+	var by = killer if is_instance_valid(killer) and killer is Champion else null
+	for c in MatchStats.takedown_champions(u, by, Game.TEAM_RED):
+		if c == by:
+			c.on_takedown(u)
+		elif c.alive:
+			c.on_assist(u)
+
+
 func _start_wave(w: int) -> void:
 	wave = w
 	phase = "wave"
@@ -307,11 +320,24 @@ func _add(id: String, lane: Lane, p: Vector3, off: float, at: int) -> Unit:
 	if goal != null:
 		u.face_point(lane.point_at(maxf(0.0, lane.length() - lane.team_progress(Game.TEAM_RED, p) - 4.0)))
 	foes.append(u)
-	Game.emit_fx("holdout_land", u, p, {"boss": is_boss})
+	if Game.presentation:
+		_show_landing(p, is_boss)
 	if is_boss:
 		boss = u
 		boss_landed.emit(u)
 	return u
+
+
+## Presentation: a ring where one touches down; a boss comes down in a beam.
+func _show_landing(p: Vector3, is_boss: bool) -> void:
+	var fx := AbilityFx.spawn_root(p, 1.2)
+	var col := Game.team_color(Game.TEAM_RED)
+	if fx != null:
+		AbilityFx.shock_ring(fx, Vector3.ZERO, col, 6.0 if is_boss else 1.5, 0.9 if is_boss else 0.4, 0.12)
+		if is_boss:
+			AbilityFx.pillar(fx, Vector3.ZERO, col, 14.0, 2.0, 0.9)
+	if is_boss:
+		Audio.play_at("calldown_pod_land", p)
 
 
 ## The Hull Crawler lets out its mites.
@@ -396,6 +422,8 @@ func _tick_markers(delta: float) -> void:
 func _on_unit_died(u, killer) -> void:
 	if u.team == Game.TEAM_RED:
 		destroyed += 1
+		if u.elite:
+			_takedown(u, killer)
 		if u == boss:
 			boss = null
 			boss_kills += 1

@@ -4,7 +4,7 @@ extends VoyagerKit
 ## a second press opens a door at the spot where they fell. Everything else
 ## they have runs by its own kind.
 
-var _marked: Champion = null
+var _marked: Unit = null
 var _mark_until := 0.0
 ## Where the marked Voyager fell, while the second press is open.
 var _spot := Vector3.ZERO
@@ -19,7 +19,7 @@ func following() -> bool:
 
 
 func attack_landed(t, amount: float) -> void:
-	if amount <= 0.0 or not t is Champion or t.team == c.team or c._empower_landing.is_empty() or c._empower_landing.front().key != "W":
+	if amount <= 0.0 or not t.counts_as_voyager() or t.team == c.team or c._empower_landing.is_empty() or c._empower_landing.front().key != "W":
 		return
 	if not t.alive:
 		# The strike itself was the kill.
@@ -68,6 +68,6 @@ func bot_urgent(ai) -> bool:
 	if ai._numbers_advantage_at(_spot) < 0 or ai._in_enemy_tower_range(_spot, 0.0):
 		return false
 	for e in ai._visible_enemies():
-		if e.is_champion and e.hp < e.max_hp * 0.5 and Game.flat_dist(e.global_position, _spot) <= 8.0:
+		if e.counts_as_voyager() and e.hp < e.max_hp * 0.5 and Game.flat_dist(e.global_position, _spot) <= 8.0:
 			return c.cast("W", _spot)
 	return false

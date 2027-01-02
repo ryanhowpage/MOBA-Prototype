@@ -185,7 +185,7 @@ func _tick() -> void:
 			if src == null or RouteToll.passive_of(src) == null:
 				return
 			for e in Game.enemies_of(team):
-				if is_instance_valid(e) and e.alive and e.is_champion and _seg_dist(e.global_position) <= 0.5 + e.radius:
+				if is_instance_valid(e) and e.alive and e.counts_as_voyager() and _seg_dist(e.global_position) <= 0.5 + e.radius:
 					RouteToll.try_toll(src, e)
 		"flock", "delay", "blast":
 			pass

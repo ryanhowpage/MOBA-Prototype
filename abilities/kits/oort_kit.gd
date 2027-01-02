@@ -49,7 +49,7 @@ func bot_keeps(ai, key: String) -> bool:
 	if key != "Q" or not at_hand() or c.belt.alive_count() > 1:
 		return false
 	var a: AbilityData = c.abilities["Q"]
-	if ai._enemy_valid() and ai.enemy.is_champion \
+	if ai._enemy_valid() and ai.enemy.counts_as_voyager() \
 			and c.damage_after_resist(AbilityRunner.scaled_damage(c, a), ai.enemy, a.damage_type_id()) >= ai.enemy.hp + ai.enemy.shield:
 		return false
 	for e in ai._visible_enemies():

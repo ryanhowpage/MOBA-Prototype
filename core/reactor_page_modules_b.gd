@@ -27,7 +27,7 @@ static func on_attack_landed(champ, target, dealt: float) -> void:
 		bonus = minf(bonus, ReactorPage.value(champ, "belt_feed", "max_pct"))
 		champ.add_timed_stats("belt_feed", {"attack_speed_pct": bonus}, ReactorPage.value(champ, "belt_feed", "reset"))
 		_cue(champ, "belt_feed")
-	if not target.is_champion:
+	if not target.counts_as_voyager():
 		return
 	if ReactorPage.has(champ, "kite_jets"):
 		ReactorPage.state(champ).jets_until = Game.match_time + ReactorPage.value(champ, "kite_jets", "fade")
@@ -57,7 +57,7 @@ static func on_damaged(champ, amount: float, source) -> void:
 
 ## You killed (assist false) or helped kill (assist true) enemy Voyager `victim`.
 static func on_takedown(champ, victim, assist: bool) -> void:
-	if is_instance_valid(victim) and victim.is_champion and victim.team != champ.team:
+	if is_instance_valid(victim) and victim.counts_as_voyager() and victim.team != champ.team:
 		_salvage(champ)
 
 
@@ -183,7 +183,7 @@ static func _closing(champ) -> bool:
 		return false
 	var reach := ReactorPage.value(champ, "closing_speed", "range")
 	for u in Game.voyagers:
-		if not is_instance_valid(u) or not u.is_champion or not u.alive or u.team == champ.team:
+		if not is_instance_valid(u) or not u.counts_as_voyager() or not u.alive or u.team == champ.team:
 			continue
 		var offset: Vector3 = u.global_position - champ.global_position
 		if velocity.dot(offset) <= 0.0 or Game.flat_dist(u.global_position, champ.global_position) > reach:
@@ -199,7 +199,7 @@ static func _closing(champ) -> bool:
 static func _note_combat(src, target, dealt: float) -> void:
 	if dealt <= 0.0 or not is_instance_valid(src) or not is_instance_valid(target):
 		return
-	if not src.is_champion or not target.is_champion or src.team == target.team:
+	if not src.is_champion or not target.counts_as_voyager() or src.team == target.team:
 		return
 	var state := ReactorPage.state(src)
 	var last: float = state.get("last_voyager_hit", -INF)

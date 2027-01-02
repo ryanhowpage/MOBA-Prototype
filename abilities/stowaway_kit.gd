@@ -255,7 +255,7 @@ static func _nearest_enemy_voyager(c, at: Vector3, reach: float):
 	var best = null
 	var best_d := reach
 	for e in Game.visible_enemies_of(c.team):
-		if not e.is_champion or not e.alive:
+		if not e.counts_as_voyager() or not e.alive:
 			continue
 		var d: float = Game.flat_dist(at, e.global_position)
 		if d < best_d:

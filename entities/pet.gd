@@ -254,7 +254,7 @@ func _think(_delta: float) -> void:
 		attack_target = _command_target
 		return
 	var foe = o.get("last_hit_by")
-	if _valid_enemy(foe) and foe.is_champion and Game.match_time - float(o.last_hit_at) <= value("guard_window") \
+	if _valid_enemy(foe) and foe.counts_as_voyager() and Game.match_time - float(o.last_hit_at) <= value("guard_window") \
 			and Game.flat_dist(global_position, foe.global_position) <= value("guard_range"):
 		attack_target = foe
 		return
@@ -359,13 +359,13 @@ func _after_ram(t, dealt: float, is_attack: bool, ability: AbilityData = null) -
 		if f.slow_pct > 0.0 and f.slow_duration > 0.0:
 			t.apply_slow(f.slow_pct, f.slow_duration)
 			t.mark_cc(o, f.slow_duration, false)
-		if f.heal_cut_pct > 0.0 and t.is_champion and t.has_method("apply_wounds"):
+		if f.heal_cut_pct > 0.0 and t.counts_as_voyager() and t.has_method("apply_wounds"):
 			t.apply_wounds(f.heal_cut_pct, f.heal_cut_duration)
 		if f.owner_heal_share > 0.0 and dealt > 0.0 and o.alive:
 			o.heal(dealt * f.owner_heal_share, o)
 	if grow_time > 0.0 and grow_ability != null and is_attack and not t.is_structure:
 		var g := grow_ability
-		if t.is_champion and g.stun_duration > 0.0 and not _grow_stunned.has(t):
+		if t.counts_as_voyager() and g.stun_duration > 0.0 and not _grow_stunned.has(t):
 			_grow_stunned[t] = true
 			t.apply_stun(g.stun_duration)
 			t.mark_cc(o, g.stun_duration, true)
@@ -421,7 +421,7 @@ func _land_leap() -> void:
 	var dmg := AbilityRunner.scaled_damage(o, a)
 	ram(t, dmg, a)
 	command(t, a.duration)
-	if o != null and is_instance_valid(o) and t.is_champion:
+	if o != null and is_instance_valid(o) and t.counts_as_voyager():
 		o.on_ability_hit(t)
 
 

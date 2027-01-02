@@ -220,7 +220,7 @@ func on_damage_dealt(src, target, amount: float) -> void:
 			continue
 		if b.a != src and b.b != src:
 			continue
-		if not target.is_champion and s.bond_id != "same_shift":
+		if not target.counts_as_voyager() and s.bond_id != "same_shift":
 			continue
 		var partner = b.a if b.b == src else b.b
 		var prefix := s.bond_id + ":"

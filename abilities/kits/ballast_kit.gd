@@ -176,7 +176,7 @@ func _bot_jettison(ai) -> bool:
 	var caught := 0
 	var weak := false
 	for e in ai._visible_enemies():
-		if not e.is_champion or not e.targetable:
+		if not e.counts_as_voyager() or not e.targetable:
 			continue
 		if spots.any(func(p: Vector3) -> bool: return Game.flat_dist(p, e.global_position) <= reach):
 			caught += 1
@@ -189,13 +189,13 @@ func _bot_haul(ai, hp_ratio: float) -> bool:
 	if c._recast_until.get("Q", 0.0) <= Game.match_time or not _there(thrown) or not c.can_cast("Q"):
 		return false
 	var at := thrown.global_position
-	return hp_ratio > 0.5 and ai._enemy_valid() and ai.enemy.is_champion and Game.flat_dist(ai.enemy.global_position, at) <= 3.5 \
+	return hp_ratio > 0.5 and ai._enemy_valid() and ai.enemy.counts_as_voyager() and Game.flat_dist(ai.enemy.global_position, at) <= 3.5 \
 			and Game.flat_dist(c.global_position, at) > 2.5 and ai._numbers_advantage() >= 0 and not ai._in_enemy_tower_range(at, 0.5) \
 			and c.cast("Q", at)
 
 
 func _bot_heave(ai) -> bool:
-	if c._recast_until.get("Q", 0.0) > Game.match_time or not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.is_champion:
+	if c._recast_until.get("Q", 0.0) > Game.match_time or not c.can_cast("Q") or not ai._enemy_valid() or not ai.enemy.counts_as_voyager():
 		return false
 	var a: AbilityData = c.abilities["Q"]
 	var at: Vector3 = ai._predict(Game.flat_dist(c.global_position, ai.enemy.global_position) / maxf(a.speed, 0.1))

@@ -12,7 +12,7 @@ func _hit(c, target, ability) -> void:
 
 
 static func setup(c, target, id: String, follow: String) -> void:
-	if not target.is_champion or not is_instance_valid(c) or c.team == target.team:
+	if not target.counts_as_voyager() or not is_instance_valid(c) or c.team == target.team:
 		return
 	var bond := LoreBondsC.bond(c, id)
 	if bond.is_empty() or c != bond.a or not bond.b.alive or not Game.synergies.fire(bond, c, bond.b, target):

@@ -52,7 +52,7 @@ func attack_landed(t, amount: float) -> void:
 		var q: AbilityData = c.abilities["Q"]
 		var full := int(q.num("rivets"))
 		set_marks(t, MARK, mini(marks_on(t, MARK) + n, full), full, q.num("rivet_time"))
-	if t.is_champion:
+	if t.counts_as_voyager():
 		_stretch()
 
 
@@ -124,7 +124,7 @@ func died(_killer) -> void:
 # -------------------------------------------------------------------- bots
 
 func bot_keeps(ai, key: String) -> bool:
-	return key == "W" and ai._enemy_valid() and ai.enemy.is_champion and c.in_attack_range(ai.enemy) and marks_on(ai.enemy, MARK) < 3
+	return key == "W" and ai._enemy_valid() and ai.enemy.counts_as_voyager() and c.in_attack_range(ai.enemy) and marks_on(ai.enemy, MARK) < 3
 
 
 func bot(ai, _hp_ratio: float) -> bool:

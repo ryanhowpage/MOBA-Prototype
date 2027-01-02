@@ -17,7 +17,7 @@ static func links_of(c) -> Array:
 	return c.coupler.links
 
 static func eligible(u) -> bool:
-	return is_instance_valid(u) and u.is_champion and u.alive and u.targetable and not u.in_stasis() and u.cc_immune_time <= 0.0
+	return is_instance_valid(u) and u.counts_as_voyager() and u.alive and u.targetable and not u.in_stasis() and u.cc_immune_time <= 0.0
 
 static func valid_pair(a, b) -> bool:
 	return eligible(a) and eligible(b) and Game.flat_dist(a.global_position, b.global_position) <= BREAK_RANGE

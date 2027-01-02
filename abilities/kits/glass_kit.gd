@@ -104,7 +104,7 @@ func bot(ai, hp_ratio: float) -> bool:
 	# Nobody by it: the knife isn't worth a slip.
 	var near: Array = bot_foes(ai, w.cast_range + k.radius).filter(func(u) -> bool:
 		return Game.flat_dist(u.global_position, k.global_position) <= k.radius + u.radius)
-	if near.is_empty() or (held and k.host.is_champion and not near.has(k.host)):
+	if near.is_empty() or (held and k.host.counts_as_voyager() and not near.has(k.host)):
 		return false
 	var way: Vector3 = k.global_position - c.global_position
 	way.y = 0.0

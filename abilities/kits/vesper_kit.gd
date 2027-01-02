@@ -207,7 +207,7 @@ func bot_hurry() -> bool:
 
 
 func _crowded(ai, by: float) -> bool:
-	return ai._visible_enemies().any(func(e): return e.is_champion and Game.flat_dist(e.global_position, c.global_position) <= by)
+	return ai._visible_enemies().any(func(e): return e.counts_as_voyager() and Game.flat_dist(e.global_position, c.global_position) <= by)
 
 
 ## Who to shoot from down there: the weakest Voyager in reach, else a tower or a
@@ -221,7 +221,7 @@ func _bot_target(ai):
 		if not _can_shoot(u) or u.is_ward \
 				or Game.flat_dist(u.global_position, c.global_position) > c.attack_range + c.attack_reach_bonus() + extra + c.radius + u.radius:
 			continue
-		if u.is_champion:
+		if u.counts_as_voyager():
 			if u in ai._visible_enemies() and (best == null or u.hp < best.hp):
 				best = u
 		elif u.is_structure:
@@ -243,7 +243,7 @@ func bot_urgent(ai) -> bool:
 	var t = _bot_target(ai)
 	if t == null or _crowded(ai, BOT_CROWDED) or ai._needs_retreat(c.hp / maxf(c.max_hp, 1.0)):
 		return c.cast("E", c.global_position)
-	if t.is_champion:
+	if t.counts_as_voyager():
 		for key in ["R", "Q"]:
 			var a: AbilityData = c.abilities[key]
 			if c.can_cast(key) and (key == "Q" or t.hp < t.max_hp * 0.45):
