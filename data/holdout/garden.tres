@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/holdout_map_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/holdout/maps/garden.jpg" id="2"]
+[ext_resource type="Script" path="res://map/holdout/seed_beds.gd" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -11,5 +12,9 @@ tagline = "Two Cores"
 about = "Enemies come out of a breach in the middle and go for two Cores, one at each end. Lose both and it is over."
 gimmick_name = "Seed Beds"
 gimmick_text = "After each boss your team plants one bed: a tree that heals you, or thorns that slow and hurt enemies."
-layout_path = ""
+trick = ExtResource("3")
+layout_path = "res://data/holdout_garden.json"
+landing_from_wave = PackedInt32Array(1, 1, 1, 1)
+landing_names = PackedStringArray("Left Core", "Left Core", "Right Core", "Right Core")
+core_hp = 1800.0
 picture = ExtResource("2")
