@@ -136,14 +136,21 @@ func _build_side() -> void:
 		_side_rows[key] = value
 
 
-## Under the wave plate and over the console, as tall as it needs.
+## Under the wave plate and over the console, as tall as it needs. On a small
+## window it steps aside for a talent or stat choice.
 func _place_break() -> void:
 	if _break == null:
 		return
 	var screen := get_viewport().get_visible_rect().size
 	var want := _break.get_combined_minimum_size()
 	_break.size = want
-	_break.position = Vector2(roundf((screen.x - want.x) * 0.5), TopBar.bar_size().y + 46.0)
+	var spot := Rect2(Vector2(roundf((screen.x - want.x) * 0.5), TopBar.bar_size().y + 46.0), want)
+	for picker: Control in [_talents, _stat_points]:
+		var taken := picker.get_global_rect()
+		if picker.visible and spot.intersects(taken):
+			spot.position.x = roundf(taken.end.x + 8.0 if taken.get_center().x < screen.x * 0.5 else taken.position.x - want.x - 8.0)
+	spot.position.x = clampf(spot.position.x, 8.0, maxf(8.0, screen.x - want.x - 8.0))
+	_break.position = spot.position
 
 
 func _refresh_side_panels() -> void:
@@ -213,6 +220,7 @@ func _read() -> void:
 		_break.visible = wanted
 	if wanted:
 		_break.refresh()
+		_place_break()
 
 
 ## A line in the middle under the plate for a few seconds.

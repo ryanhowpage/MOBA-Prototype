@@ -115,6 +115,14 @@ func _map_screen() -> void:
 	var asked := []
 	page.play.connect(func(id, hard): asked.append([id, hard]))
 	_check(page._cards.size() == 4, "four cards")
+	# A 1280 x 720 window leaves the map screen this much.
+	page.fit(Vector2(827, 580))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	for l: Label in page.find_children("*", "Label", true, false):
+		if l.clip_text:
+			var wide := l.get_theme_font("font").get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, l.get_theme_font_size("font_size")).x
+			_check(wide <= l.size.x, "\"%s\" fits its card (%d of %d px)" % [l.text, wide, l.size.x])
 	page._cards.freighter.pressed.emit()
 	_check(page._go.disabled and page._go.text == "Locked", "a locked map can't be played")
 	page._on_go()
@@ -229,6 +237,19 @@ func _break_window() -> void:
 	await get_tree().process_frame
 	hud._break.refresh()
 	_check(hud._break.visible and hud._break._relics.visible and not hud._break._landings.visible, "the window shows the relics first")
+	# A talent waits on the left: the window steps aside for it.
+	var was: Vector2i = get_window().size
+	while Game.player.pending_talent_tier() == null:
+		Game.player.gain_xp(Game.player.xp_to_next())
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1366, 768), Vector2i(1920, 1080)]:
+		get_window().size = size
+		for i in 4:
+			hud._next_read = 0.0
+			await get_tree().process_frame
+		var box: Rect2 = hud._break.get_global_rect()
+		_check(hud._talents.visible and hud._break.visible and not box.intersects(hud._talents.get_global_rect()), "at %s the window is clear of the talent choice" % size)
+		_check(get_viewport().get_visible_rect().encloses(box), "and on the screen")
+	get_window().size = was
 
 
 func _relics() -> void:
