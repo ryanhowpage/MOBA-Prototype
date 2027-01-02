@@ -39,6 +39,7 @@ var _flag: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	var suit := mat_hull
@@ -395,3 +396,25 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+## Pay out the grapnel in a long side sweep and let its weight swing under the fist.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var reach := ease01((t - 0.11) / 0.32)
+	var swing := ease01((t - 0.21) / 0.41)
+	var pendulum := sin(PI * swing) - 0.32 * sin(PI * ease01((t - 0.62) / 0.39))
+	var sway := 0.035 * sin(t * 6.0)
+	leg_l.rotation.z += 0.21 * w
+	leg_l.rotation.x += 0.36 * w
+	leg_r.rotation.z -= 0.43 * w
+	hips.position.y -= 0.074 * w * w
+	torso.rotation.y += (0.39 * reach - 0.24) * w
+	torso.rotation.z += (0.18 * reach + sway) * w
+	head.rotation.y -= (0.47 * reach - 0.23 * swing) * w
+	head.rotation.z -= 0.14 * reach * w
+	_arm(arm_r, Vector3(-0.73 + 0.58 * reach, 0.0, -0.42 - 1.36 * reach + sway), w)
+	_arm(arm_l, Vector3(-1.32 - 0.62 * reach, -0.18, -0.26), w)
+	_direct_line(Vector3(-0.77 * pendulum - 0.14 + sway, -1.0, 0.21), w)
+	_set_line(lerpf(_cable.scale.y, 0.34 + 0.40 * swing, w))
+	_flag.rotation.z += 0.37 * pendulum * w
