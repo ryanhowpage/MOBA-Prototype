@@ -48,6 +48,7 @@ const SHOULDER_GIVE := 0.09
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = -1.0
@@ -312,3 +313,18 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+func _entrance_pose(w: float) -> void:
+	# Set the shield on its rim, then bar the lane with the free arm.
+	var plant := ease01((entrance_t - 0.13) / 0.23)
+	var bar := ease01((entrance_t - 0.29) / 0.32)
+	var brace := 0.34 * w
+	leg_l.rotation.z += brace
+	leg_r.rotation.z -= brace
+	hips.position.y -= 0.73 * hip_height * (1.0 - cos(brace))
+	torso.rotation += Vector3(0.22 * plant - 0.18 * bar, 0.32 * bar, -0.09 * plant) * w
+	head.rotation.y -= 0.39 * bar * w
+	_shield.position = _shield.position.lerp(Vector3(0.58, 1.17 - 0.32 * plant, 0.43), w)
+	_shield.rotation.y += 0.47 * plant * w
+	_arm(arm_r, Vector3(-1.25 + 1.09 * bar, 0, 0.24 - 1.82 * bar), w)
