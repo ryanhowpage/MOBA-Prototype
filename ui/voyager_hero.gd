@@ -22,6 +22,9 @@ const POSE := 1.6
 const PULSE := 0.7
 ## How much further off the camera starts.
 const PULL := 0.07
+## The picture is this much bigger during the entrance, so a raised weapon or the
+## ring on the floor isn't cut off at its edge.
+const ROOMIER := 1.25
 ## Off without a window, so tests go straight on. They may switch it on.
 static var entrances := DisplayServer.get_name() != "headless"
 
@@ -52,7 +55,13 @@ shader_type canvas_item;
 // Grays the Voyager and gives it a red edge while it is about to be banned.
 uniform float ban = 0.0;
 uniform float shown = 0.0;
+// The picture reaches past the control by this much, around its middle.
+uniform float grow = 1.0;
+uniform vec2 box = vec2(0.0);
 const int READS = 16;
+void vertex() {
+	VERTEX += (UV - 0.5) * box * (grow - 1.0);
+}
 void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	if (ban > 0.0) {
@@ -233,6 +242,17 @@ func enter() -> bool:
 	return true
 
 
+## Opens the camera to `fov`, and wider by as much as the picture is bigger.
+func _lens(fov: float) -> void:
+	var grow := _grow()
+	_cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(fov * 0.5)) * grow))
+	_look.set_shader_parameter("grow", grow)
+
+
+func _grow() -> float:
+	return ROOMIER if entering() else 1.0
+
+
 func entering() -> bool:
 	return _enter >= 0.0
 
@@ -244,7 +264,7 @@ func end_entrance() -> void:
 	_enter = -1.0
 	_pulse.hide()
 	_beam.hide()
-	_cam.fov = FOV
+	_lens(FOV)
 	for rim in _rims:
 		rim.light_energy = RIM
 	if _model != null:
@@ -287,7 +307,7 @@ func _advance_entrance(delta: float) -> void:
 ## The camera, the rim lights, the ring on the floor and the light behind it.
 func _light_up(t: float) -> void:
 	var near := ChampionModel.ease01(t / (LAND + 0.2))
-	_cam.fov = FOV * (1.0 + PULL * (1.0 - near))
+	_lens(FOV * (1.0 + PULL * (1.0 - near)))
 	var hit := t - LAND
 	var flash := 0.0 if hit < 0.0 else exp(-hit * 3.5)
 	for rim in _rims:
@@ -384,7 +404,8 @@ func _process(delta: float) -> void:
 	if not is_visible_in_tree() or _model == null:
 		return
 	var k := get_global_transform_with_canvas().get_scale()
-	var want := Vector2i((size * k * SHARPER).round().clamp(Vector2(LEAST_PIXELS), Vector2(MOST_PIXELS)))
+	var want := Vector2i(((size * k * SHARPER).clamp(Vector2(LEAST_PIXELS), Vector2(MOST_PIXELS)) * _grow()).round())
+	_look.set_shader_parameter("box", size)
 	if want != _viewport.size:
 		_viewport.size = want
 	_drawn += 1

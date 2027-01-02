@@ -39,6 +39,7 @@ func _online() -> void:
 	_check(hero.entering() and hero.model().position.z < -1.5, "locked in, it starts from behind")
 	_play(hero, VoyagerHero.LAND + 0.1)
 	_check(hero.model().position.length() < 0.001 and _posing(hero.model()) and hero._pulse.visible, "steps onto its mark and strikes its pose")
+	_check(hero._viewport.size.x > hero.size.x and hero._cam.fov > VoyagerHero.FOV * 1.2, "in a picture with room for raised arms")
 	lobby._on_draft(st)
 	_check(hero.entering(), "more news of the draft lets it finish")
 	_play(hero, VoyagerHero.POSE + 0.1)
