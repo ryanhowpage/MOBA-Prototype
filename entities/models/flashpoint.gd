@@ -33,6 +33,7 @@ var _hoses: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	humanoid({"hip": 0.82, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.5, "torso_h": 0.6, "torso_d": 0.38, "head_r": 0.18, "arm_w": 0.16, "arm_len": 0.5})
@@ -273,3 +274,22 @@ func _death_extra(d: float) -> void:
 	var start := carrier * _halo.transform
 	_halo.transform = carrier.affine_inverse() * start.interpolate_with(ring, drop)
 	_hoses.rotation.z += 0.34 * sin(PI * ease01(d / 0.75))
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Roll the reactor onto one palm, free arm counterbalancing it.
+	var roll := ease01((t - 0.12) / 0.42)
+	var loft := sin(PI * ease01((t - 0.16) / 0.46))
+	leg_l.rotation.z += 0.35 * w
+	leg_r.rotation.z -= 0.35 * w
+	leg_l.rotation.x += 0.24 * w
+	leg_r.rotation.x -= 0.24 * w
+	hips.position.y -= 0.05 * w
+	_feet_on_floor()
+	torso.rotation += Vector3(0.12 - 0.21 * roll, -0.36 * roll, -0.13 * roll) * w
+	_arm(arm_l, Vector3(-1.58 - 0.24 * loft, 0.67, 0.42), roll * w)
+	_arm(arm_r, Vector3(0.34, 0, -0.89), roll * w)
+	_plasma.position += Vector3(0.89 * roll, 0.38 * roll + 0.31 * loft + 0.035 * sin(t * 6.0) * roll, 0.02 * roll) * w
