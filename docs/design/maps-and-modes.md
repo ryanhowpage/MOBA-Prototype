@@ -27,6 +27,8 @@ Relay Prime, The Delta and The Spire use warm lane plating, a gray deck and dark
 
 **Settings > Video > Map Atmosphere** toggles ambient lighting, particles, water effects and wildlife. Parting Brush, Snow Footprints and Base Crews And Ships have boxes of their own beside it and need it on. These effects leave movement and vision unchanged. Light shafts stay off lanes and the river. Only visible units leave wakes.
 
+**Settings > Video > Visual Effects > Changing Skies** (`visuals/map_mood.gd`) makes each map's sky and light grow more tense during a match. The clock brings on most of it slowly, from 5:00 to 26:00 (The Spire from 3:30 to 16:54; it follows `minion_look_seconds`). The rest comes when a base is close to falling: a gate down, a core tower down, then the core open and losing health. Relay Prime's nebula turns into a plum storm cloud, The Delta's molten rivers swell and light the smoke, and The Spire's cloud sea turns violet. Soft lightning gathers over the base in trouble, in the sky only. The sunlight keeps its direction and nearly all of its strength, so Voyagers stand out as before, and it shows nothing that the buildings' health bars don't. Test: `tests/map_mood_smoke.tscn`.
+
 | Map | Ambient effects |
 | --- | --- |
 | Relay Prime | Violet dust, moths in cool light shafts, river ripples and void rays gliding below the deck edge |

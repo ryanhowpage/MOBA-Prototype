@@ -28,6 +28,7 @@ var _run_left := 0.0
 ## shield included. Clients work it out from the moment it starts to move.
 var twin_until := -INF
 var _was_at := Vector3.INF
+var _hung := false
 var _pace := 0.0
 
 
@@ -223,6 +224,19 @@ static func twin_seconds(d: ChampionData) -> float:
 	return 0.0
 
 
+## Its cape and straps start out as its owner's hang now: at rest on the run,
+## they would tell the two apart. A client isn't told whose image it is, so it
+## looks for that Voyager where the image steps out.
+func _hang_like_owner() -> void:
+	if model.loose == null:
+		return
+	for c in Game.voyagers:
+		if is_instance_valid(c) and c.alive and c.team == team and c.data == _data and c.model != null \
+				and c.is_visible_in_tree() and Game.flat_dist(c.global_position, global_position) < 2.0:
+			model.loose.take_after(c.model.loose)
+			return
+
+
 ## Visual only: it idles or runs like its owner, with a faint flicker as it fades.
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -233,6 +247,9 @@ func _process(delta: float) -> void:
 	SkinKit.match_form(self)
 	# It leans and trails its turns like its owner, or the two are told apart.
 	model.watch_walk(self, delta, true)
+	if not _hung:
+		_hung = true
+		_hang_like_owner()
 	model.update_state(delta, _pace, 3.8, false, false)
 	var fade := clampf(life / maxf(max_life, 0.01), 0.0, 1.0) if not puppet else 1.0
 	var s := 1.0 + sin(_flicker * 37.0) * 0.01 * (1.0 - fade)

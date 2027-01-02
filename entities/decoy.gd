@@ -262,6 +262,8 @@ func _process(delta: float) -> void:
 			if model.weight == null:
 				model.weight = MoveWeight.new()
 			model.weight.take_after(twin.model.weight, global_position, rotation.y)
+			if model.loose != null:
+				model.loose.take_after(twin.model.loose)
 		else:
 			model.watch_walk(self, delta, not knocked and not is_stunned())
 		model.update_state(paced, speed, maxf(move_speed, 3.0), false, is_stunned())

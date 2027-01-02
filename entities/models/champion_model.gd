@@ -63,6 +63,20 @@ var hold := ""
 var hold_w := 0.0
 var hold_t := 0.0
 var _kit_holds := false
+## Its entrance in Voyager select (VoyagerHero.enter): the pose it strikes once
+## it has stepped in. `entrance_t` counts the seconds since it began striking
+## it, and `entrance_w` eases to 1 and, before ENTRANCE_TIME is up, back to 0.
+## A model with a pose of its own sets `acts_entrance` in _build() and poses in
+## _entrance_pose(); everyone else strikes the pose of
+## its ultimate, or of the ability in ENTRANCE_KEYS where that one would leave
+## the picture or change its form.
+var acts_entrance := false
+const ENTRANCE_KEYS := {"corvid": "W", "drogue": "W", "lumen": "E", "parsec": "Q", "summit": "W", "truss": "W", "zerus": "W"}
+var entrance_t := INF
+var entrance_w := 0.0
+const ENTRANCE_TIME := 1.6
+const ENTRANCE_IN := 0.2
+const ENTRANCE_OUT := 0.35
 ## The Voyager's own kit (abilities/kits/<id>_kit.gd) or null, for poses that
 ## follow a number it shows to everyone.
 var kit: RefCounted = null
@@ -112,6 +126,10 @@ var hits: HitReact
 ## The weight of its movement (MoveWeight), made by watch_walk(); null in
 ## menus and for anyone never fed.
 var weight: MoveWeight
+## What hangs loose on this body and swings with it (LooseParts), or null.
+var loose: LooseParts
+## The real time of this frame when paced() slowed it down, or -1.
+var _real_delta := -1.0
 ## Where "ahead" is for a gun in hand, in radians from the model's front: not 0
 ## only while the upper body aims past the running legs.
 var ahead := 0.0
@@ -271,6 +289,7 @@ func setup(champion_tint: Color, team_col: Color) -> void:
 	gun_aim = GunAim.attach(self, voyager_id)
 	fx = ModelFx.attach(self, voyager_id)
 	props = SkinProps.add(self)
+	loose = LooseParts.attach(self)
 
 
 ## Shows form `f` of a skin that has several (SkinKit.forms): another body on
@@ -282,6 +301,8 @@ func set_form(f: int) -> void:
 	f = clampi(f, 1, kit.forms)
 	if f == form or not SculptedBody.has_mesh(VoyagerSkins.mesh_of(voyager_id, skin_id, f)):
 		return
+	if loose != null:
+		loose.undo()
 	if gun_aim != null:
 		gun_aim.undo()
 	var old := sculpted
@@ -307,6 +328,10 @@ func set_form(f: int) -> void:
 	after_images = AfterImages.attach(self)
 	if old.merged != null:
 		MergedBody.wear(self)
+	var swung := loose
+	loose = LooseParts.attach(self)
+	if loose != null:
+		loose.take_after(swung)
 	_on_form()
 
 
@@ -512,6 +537,8 @@ func _blend_swing() -> void:
 
 ## Called by the champion every frame with its current state.
 func update_state(delta: float, speed: float, _max_speed: float, is_winding: bool, is_stunned: bool) -> void:
+	var real := _real_delta if _real_delta >= 0.0 else delta
+	_real_delta = -1.0
 	if hold == "collapsed" and _kit_holds and hold_w == 1.0 and not dying and not _collapse_base.is_empty():
 		# Down in Mass Reboot: keep the exact pose, props and loose parts
 		# included, until it lets go.
@@ -523,6 +550,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 		return
 	var previous_hold := hold_w
 	time += delta
+	if loose != null:
+		loose.undo()
 	if dying and not _death_restore.is_empty():
 		_undo_death_blend()
 	if not _collapse_base.is_empty():
@@ -588,6 +617,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	if acts_recall:
 		recall_w = 0.0 if dying else move_toward(recall_w, 1.0 if recalling else 0.0, delta * 4.0)
 		_recall_pose(ease01(recall_w))
+	if entrance_t < INF:
+		_advance_entrance(delta)
 	if not dying:
 		_motion()
 		if weight != null:
@@ -608,6 +639,8 @@ func update_state(delta: float, speed: float, _max_speed: float, is_winding: boo
 	fit_robe()
 	if dying and not _death_from.is_empty():
 		_blend_death()
+	if loose != null:
+		loose.swing(real)
 	if sculpted != null:
 		sculpted.sync()
 	if after_images != null:
@@ -633,6 +666,7 @@ func freeze(seconds: float) -> void:
 ## `delta` for update_state(): less while the body holds, then a little more
 ## until it has caught up. `act` ends a hold at once (an attack, a dash).
 func paced(delta: float, act := false) -> float:
+	_real_delta = delta
 	if _freeze_left <= 0.0 and _freeze_owed <= 0.0:
 		return delta
 	if act:
@@ -737,6 +771,29 @@ func set_recall(on: bool, left: float, total: float) -> void:
 	recalling = on
 
 
+## Strikes its entrance pose (see `entrance_t`).
+func on_entrance() -> void:
+	if dying:
+		return
+	if acts_entrance:
+		cast_pulse = 0.0
+		attack_kick = 0.0
+		entrance_t = 0.0
+		entrance_w = 0.0
+	else:
+		cast_key = ENTRANCE_KEYS.get(voyager_id, "R")
+		on_cast("")
+
+
+func _advance_entrance(delta: float) -> void:
+	entrance_t += delta
+	entrance_w = 0.0 if dying else ease01(entrance_t / ENTRANCE_IN) * ease01((ENTRANCE_TIME - entrance_t) / ENTRANCE_OUT)
+	_entrance_pose(entrance_w)
+	# The last call was at 0, which puts everything back.
+	if dying or entrance_t >= ENTRANCE_TIME:
+		entrance_t = INF
+
+
 func reset_gait() -> void:
 	if sculpted != null:
 		sculpted.unbend()
@@ -813,6 +870,8 @@ var _death_restore = {}
 func _capture_death_pose() -> void:
 	if stride_scale <= 0.0 and windup_blend <= 0.0 and attack_kick <= 0.0 and cast_pulse <= 0.0 and _collapse_base.is_empty() and (hits == null or not hits.active()):
 		return
+	if loose != null:
+		loose.undo()
 	if sculpted != null:
 		sculpted.unbend()
 	for n: Node3D in find_children("*", "Node3D", true, false):
@@ -895,6 +954,10 @@ func on_death() -> void:
 func on_revive() -> void:
 	if not dying:
 		return
+	if loose != null:
+		# Standing up at once is no push.
+		loose.undo()
+		loose.clear()
 	_undo_death_blend()
 	_death_from.clear()
 	_death_offset.clear()
@@ -947,6 +1010,13 @@ func _pose(_delta: float) -> void:
 ## Act out the recall here, over the pose of this frame, `w` strong (0 to 1).
 ## Runs every frame with `acts_recall`, at 0 too, so props can be put away.
 func _recall_pose(_w: float) -> void:
+	pass
+
+
+## For a model with `acts_entrance`: poses the entrance over what _pose() set
+## this frame, `w` (0..1) of the way from there. `entrance_t` has the seconds
+## for anything that moves. At `w` 0 everything must be where it was.
+func _entrance_pose(_w: float) -> void:
 	pass
 
 
@@ -1242,7 +1312,7 @@ func flourish() -> float:
 	if motion == null:
 		return 0.0
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
-	return motion.fidget_env(_stun_clock if _stun_blend > 0.0 else time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w)
+	return motion.fidget_env(_stun_clock if _stun_blend > 0.0 else time) * idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick) * (1.0 - recall_w) * (1.0 - entrance_w)
 
 
 ## 0..1 progress through the current idle flourish (0 with no style).
