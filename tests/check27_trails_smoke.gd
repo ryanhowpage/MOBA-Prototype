@@ -15,6 +15,9 @@ class Rider extends Node3D:
 	var targetable := true
 	var arrive := Callable()
 
+	func counts_as_voyager() -> bool:
+		return is_champion
+
 	func start_dash(_at: Vector3, _speed: float, callback: Callable) -> void:
 		arrive = callback
 
