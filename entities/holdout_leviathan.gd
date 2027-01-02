@@ -12,6 +12,7 @@ var lane_off := 0.0
 var is_boss := true
 var foe := "relay_beast"
 var _retarget := 0.0
+var _stall := HoldoutMarch.Stall.new()
 ## What bots and kits read of an enemy Voyager: how it moves, and the price on
 ## its head (none).
 var velocity := Vector3.ZERO
@@ -73,7 +74,7 @@ func _think(delta: float) -> void:
 	_retarget -= delta
 	if _retarget <= 0.0:
 		_retarget = HoldoutBeast.RETARGET
-		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutBeast.NOTICE)
+		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutBeast.NOTICE, _stall)
 	if attack_target == null:
 		move_target = HoldoutMarch.next_point(self, lane, lane_off)
 	_slam_left -= delta

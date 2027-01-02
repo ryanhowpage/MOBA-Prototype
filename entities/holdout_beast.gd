@@ -25,6 +25,7 @@ var is_boss := false
 ## Raiders: who it landed with.
 var pack: HoldoutPack = null
 var _retarget := 0.0
+var _stall := HoldoutMarch.Stall.new()
 var _rules := HoldoutRules.get_rules()
 ## The Hauler: who hurt it lately ([match time, who, damage]), when it crashes
 ## next and where the crash winding up will land (null: none).
@@ -146,7 +147,7 @@ func _hunt() -> void:
 func _boss(delta: float) -> void:
 	if _retarget <= 0.0:
 		_retarget = RETARGET
-		attack_target = HoldoutMarch.boss_target(self, lane, NOTICE)
+		attack_target = HoldoutMarch.boss_target(self, lane, NOTICE, _stall)
 	if attack_target == null:
 		move_target = HoldoutMarch.next_point(self, lane, lane_off)
 	match foe:

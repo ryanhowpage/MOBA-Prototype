@@ -4,6 +4,37 @@ extends RefCounted
 ## and pick their fights. They walk the road like a lane minion and come back to
 ## it after a fight; what they look for on the way is up to each.
 
+## Notices when a boss stands still without hitting anyone: it is too wide for
+## the place it wants to stand in (between a tower and the rail, or the inside
+## of a bend). It then walks on without that target, or on the other side of
+## the road.
+class Stall:
+	const SECONDS := 1.5
+	## It counts as standing while it stays this near (it may sway at a corner).
+	const SWAY := 1.5
+	const LEAVE := 8.0
+	var _at := Vector3.INF
+	var _since := 0.0
+	## Target -> the match time it counts again.
+	var _skip := {}
+
+	func left_out(target) -> bool:
+		return Game.match_time < _skip.get(target, 0.0)
+
+	func look(u: Unit) -> void:
+		var busy: bool = u.is_stunned() or u.is_rooted() or u.is_winding_up() \
+			or (is_instance_valid(u.attack_target) and u.in_attack_range(u.attack_target))
+		if busy or not _at.is_finite() or Game.flat_dist(_at, u.global_position) > SWAY:
+			_at = u.global_position
+			_since = Game.match_time
+		elif Game.match_time - _since >= SECONDS:
+			_since = Game.match_time
+			if is_instance_valid(u.attack_target):
+				_skip[u.attack_target] = Game.match_time + LEAVE
+			else:
+				u.set("lane_off", -0.8 if u.get("lane_off") > 0.0 else 0.8)
+
+
 const LOOKAHEAD := 4.0
 ## How far past the road's edge a fight may lead them.
 const LEASH := 5.0
@@ -51,12 +82,24 @@ static func nearest_structure(p: Vector3, reach: float):
 
 
 ## Who a boss fights from where it stands: the closest Voyager or structure
-## within `reach` that doesn't lead it off the road, Voyagers first.
-static func boss_target(u: Unit, lane: Lane, reach: float):
-	var who = nearest_voyager(u.global_position, reach)
+## within `reach` that doesn't lead it off the road, Voyagers first. Never a
+## Voyager behind a wall: it would stand at the wall for as long as they do.
+## `stall` leaves out what it couldn't reach a moment ago.
+static func boss_target(u: Unit, lane: Lane, reach: float, stall: Stall):
+	stall.look(u)
+	var who = nearest(u.global_position, Game.voyagers.filter(func(c): return is_instance_valid(c) and c.team == Game.TEAM_BLUE \
+		and not stall.left_out(c) and (u.in_attack_range(c) or not behind_wall(u, c))), reach)
 	if who != null and (u.in_attack_range(who) or lane.distance_to(who.global_position) <= lane.width * 0.5 + LEASH):
 		return who
-	return nearest_structure(u.global_position, reach)
+	return nearest(u.global_position, Game.units.filter(func(t): return is_instance_valid(t) and t.is_structure and t.team == Game.TEAM_BLUE \
+		and not stall.left_out(t)), reach)
+
+
+## Whether a wall stands between `u` and `target`.
+static func behind_wall(u: Unit, target: Unit) -> bool:
+	var a := u.global_position
+	var b := target.global_position
+	return Game.walls != null and Game.walls_for(u.team).crosses(Vector2(a.x, a.z), Vector2(b.x, b.z))
 
 
 ## Presentation: the lit ring that shows whose side it is on.
