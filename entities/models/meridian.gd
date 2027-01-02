@@ -32,6 +32,7 @@ const GRID_REST := Vector3(0, 0.2, 0)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	var plate := DarkRelay.hull_mat(Color(0.78, 0.82, 0.92))
@@ -242,3 +243,26 @@ func _death_extra(d: float) -> void:
 	_mantle.rotation = _mantle.rotation.lerp(Vector3(-0.32, 0.0, 0.0), drop)
 	_sextant.rotation = _sextant.rotation.lerp(Vector3(0.8 + 0.15 * land, 0.0, 0.0), drop)
 	_lamp.scale = _lamp.scale.lerp(Vector3.ONE, drop)
+
+
+## Sweep the lantern across the horizon and mark the route with the free hand.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var sweep := ease01((t - 0.12) / 0.33)
+	var mark := ease01((t - 0.29) / 0.29)
+	var trail := sin(PI * ease01((t - 0.37) / 0.34))
+	leg_l.rotation.x -= 0.36 * w
+	leg_r.rotation.x += 0.46 * w
+	leg_l.rotation.z += 0.25 * w
+	leg_r.rotation.z -= 0.22 * w
+	hips.position.y -= 0.041 * w
+	hips.position.x += 0.09 * mark * w
+	torso.rotation += Vector3(0.21 - 0.19 * mark, -0.42 + 0.93 * sweep, -0.09 * mark) * w
+	head.rotation.y += (-0.18 + 0.47 * mark) * w
+	_arm(arm_r, Vector3(-1.22 + 0.84 * sweep, 0.0, -0.41 - 0.35 * sweep), w)
+	_arm(arm_l, Vector3(-1.26 + 0.54 * mark, 0.0, -0.34 + 1.94 * mark), w)
+	var upright := (hips.basis * torso.basis).inverse() * Basis(Vector3.BACK, 0.91 - 0.68 * sweep)
+	_aim_pole(upright, w)
+	_grid.rotation.z += (0.51 * sweep - 0.19 * mark) * w
+	_needle.rotation.z += (1.17 * sweep - 0.48 * mark) * w
+	_flag.rotation.y += 0.84 * trail * w
