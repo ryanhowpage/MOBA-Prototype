@@ -119,12 +119,12 @@ const MIX := {
 	# Each map's quiet ambient loop (play_loop, tools/sfx_gen/kits/maps.py),
 	# structure rubble (kits/structures.py), and the menu sounds
 	# (tools/sfx_gen/world.py): the 3D menu's gate hum and Voyager swap, and
-	# Voyager select's pedestal reveal.
+	# Voyager select's pedestal reveal and lock-in entrance.
 	"world/atmo_prime": [-15.0, 0.0, 1], "world/atmo_delta": [-15.0, 0.0, 1],
 	"world/atmo_spire": [-15.0, 0.0, 1],
 	"world/rubble_crumble": [-3.0, 0.05, 3], "world/rubble_settle": [-9.0, 0.06, 3],
 	"world/menu_gate_hum": [-27.0, 0.0, 1], "world/menu_swap": [-14.0, 0.02, 1],
-	"world/pedestal_reveal": [-13.0, 0.03, 2],
+	"world/pedestal_reveal": [-13.0, 0.03, 2], "world/voyager_entrance": [-8.0, 0.0, 1],
 }
 ## Mix rows for the monsters' and minions' own sounds
 ## (audio/sfx/monsters/<model>_<event>.wav, play_monster): one row per

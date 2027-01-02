@@ -130,6 +130,21 @@ def pedestal_reveal():
     return space(mix(rise, at(thump, 0.12), at(chime, 0.12), at(ring, 0.14)), 0.25, 1.0)
 
 
+@sfx
+def voyager_entrance():
+    """A Voyager stepping in as it is locked in: two steps under a rising
+    breath of air, then a deep hit at 0.74 s with a metal shimmer over it.
+    The times are VoyagerHero's (ui/voyager_hero.gd)."""
+    step = mix(osc(sweep(120, 55, 0.09)) * perc(n_of(0.09), decay=0.03) * 0.35,
+               lp2(noise(0.06), 2200) * perc(n_of(0.06), decay=0.015) * 0.2)
+    air = lp2(noise(0.72), sweep(300, 4200, 0.72)) * np.linspace(0, 1, n_of(0.72)) ** 2.2 * 0.3
+    boom = osc(sweep(130, 38, 0.7)) * perc(n_of(0.7), decay=0.24) * 0.85
+    crack = lp2(noise(0.16), sweep(6000, 700, 0.16)) * perc(n_of(0.16), decay=0.04) * 0.4
+    shine = mix(*[osc(f, 1.1) * perc(n_of(1.1), a=0.01, decay=d) * g
+                  for f, d, g in ((523.3, 0.5, 0.1), (784.0, 0.42, 0.08), (1174.7, 0.3, 0.05), (2093.0, 0.16, 0.03))])
+    return space(mix(at(step, 0.16), at(step, 0.46), air, at(boom, 0.74), at(crack, 0.74), at(shine, 0.75)), 0.3, 1.4)
+
+
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..")
     only = set(sys.argv[2:])

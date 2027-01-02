@@ -30,8 +30,16 @@ public:
 	bool near_structure(const godot::Vector3 &p, double radius) const;
 	int structure_ahead(const godot::Vector2 &a, const godot::Vector2 &dir, double distance, double radius, int skip) const;
 
-	int move(godot::Node3D *unit, const godot::Vector3 &target, double radius, double max_step);
+	/// Whether the way from `from` to `to` needs no detour round a wall (Unit._route_aim).
+	bool straight(const godot::Vector3 &from, const godot::Vector3 &to, double radius) const {
+		return walls.is_valid() && walls->aim(from, to, radius) == to;
+	}
+	/// `side`: which way round a structure the unit takes when both are as
+	/// long, 1 or -1. 0: GDScript leads it round (Voyagers, maps with doors).
+	int move(godot::Node3D *unit, const godot::Vector3 &target, double radius, double max_step, double side);
 	void settle(godot::Node3D *unit, double radius);
+	/// Unit.face_point for a unit that stands `at`.
+	static void face(godot::Node3D *unit, const godot::Vector3 &at, const godot::Vector3 &p);
 
 	void set_crowd(const godot::Array &minions, const godot::PackedFloat64Array &minion_radii,
 			const godot::Array &voyagers, const godot::PackedFloat64Array &voyager_radii);
@@ -76,6 +84,13 @@ private:
 	std::unordered_map<uint64_t, std::vector<Body>> crowd_cells;
 	std::vector<Body> crowd_voyagers;
 	std::vector<uint64_t> dropped;
+	/// How a unit walks round a structure: Unit._bypass_*. Until the obstacles change.
+	struct Bypass {
+		double radius = -1.0, side = 0.0;
+		godot::Vector3 from, goal;
+		std::vector<int> group;
+	};
+	std::unordered_map<uint64_t, Bypass> bypasses;
 	godot::Vector2 pushed;
 
 	bool in_arena(const godot::Vector3 &p) const;
@@ -87,6 +102,11 @@ private:
 	godot::Vector3 resolve(godot::Vector3 p, double radius, const godot::Vector3 *from, bool include_towers, bool in_arena) const;
 	godot::Vector3 push(godot::Vector3 p, double radius, const godot::Vector3 *from, bool include_towers);
 	double steer_radius(const godot::Vector3 &c, double radius) const;
+	void structure_group(int hit, double radius, std::vector<int> &group) const;
+	bool bypass_clear(const std::vector<int> &group, const godot::Vector2 &a, const godot::Vector2 &dir, double side, double radius);
+	godot::Vector2 tangent(const godot::Vector2 &a, int i, double side, double radius) const;
+	godot::Vector2 steer(uint64_t unit, const godot::Vector3 &at, const godot::Vector2 &dir, double d, const godot::Vector3 &target,
+			int hit, double radius, double even);
 	static uint64_t cell_key(int x, int z) { return ((uint64_t)(uint32_t)x << 32) | (uint32_t)z; }
 	bool is_dropped(uint64_t id) const;
 };

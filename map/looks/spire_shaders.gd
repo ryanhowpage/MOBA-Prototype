@@ -460,8 +460,11 @@ render_mode unshaded, shadows_disabled;
 uniform vec3 deep_col : source_color;
 uniform vec3 mid_col : source_color;
 uniform vec3 crest_col : source_color;
+uniform vec3 storm_col : source_color = vec3(0.24, 0.17, 0.38);
+uniform vec3 flash_col : source_color = vec3(0.86, 0.84, 1.0);
 uniform sampler2D bank_map : hint_default_black, filter_linear_mipmap, repeat_enable;
 varying vec3 world_pos;
+#MOOD
 
 #NOISE
 #AA
@@ -483,7 +486,17 @@ void fragment() {
 	float body = smoothstep(0.28, 0.72, bank);
 	float crest = smoothstep(0.0, 0.2, bank - ahead) * body;
 	vec3 col = mix(deep_col, mid_col, body);
-	col = mix(col, crest_col, crest * 0.75);
+	// The storm (MapMood): darker hollows, violet banks, lightning inside them.
+	float peril = mood_peril(world_pos.xz);
+	float storm = clamp(mood_late * 0.5 + peril * 0.7, 0.0, 1.0);
+	if (storm > 0.0) {
+		col = mix(col, mix(deep_col * 0.6, storm_col, body), storm * 0.8);
+	}
+	col = mix(col, mix(crest_col, storm_col * 2.2, storm * 0.7), crest * 0.75);
+	if (peril > 0.0) {
+		vec2 flash = mood_flash(world_pos.xz * 0.6, peril);
+		col += flash_col * (flash.x * smoothstep(0.35, 0.7, bank) * 0.5 + flash.y * 0.7 * body);
+	}
 	ALBEDO = col;
 }
 """
@@ -491,7 +504,7 @@ void fragment() {
 
 ## `code` with the wind helpers pasted in and every map token filled.
 static func shader(code: String) -> Shader:
-	return MapLight.light(Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire"))), "spire")
+	return MapLight.light(Terrain._shader(code.replace("#WIND", WIND_GLSL).replace("#MOOD", MapMood.GLSL).replace("#SURF", MapPaint.GLSL).replace("#BLOCKPAINT", MapLook.paint("spire", true)).replace("#PAINT", MapLook.paint("spire"))), "spire")
 
 
 ## The scenery shader: `play` parts stand on the deck and take the fog of war.

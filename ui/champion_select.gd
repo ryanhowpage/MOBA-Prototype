@@ -105,6 +105,8 @@ var _start := Button.new()
 var _auto := Button.new()
 var _back := Button.new()
 var _all_options: LinkButton
+## Covers the screen while your Voyager makes its entrance; a click skips it.
+var _skip: Control
 var _reactor_panel: ReactorPanel = null
 var _spire: SpireDraft
 ## [team][slot] -> {"card": ArtCard, "lane": LanePick or null} (null for you).
@@ -343,6 +345,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var k: Key = event.physical_keycode
+	if _skip != null:
+		if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_stage.hero.end_entrance()
+		get_viewport().set_input_as_handled()
+		return
 	if k == KEY_ESCAPE:
 		_back_pressed()
 	elif k == KEY_ENTER or k == KEY_KP_ENTER:
@@ -357,6 +364,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if _skip != null:
+		return
 	if _jammer_on:
 		_jammer_left = maxf(0.0, _jammer_left - delta)
 		_stage.show_time(_jammer_left, true)
@@ -576,7 +585,24 @@ func _confirm() -> void:
 		_open_jammer()
 		return
 	Game.picked_spire_lineup = []
-	confirmed.emit(_champions[_selected], _team_size)
+	_go(_champions[_selected])
+
+
+## Starts the match, once your Voyager has made its entrance.
+func _go(pick: ChampionData) -> void:
+	if _skip != null:
+		return
+	if _stage.hero.voyager() == pick and _stage.hero.enter():
+		_skip = Control.new()
+		_skip.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_skip.gui_input.connect(func(event: InputEvent) -> void:
+			if event is InputEventMouseButton and event.pressed:
+				_stage.hero.end_entrance())
+		add_child(_skip)
+		await _stage.hero.entered
+		if not is_inside_tree():
+			return
+	confirmed.emit(pick, _team_size)
 
 
 ## The Jammer pick runs before an offline 5v5 match on Relay Prime.
@@ -625,7 +651,7 @@ func _finish_jammer() -> void:
 	_jammer.set_placed(true)
 	_stage.show_time(0.0, false)
 	Game.picked_spire_lineup = []
-	confirmed.emit(_champions[_selected], _team_size)
+	_go(_champions[_selected])
 
 
 func _draw_jammer_bar() -> void:
@@ -661,7 +687,7 @@ func _open_spire() -> void:
 		var chosen: ChampionData = picks[0][0]
 		_sync_spells(chosen)
 		_sync_reactor(chosen)
-		confirmed.emit(chosen, _team_size))
+		_go(chosen))
 	_spire.start()
 	_stage.show_time(_spire.time_left, true)
 

@@ -156,6 +156,7 @@ func _check_residue(n: String) -> void:
 	var plain := MotionStyle.from({"atk_follow": style.atk_follow, "cast_snap": style.cast_snap})
 	b.motion = plain
 	for m in [a, b]:
+		m.loose = null  # A cape remembers how the body moved.
 		_drive(m)
 	a.motion = plain
 	a.update_state(DT, 0.0, 3.8, false, false)
