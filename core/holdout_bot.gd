@@ -21,6 +21,8 @@ const GUARD := 12.0
 const GUARD_FLYER := 24.0
 const GUARD_WAY := 16.0
 const GUARD_HEALTH := 900.0
+## With this many enemies or fewer left beside a boss, everyone goes for the boss.
+const BOSS_COMPANY := 4
 
 ## Healing up beside the Core.
 var _home := false
@@ -88,6 +90,8 @@ func _think() -> void:
 	if d.trick().bot_turn(self, d):
 		note = "trick"
 		return
+	if not _enemy_valid() and d.boss_alive() and d.boss.targetable and d.left() <= BOSS_COMPANY + 1:
+		enemy = d.boss
 	if _enemy_valid():
 		note = "fight"
 		_engage(enemy, hp_ratio)
