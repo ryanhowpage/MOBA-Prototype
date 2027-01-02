@@ -36,6 +36,7 @@ const CRATE_REST := Vector3(-0.62, 1.55, -0.05)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.96, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.54, "torso_d": 0.26, "head_r": 0.16, "arm_w": 0.1, "arm_len": 0.6})
@@ -256,3 +257,24 @@ func _death_extra(d: float) -> void:
 	_arm(arm_r, Vector3(-0.12, 0, -0.78), settle)
 	_jacket.rotation = Vector3(0.36 * sin(PI * fold), 0, 0.22 * settle)
 	_badge.rotation = Vector3(-0.42 * sin(PI * fold), 0, -0.3 * settle)
+
+
+func _entrance_pose(w: float) -> void:
+	# Catch the incoming crate on an open palm and check the manifest.
+	var lift := ease01((entrance_t - 0.12) / 0.32)
+	var dock := ease01((entrance_t - 0.25) / 0.36)
+	var catch := sin(PI * dock)
+	var brace := 0.27 * w
+	leg_l.rotation.x -= 0.6 * brace
+	leg_r.rotation.x += 0.6 * brace
+	leg_l.rotation.z += 0.9 * brace
+	leg_r.rotation.z -= 0.9 * brace
+	hips.position.y -= 0.62 * hip_height * (1.0 - cos(brace))
+	torso.rotation += Vector3(0.16 - 0.2 * lift, -0.36 * lift, -0.1 * dock) * w
+	head.rotation += Vector3(0.14 - 0.25 * lift + 0.22 * dock, -0.32 * lift + 0.89 * dock, 0.06) * w
+	_arm(arm_l, Vector3(-0.76 - 0.63 * dock, -0.28, 0.5 - 0.54 * dock), w)
+	_arm(arm_r, Vector3(-0.38 - 1.17 * lift, 0, -0.44 - 0.82 * lift - 0.14 * catch), w)
+	var palm := hips.transform * torso.transform * arm_r.transform * hand_r.position
+	_crate.position = _crate.position.lerp(palm + Vector3(0, 0.24 + 0.025 * sin(7.0 * entrance_t), 0), dock * w)
+	_crate.position.y += 0.24 * catch * w
+	_dish_arm.rotation.y += 1.18 * lift * w
