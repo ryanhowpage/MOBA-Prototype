@@ -27,6 +27,7 @@ var _swing_right := true
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	var suit := DarkRelay.hull_mat(Color(0.3, 0.22, 0.34))
@@ -332,3 +333,29 @@ func _death_extra(d: float) -> void:
 	leg_r.rotation = Vector3(-1.18 * curl, 0, -0.1 * curl)
 	arm_l.rotation.z += 0.48 * sin(PI * settle)
 	_fade_glow(1.0 - curl)
+
+
+## Slip under the sightline, spread the hooks and peek out from under the hood.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var slip := ease01((t - 0.09) / 0.28)
+	var spread := ease01((t - 0.19) / 0.32)
+	var peek := ease01((t - 0.37) / 0.26)
+	var twitch := sin(PI * ease01((t - 0.51) / 0.28))
+	var breath := 0.035 * sin(t * 6.0)
+	leg_l.rotation.z += 0.55 * w
+	leg_r.rotation.z -= 0.32 * w
+	leg_r.rotation.x -= 0.44 * w
+	hips.position.y -= 0.095 * w * w
+	if skin_id == "stowaway_chimney_ghost":
+		hips.position.y -= 0.12 * w
+	torso.rotation.x += (0.37 - 0.22 * peek + breath) * w
+	torso.rotation.y += (0.36 - 0.86 * slip) * w
+	torso.rotation.z += 0.23 * slip * w
+	head.rotation.y += (0.81 * peek - 0.28) * w
+	head.rotation.x -= (0.33 * peek + breath) * w
+	head.rotation.z -= 0.31 * peek * w
+	_arm(arm_l, Vector3(-0.87 + 1.45 * spread, 0.0, -0.27 + 1.61 * spread), w)
+	_arm(arm_r, Vector3(-1.28 + 0.93 * spread, 0.0, 0.32 - 1.13 * spread + breath), w)
+	_hood_tip.rotation.x += (0.34 * twitch - 0.19 * peek) * w
+	_tarp.rotation.z -= 0.46 * sin(PI * spread) * w
