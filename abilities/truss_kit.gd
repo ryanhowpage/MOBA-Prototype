@@ -78,6 +78,7 @@ static func turret_ready(t: TrussBuild) -> void:
 ## then the nearest enemy Voyager, then the nearest enemy, all within
 ## bolt_range and seen by Truss's team. Jungle monsters only count while
 ## they are already fighting Truss's team (a turret never pulls a camp).
+## Holdout has no camps: there they are the enemy.
 static func bolt_target(t: TrussBuild):
 	var a := t.ability
 	var reach := a.bolt_range if a != null else 6.0
@@ -95,7 +96,7 @@ static func bolt_target(t: TrussBuild):
 	for e in Game.visible_enemies_near(t.team, pos, reach):
 		if e.is_ward or not e.alive or not e.targetable:
 			continue
-		if e.is_monster and not _fighting(e, t.team):
+		if e.is_monster and Game.holdout == null and not _fighting(e, t.team):
 			continue
 		var d: float = Game.flat_dist(e.global_position, pos) - e.radius
 		if d > reach:

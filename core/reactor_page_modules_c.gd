@@ -11,7 +11,7 @@ extends RefCounted
 static func on_ally_takedown(champ, ally, victim) -> void:
 	if not ReactorPage.has(champ, "supply_line") or not _living(champ):
 		return
-	if not _ally(champ, ally) or not is_instance_valid(victim) or not (victim is Champion) or victim.team == champ.team:
+	if not _ally(champ, ally) or not is_instance_valid(victim) or not victim.counts_as_voyager() or victim.team == champ.team:
 		return
 	if Game.flat_dist(champ.global_position, ally.global_position) <= ReactorPage.value(champ, "supply_line", "radius"):
 		var gold := ReactorPage.value(champ, "supply_line", "gold")
@@ -46,7 +46,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 	var escort := _escort(src)
 	if escort != null:
 		mult += ReactorPage.value(escort, "escort_link", "bonus_pct")
-	if is_instance_valid(target) and target is Champion and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
+	if is_instance_valid(target) and target is Unit and target.counts_as_voyager() and target.team != src.team and target.has_meta(ReactorPage.STATE_META):
 		var marks: Dictionary = ReactorPage.state(target).get("perimeter", {})
 		for owner in marks.keys():
 			if is_instance_valid(owner) and owner != src and owner.team == src.team and marks[owner] > Game.match_time:
@@ -135,8 +135,8 @@ static func _escort(champ) -> Champion:
 static func _perimeter(champ) -> void:
 	var radius := ReactorPage.value(champ, "perimeter", "radius")
 	var duration := ReactorPage.value(champ, "perimeter", "reveal")
-	for u in Game.voyagers:
-		if not _living(u) or u.team == champ.team or Game.flat_dist(champ.global_position, u.global_position) > radius:
+	for u in Game.voyager_likes():
+		if not is_instance_valid(u) or not u.alive or u.puppet or u.team == champ.team or Game.flat_dist(champ.global_position, u.global_position) > radius:
 			continue
 		var state := ReactorPage.state(u)
 		if not state.has("perimeter"):

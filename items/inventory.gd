@@ -963,7 +963,7 @@ func _on_starless_hit(it: ItemData, target, amount: float, kind: int) -> void:
 		"isolated":
 			var alone := true
 			for u in Game.units:
-				if is_instance_valid(u) and u != target and u.alive and u.is_champion and u.team == target.team \
+				if is_instance_valid(u) and u != target and u.alive and u.counts_as_voyager() and u.team == target.team \
 						and Game.flat_dist(u.global_position, target.global_position) <= it.param("isolated_radius", 5.0):
 					alone = false
 					break

@@ -51,6 +51,6 @@ class Dust extends KitZone:
 		kind = "dust"
 
 	func simulate(_delta: float) -> void:
-		for u in Game.voyagers:
+		for u in Game.voyager_likes():
 			if u.alive and holds(u):
 				u.apply_sight_cap(inner_sight, 0.2)

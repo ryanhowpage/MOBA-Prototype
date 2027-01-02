@@ -380,7 +380,7 @@ static func held_fast(c) -> float:
 	if p == null or p.effect != "station_keeping" or not c.alive:
 		return 0.0
 	var n := 0
-	for e in Game.voyagers:
+	for e in Game.voyager_likes():
 		if is_instance_valid(e) and e.alive and e.targetable and e.team != c.team \
 				and Game.flat_dist(e.global_position, c.global_position) <= p.radius + e.radius:
 			n += 1

@@ -62,7 +62,8 @@ func _crossfire(b, target) -> void:
 func _takedown(victim, killer, _helpers) -> void:
 	if victim.has_meta("oort_shards"):
 		victim.remove_meta("oort_shards")
-	if is_instance_valid(victim.death_finisher) and victim.death_finisher != killer:
+	var finisher = victim.get("death_finisher")
+	if is_instance_valid(finisher) and finisher != killer:
 		return
 	var b := bond(killer, "kill_count")
 	if b.is_empty():

@@ -33,13 +33,8 @@ static func on_attack_landed(champ, target, dealt: float) -> void:
 		ReactorPage.state(champ).jets_until = Game.match_time + ReactorPage.value(champ, "kite_jets", "fade")
 		_cue(champ, "kite_jets")
 	# Only attacks mark the attacker. Subsequent abilities are reduced too.
-	if champ.is_champion and ReactorPage.has(target, "decoy_beacon"):
-		var marks: Dictionary = ReactorPage.state(champ).get_or_add("decoy_marks", {})
-		marks[target.get_instance_id()] = {
-			"team": target.team, "cut": ReactorPage.value(target, "decoy_beacon", "cut_pct"),
-			"until": Game.match_time + ReactorPage.value(target, "decoy_beacon", "duration"),
-		}
-		_cue(target, "decoy_beacon", {"target": champ})
+	if champ.is_champion:
+		beacon_hit(champ, target)
 	_note_combat(champ, target, dealt)
 
 
@@ -104,15 +99,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, basic_attac
 		if distance >= reach - band and distance <= reach + band:
 			mult += ReactorPage.value(src, "sweet_spot", "bonus_pct")
 			_cue(src, "sweet_spot", {"target": target})
-	var state := ReactorPage.state(src)
-	if not state.has("decoy_marks"):
-		return mult
-	var marks: Dictionary = state.decoy_marks
-	for id in marks:
-		var mark: Dictionary = marks[id]
-		if mark.team == target.team and id != target.get_instance_id() and Game.match_time < mark.until:
-			return mult * (1.0 - mark.cut)
-	return mult
+	return mult * beacon_mult(src, target)
 
 
 ## Multiplier on damage `champ` takes from `source` (before resists).
@@ -176,14 +163,39 @@ static func _salvage(champ) -> void:
 	_cue(champ, "salvage_armor")
 
 
+## Decoy Beacon: `attacker`'s basic attack landed on its holder `target`.
+static func beacon_hit(attacker, target) -> void:
+	if not ReactorPage.has(target, "decoy_beacon"):
+		return
+	var marks: Dictionary = ReactorPage.state(attacker).get_or_add("decoy_marks", {})
+	marks[target.get_instance_id()] = {
+		"team": target.team, "cut": ReactorPage.value(target, "decoy_beacon", "cut_pct"),
+		"until": Game.match_time + ReactorPage.value(target, "decoy_beacon", "duration"),
+	}
+	_cue(target, "decoy_beacon", {"target": attacker})
+
+
+## What is left of `src`'s damage to `target` after a Decoy Beacon of its team.
+static func beacon_mult(src, target) -> float:
+	var state := ReactorPage.state(src)
+	if not state.has("decoy_marks"):
+		return 1.0
+	var marks: Dictionary = state.decoy_marks
+	for id in marks:
+		var mark: Dictionary = marks[id]
+		if mark.team == target.team and id != target.get_instance_id() and Game.match_time < mark.until:
+			return 1.0 - mark.cut
+	return 1.0
+
+
 static func _closing(champ) -> bool:
 	var velocity: Vector3 = champ.velocity
 	velocity.y = 0.0
 	if velocity.is_zero_approx():
 		return false
 	var reach := ReactorPage.value(champ, "closing_speed", "range")
-	for u in Game.voyagers:
-		if not is_instance_valid(u) or not u.counts_as_voyager() or not u.alive or u.team == champ.team:
+	for u in Game.voyager_likes():
+		if not is_instance_valid(u) or not u.alive or u.team == champ.team:
 			continue
 		var offset: Vector3 = u.global_position - champ.global_position
 		if velocity.dot(offset) <= 0.0 or Game.flat_dist(u.global_position, champ.global_position) > reach:

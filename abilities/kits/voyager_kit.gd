@@ -416,7 +416,7 @@ func voyager_cast(_who: Champion, _a: AbilityData, _point: Vector3) -> void:
 
 
 ## An allied Voyager was hit by enemy Voyager `by` (Wingman covers them).
-func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
+func ally_hit(_ally: Champion, _by: Unit, _amount: float) -> void:
 	pass
 
 
@@ -686,7 +686,7 @@ static func note_cast(who: Champion, a: AbilityData, point: Vector3) -> void:
 			u.kit.voyager_cast(who, a, point)
 
 
-static func note_ally_hit(ally: Champion, by: Champion, amount: float) -> void:
+static func note_ally_hit(ally: Champion, by: Unit, amount: float) -> void:
 	for u in Game.units:
 		if u is Champion and u != ally and u.team == ally.team and u.kit != null and u.alive:
 			u.kit.ally_hit(ally, by, amount)

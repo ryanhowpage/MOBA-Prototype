@@ -231,7 +231,7 @@ static func on_damaged(champ, amount: float, source = null) -> void:
 	# Phase Drive: a hit from an enemy Voyager (or its pet) is combat.
 	if source != null and is_instance_valid(source):
 		var who = source.owner_champ if source.get("is_pet") == true and source.get("owner_champ") != null else source
-		if is_instance_valid(who) and who.get("is_champion") == true and who.team != champ.team:
+		if is_instance_valid(who) and who is Unit and who.counts_as_voyager() and who.team != champ.team:
 			_note_combat(champ)
 	var t := _tier_of(champ, "momentum_core")
 	if t > 0:

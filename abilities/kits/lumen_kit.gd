@@ -102,8 +102,8 @@ func why_not(a: AbilityData, point: Vector3) -> String:
 ## The enemy Voyager standing between Lumen and `on`, or null. Only one
 ## Lumen's team can see.
 func cut_by(on, half: float):
-	for e in Game.voyagers:
-		if is_instance_valid(e) and e.alive and e.team != c.team and e.targetable and e.ghost_time <= 0.0 and Game.can_see(c.team, e) \
+	for e in Game.voyager_likes():
+		if is_instance_valid(e) and e.alive and e.team != c.team and e.targetable and not (e is Champion and e.ghost_time > 0.0) and Game.can_see(c.team, e) \
 				and AbilityRunner._seg_dist(c.global_position, on.global_position, e.global_position) <= half + e.radius:
 			return e
 	return null

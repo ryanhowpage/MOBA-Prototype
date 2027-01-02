@@ -69,7 +69,7 @@ func finish() -> void:
 
 
 func take_damage(amount: float, source, type: int = DMG_KINETIC) -> float:
-	if not Unit.pending_source is String or Unit.pending_source != "attack" or source == null or not is_instance_valid(source) or not source.is_champion:
+	if not Unit.pending_source is String or Unit.pending_source != "attack" or source == null or not is_instance_valid(source) or not source.counts_as_voyager():
 		return 0.0
 	return super.take_damage(amount, source, type)
 

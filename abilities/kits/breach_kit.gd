@@ -27,6 +27,8 @@ var _wind := 0.0
 var _way := Vector3.ZERO
 var _running := false
 var _carried: Carry = null
+## The same for a Holdout boss or Raider, who is pushed along ahead of him.
+var _pushed: Unit = null
 ## Where along the charge he breaks a wall, nearest first, and where it began.
 var _walls: Array = []
 var _start := Vector3.ZERO
@@ -218,6 +220,9 @@ func _end_charge() -> void:
 		var held := _carried
 		_carried = null
 		held.finish("host")
+	if is_instance_valid(_pushed):
+		_pushed.knocked = false
+	_pushed = null
 
 
 func _tick_breach(delta: float) -> void:
@@ -304,22 +309,28 @@ func _along_the_way() -> void:
 	var gone := Game.flat_dist(_start, c.global_position)
 	while not _walls.is_empty() and gone >= float(_walls[0]):
 		moment("crash", "R", null, _start + _way * float(_walls.pop_front()))
-	if _carried != null:
+	if _carried != null or _pushed != null:
 		return
 	for e in Game.enemies_of(c.team):
-		if e is Champion and is_instance_valid(e) and e.alive and e.targetable and e.cc_immune_time <= 0.0 \
+		if e.counts_as_voyager() and is_instance_valid(e) and e.alive and e.targetable and e.cc_immune_time <= 0.0 \
 				and Game.flat_dist(e.global_position, c.global_position) <= c.radius + e.radius + _charge.num("grab"):
 			_grab(e)
-			if _carried != null:
+			if _carried != null or _pushed != null:
 				return
 
 
 ## Pinned to the ram until he stops.
-func _grab(e: Champion) -> void:
+func _grab(e: Unit) -> void:
 	var seat := _way * (c.radius + e.radius)
 	var to := c._dash_target + seat
 	var seconds := maxf(Game.flat_dist(c.global_position, c._dash_target) / maxf(_charge.speed, 0.1), 0.05)
-	_carried = Carry.walk(e, c, PackedVector3Array([c.global_position + seat, to]), seconds)
+	if not e is Champion:
+		e.knock_to(to, Game.flat_dist(e.global_position, to) / seconds)
+		if e.knocked:
+			_pushed = e
+			moment("grab", "R", e)
+		return
+	_carried = Carry.walk(e as Champion, c, PackedVector3Array([c.global_position + seat, to]), seconds)
 	if _carried != null:
 		moment("grab", "R", e)
 

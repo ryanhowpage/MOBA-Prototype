@@ -22,7 +22,17 @@ var _was_at := Vector3.INF
 var censer_by = null
 var censer_until := 0.0
 var censer_healed: Array = []
+## When a Voyager last hurt it, and whether a hit it deals now is one of its
+## named moves (items that answer an enemy Voyager's abilities answer those).
+var last_hit_at := -INF
+var move_landing := false
 var _debuffs := HoldoutDebuffs.new()
+var item_burn_time: float:
+	get:
+		return _debuffs.burn_left
+var item_burn_source:
+	get:
+		return _debuffs.burn_by
 var timed_stats: Dictionary:
 	get:
 		return _debuffs.on
@@ -40,6 +50,7 @@ static func make() -> HoldoutLeviathan:
 	b.attack_damage = d.attack_damage
 	b.attack_speed = d.attack_speed
 	b.move_speed = d.move_speed
+	b.sight_radius = HoldoutBeast.SIGHT
 	b.xp_value = 0
 	b.elite = true
 	return b
@@ -57,12 +68,18 @@ func _build_visual() -> void:
 ## the road, where a dive would take it past the towers.
 func _fighters() -> Array:
 	var at := lane.progress(global_position)
-	return Game.voyagers.filter(func(c): return is_instance_valid(c) and c.alive and c.targetable and c.team != team \
+	return Game.voyagers.filter(func(c): return is_instance_valid(c) and c.alive and c.targetable and c.team != team and not HoldoutMarch.hidden(c) \
 		and Game.flat_dist(c.global_position, global_position) <= REACH and absf(lane.progress(c.global_position) - at) <= REACH * 1.5)
 
 
+func _tick_status(delta: float) -> bool:
+	if not super(delta):
+		return false
+	_debuffs.tick(self, delta)
+	return alive
+
+
 func _think(delta: float) -> void:
-	_debuffs.tick(self)
 	velocity = (global_position - _was_at) / maxf(delta, 0.0001) if _was_at.is_finite() else Vector3.ZERO
 	_was_at = global_position
 	home = global_position
@@ -74,21 +91,45 @@ func _think(delta: float) -> void:
 	_retarget -= delta
 	if _retarget <= 0.0:
 		_retarget = HoldoutBeast.RETARGET
-		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutBeast.NOTICE, _stall)
+		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutDebuffs.notice(self, HoldoutBeast.NOTICE), _stall)
 	if attack_target == null:
 		move_target = HoldoutMarch.next_point(self, lane, lane_off)
 	_slam_left -= delta
 	_gust_left -= delta
-	var who = HoldoutMarch.nearest(global_position, _fighters())
-	if who == null:
+	var who = HoldoutMarch.nearest(global_position, _fighters(), HoldoutDebuffs.notice(self, REACH))
+	# Like a Voyager's abilities, its moves wait while it is silenced.
+	if who == null or is_silenced():
 		return
 	var d := Game.flat_dist(global_position, who.global_position)
-	if not _dived and hp <= max_hp * rules.beast_dive_at:
+	if not _dived and not is_grounded() and hp <= max_hp * rules.beast_dive_at:
 		_start_dive()
 	elif _slam_left <= 0.0 and d <= rules.beast_slam_radius + 2.0:
 		_start_slam(who.global_position)
 	elif _gust_left <= 0.0 and d <= rules.beast_gust_range * 0.75:
 		_start_gust(who.global_position)
+
+
+func _land_slam() -> void:
+	move_landing = true
+	super()
+	move_landing = false
+
+
+func _finish_move() -> void:
+	move_landing = true
+	super()
+	move_landing = false
+
+
+func _on_attack_landed(t, dealt: float) -> void:
+	super(t, dealt)
+	HoldoutDebuffs.attack_landed(self, t)
+
+
+func _on_damaged(amount: float, source) -> void:
+	super(amount, source)
+	if amount > 0.0 and is_instance_valid(source) and source.team != team:
+		last_hit_at = Game.match_time
 
 
 func coming_move() -> Dictionary:
@@ -109,6 +150,11 @@ func take_aggro(_u) -> void:
 
 func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
 	_debuffs.add(self, key, stats, seconds)
+
+
+func apply_item_burn(dps: float, seconds: float, by) -> void:
+	if alive and seconds > 0.0:
+		_debuffs.burn(dps, seconds, by)
 
 
 ## Nothing here heals, so there is nothing to cut.
