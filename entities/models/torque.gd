@@ -31,6 +31,7 @@ var _rag: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var plate := DarkRelay.hull_mat(Color(0.86, 0.42, 0.08))
@@ -317,3 +318,27 @@ func _death_extra(d: float) -> void:
 	_rag.rotation.x = 0.87 * fall + 0.37 * clank
 	_rag.rotation.z = 0.13 * fall
 	_chain.rotation = Vector3(-0.3 * fall, 0.0, 0.28 * clank)
+
+
+## Ratchet the spanner upright beside the cab and rev the flywheel with a fist pump.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var set_tool := ease01((t - 0.08) / 0.28)
+	var rev := ease01((t - 0.22) / 0.35)
+	var pump := sin(PI * ease01((t - 0.26) / 0.31))
+	var rumble := sin(31.0 * t) * 0.021 * rev
+	leg_l.rotation.z += 0.39 * w
+	leg_r.rotation.z -= 0.31 * w
+	leg_r.rotation.x -= 0.22 * w
+	hips.position.y -= 0.05 * w * w
+	torso.rotation.z += (0.19 * set_tool - 0.26 * rev + rumble) * w
+	torso.rotation.x += (0.24 - 0.33 * rev + 0.14 * pump) * w
+	head.rotation.x -= (0.18 * rev + rumble) * w
+	_arm(arm_r, Vector3(-1.41 + 0.92 * set_tool, 0.0, -0.52 - 0.24 * set_tool), w)
+	_arm(arm_l, Vector3(-0.36 - 1.66 * pump, 0.0, 0.31 + 0.67 * rev), w)
+	var grip := hips.basis * torso.basis * arm_r.basis * hand_r.basis
+	var upright := Basis(Vector3.FORWARD, -0.16) * Basis(Vector3.RIGHT, -0.26)
+	_spanner.quaternion = _spanner.quaternion.slerp((grip.inverse() * upright).orthonormalized().get_rotation_quaternion(), w)
+	_wheel.rotation.x += TAU * fposmod(rev + ease01((t - 0.42) / 0.79), 1.0) * w
+	_chain.rotation.z += (0.41 * pump + rumble) * w
+	_jaw.rotation.x += (0.21 * pump + rumble) * w
