@@ -44,6 +44,8 @@ static func build(parent: Node3D, data: HoldoutMapData, reactor_rules: ReactorRu
 	Game.map_half = Vector2(half, half)
 	Game.floor_size = Vector2(half, half) * 2.0 + Vector2(30, 30)
 	Game.map_bounds = PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
+	# A dash may not end beyond the rails.
+	Game.map_floor = polys(layout.rails)
 	Game.obstacles = PackedVector3Array()
 	Game.clouds = []
 	FogOverlay.tinted.clear()

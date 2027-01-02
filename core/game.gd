@@ -271,6 +271,13 @@ var map_bounds := PackedVector2Array():
 		invalidate_walk_obstacles()
 ## The inward normal of each map_bounds edge (empty with fewer than 3 points).
 var _bounds_inward := PackedVector2Array()
+## The deck's true outline (x, z) on maps whose deck isn't convex (Holdout's):
+## a ring round each part of it and one round each hole. clamp_to_map and
+## clamp_near bring a point beyond it back over the rail, so nobody dashes
+## into open space. Empty elsewhere: map_bounds says it all.
+var map_floor: Array[PackedVector2Array] = []
+## How far inside map_floor's edge a point brought back stands.
+const FLOOR_MARGIN := 0.5
 ## Towers take this share of damage until match_time reaches tower_early_seconds.
 var tower_early_damage_taken := 1.0
 ## 5v5: the Relay Gate arena on the ground plane (x, z), off the map. Zero
@@ -391,6 +398,7 @@ func reset() -> void:
 	eliminated = []
 	map_half = Vector2(MAP_HALF_X, MAP_HALF_Z)
 	map_bounds = PackedVector2Array()
+	map_floor = []
 	floor_size = Vector2(170, 90)
 	obstacles = PackedVector3Array()
 	clouds = []
@@ -534,7 +542,7 @@ func clamp_to_map(p: Vector3) -> Vector3:
 	# Points in or near the Relay Gate arena stay inside the arena instead.
 	if in_arena(p):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
-	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
+	return _on_floor(inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))))
 
 
 ## Like clamp_to_map, but decided by where the unit is (`from`): a unit in the
@@ -543,7 +551,41 @@ func clamp_to_map(p: Vector3) -> Vector3:
 func clamp_near(from: Vector3, p: Vector3) -> Vector3:
 	if in_arena(from):
 		return Vector3(clampf(p.x, arena_rect.position.x, arena_rect.end.x), 0.0, clampf(p.z, arena_rect.position.y, arena_rect.end.y))
-	return inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y)))
+	return _on_floor(inside_bounds(Vector3(clampf(p.x, -map_half.x, map_half.x), 0.0, clampf(p.z, -map_half.y, map_half.y))), from)
+
+
+## True if `p` is on the deck, on a map with a map_floor.
+func on_floor(p: Vector3) -> bool:
+	var inside := false
+	for ring in map_floor:
+		if Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), ring):
+			inside = not inside
+	return inside
+
+
+## `p`, brought back onto the deck when it is beyond map_floor's outline: to
+## where the way from `from` last leaves the deck, or without one (or when
+## `from` is off the deck too) to the nearest spot.
+func _on_floor(p: Vector3, from = null) -> Vector3:
+	if map_floor.is_empty() or on_floor(p):
+		return p
+	var q := Vector2(p.x, p.z)
+	var start = Vector2(from.x, from.z) if from is Vector3 and on_floor(from) else null
+	var best := q
+	var gap := INF
+	for ring in map_floor:
+		for i in ring.size():
+			var a := ring[i]
+			var b := ring[(i + 1) % ring.size()]
+			var c = Geometry2D.get_closest_point_to_segment(q, a, b) if start == null else Geometry2D.segment_intersects_segment(start, q, a, b)
+			if c != null and q.distance_squared_to(c) < gap:
+				gap = q.distance_squared_to(c)
+				best = c
+	if start != null:
+		best = best.move_toward(start, FLOOR_MARGIN)
+	else:
+		best += q.direction_to(best) * FLOOR_MARGIN
+	return Vector3(best.x, p.y, best.y)
 
 
 ## `p` moved inside map_bounds, at least `margin` from its edges (unchanged

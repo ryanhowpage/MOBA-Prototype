@@ -42,6 +42,8 @@ func _run() -> void:
 	await _break_window()
 	_relics()
 	_doors()
+	var rails: Array[int] = HoldoutRails.dashes_off_the_deck()
+	_check(rails[0] > 100 and rails[1] == 0, "a dash over the rail ends on the deck (%d of %d did not)" % [rails[1], rails[0]])
 	_reactor()
 	_revive()
 	_ruin()
