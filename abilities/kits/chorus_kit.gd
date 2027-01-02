@@ -50,17 +50,17 @@ func _notes(on = null) -> Array:
 	return KitZone.active.filter(func(z): return z is Harsh and not z.visual_only and z.caster == c and not z.is_queued_for_deletion() and (on == null or z.host == on))
 
 
-func ally_hit(ally: Champion, by: Champion, _amount: float) -> void:
+func ally_hit(ally: Champion, by: Unit, _amount: float) -> void:
 	_struck(ally, by)
 
 
 func damaged(_amount: float, src) -> void:
-	if src is Champion and src.team != c.team:
+	if src is Unit and src.counts_as_voyager() and src.team != c.team:
 		_struck(c, src)
 
 
 ## Damage over time, reflected damage and another Patch Note's echo aren't hits.
-func _struck(u: Champion, by: Champion) -> void:
+func _struck(u: Champion, by: Unit) -> void:
 	var from = Unit.pending_source
 	if (from is String and from in ["dot", "item_dot", "reflect"]) or (from is AbilityData and from.display_name == "Patch Note"):
 		return
@@ -144,7 +144,7 @@ class Harsh extends KitZone:
 	var _last := {}
 
 	## An enemy Voyager hit the host. False when this isn't a new hit.
-	func take(by: Champion) -> bool:
+	func take(by: Unit) -> bool:
 		if info.n <= 0 or Game.match_time - float(_last.get(by, -INF)) < SAME_HIT:
 			return false
 		_last[by] = Game.match_time

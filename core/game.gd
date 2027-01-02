@@ -61,6 +61,8 @@ var units: Array = []
 ## The Voyagers in `units`, in the same order. Checks that run every frame for
 ## every Voyager loop over these ten instead of every minion and tower.
 var voyagers: Array = []
+## Holdout's bosses and Raiders in `units` (see voyager_likes).
+var elites: Array = []
 ## Towers in `units`, in the same order (enemy_towers_of).
 var towers: Array = []
 ## Wards and buoys in `units`, in the same order.
@@ -356,6 +358,7 @@ func clear_world_references() -> void:
 	jammers.clear()
 	units.clear()
 	voyagers.clear()
+	elites.clear()
 	towers.clear()
 	wards.clear()
 	player = null
@@ -416,11 +419,20 @@ func enemy_cooldowns_allowed(team_size: int, is_online: bool) -> bool:
 	return team_size == 1 and not is_online
 
 
+## Every Voyager, and Holdout's bosses and Raiders: what
+## Unit.counts_as_voyager() is true for. For effects that look for an enemy
+## Voyager; Game.voyagers holds only real ones.
+func voyager_likes() -> Array:
+	return voyagers if elites.is_empty() else voyagers + elites
+
+
 func register(u) -> void:
 	if not units.has(u):
 		units.append(u)
 		if u is Champion:
 			voyagers.append(u)
+		elif u is Unit and u.elite:
+			elites.append(u)
 		elif u is Tower:
 			towers.append(u)
 		elif u is Ward:
@@ -433,6 +445,7 @@ func register(u) -> void:
 func unregister(u) -> void:
 	units.erase(u)
 	voyagers.erase(u)
+	elites.erase(u)
 	towers.erase(u)
 	wards.erase(u)
 	# Clear Practice Range attackers before their object keys become invalid.

@@ -29,7 +29,7 @@ static func amount(owner, p: PassiveData) -> float:
 ## Tolls enemy `u` if it is due. Safe to call every line tick.
 static func try_toll(owner, u) -> void:
 	var p := passive_of(owner)
-	if p == null or u == null or not is_instance_valid(u) or not u.alive or not u.is_champion \
+	if p == null or u == null or not is_instance_valid(u) or not u.alive or not u.counts_as_voyager() \
 			or not u.targetable or u.team == owner.team:
 		return
 	var due: Dictionary = owner.get_meta("toll_due", {})

@@ -309,8 +309,8 @@ class Ring extends KitZone:
 
 	func _tread(k: BloomKit, delta: float) -> void:
 		var most := 0.0
-		for u in Game.voyagers:
-			if not is_instance_valid(u) or u.team == team or not u.is_champion:
+		for u in Game.voyager_likes():
+			if not is_instance_valid(u) or u.team == team:
 				continue
 			var on: bool = u.alive and u.targetable and Game.flat_dist(u.global_position, global_position) <= heart() + u.radius
 			if not on or Game.match_time - u.last_hit_at <= delta * 1.5:

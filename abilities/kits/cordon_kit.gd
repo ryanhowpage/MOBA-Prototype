@@ -231,7 +231,7 @@ class Ring extends KitZone:
 		if not is_instance_valid(caster):
 			finish()
 			return
-		for u in Game.voyagers.duplicate():
+		for u in Game.voyager_likes().duplicate():
 			if not is_instance_valid(u):
 				continue
 			if not u.alive or u.in_stasis():

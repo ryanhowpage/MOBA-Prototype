@@ -261,7 +261,7 @@ func _crossfire(b: Dictionary, target) -> void:
 
 
 func _takedown(victim, killer, assisters: Array) -> void:
-	if not is_instance_valid(victim) or not victim.is_champion:
+	if not is_instance_valid(victim) or not victim.counts_as_voyager():
 		return
 	for b in get_parent().bonds:
 		if b.data.bond_id == "even_light":

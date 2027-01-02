@@ -17,7 +17,7 @@ static func damaged(c, amount: float, source) -> void:
 	# Truss constructs credit their maker for damage and carry their own ability.
 	if Unit.pending_source is AbilityData and TrussKit.handles(Unit.pending_source.kind):
 		return
-	if is_instance_valid(source) and source.team != c.team and (source is Champion or source is Tower):
+	if is_instance_valid(source) and source.team != c.team and (source.counts_as_voyager() or source is Tower):
 		c.spin = minf(cap(c), c.spin + amount * c.data.passive.amount)
 
 

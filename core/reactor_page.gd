@@ -420,6 +420,9 @@ static func tick(champ, delta: float) -> void:
 
 ## Multiplier on damage `src` deals to `target` (before resists).
 static func damage_dealt_mult(src, target, amount: float, kind: int, from_ability: bool, basic_attack := false) -> float:
+	if src is Unit and src.elite:
+		# No page of its own, but a Decoy Beacon it hit weakens it.
+		return ReactorPageModulesB.beacon_mult(src, target)
 	if not _dispatch(src, &"damage_dealt_mult"):
 		return 1.0
 	return ReactorPageNodes.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesA.damage_dealt_mult(src, target, amount, kind, from_ability) * ReactorPageModulesB.damage_dealt_mult(src, target, amount, kind, basic_attack) * ReactorPageModulesC.damage_dealt_mult(src, target, amount, kind, from_ability)

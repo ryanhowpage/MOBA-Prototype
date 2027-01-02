@@ -264,7 +264,7 @@ static func damage_dealt_mult(src, target, amount: float, kind: int, from_abilit
 	var id := ""
 	if ReactorPage.has(src, "lone_signal"):
 		var radius := ReactorPage.value(src, "lone_signal", "radius")
-		for u in Game.voyagers:
+		for u in Game.voyager_likes():
 			if u != target and _enemy(src, u) and u.alive and Game.flat_dist(target.global_position, u.global_position) <= radius:
 				return 1.0
 		id = "lone_signal"

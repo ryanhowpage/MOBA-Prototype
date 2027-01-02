@@ -73,7 +73,13 @@ static func nearest(p: Vector3, list: Array, reach := INF):
 
 ## The Voyager closest to `p`, or null.
 static func nearest_voyager(p: Vector3, reach := INF):
-	return nearest(p, Game.voyagers.filter(func(c): return is_instance_valid(c) and c.team == Game.TEAM_BLUE), reach)
+	return nearest(p, Game.voyagers.filter(func(c): return is_instance_valid(c) and c.team == Game.TEAM_BLUE and not hidden(c)), reach)
+
+
+## Out of sight by a veil or another kit's stealth, as for an enemy Voyager.
+## Fog doesn't count: they know where to look.
+static func hidden(c: Champion) -> bool:
+	return c.stealthed and not Game.can_see(Game.TEAM_RED, c)
 
 
 ## The tower, gate or Core closest to `p` within `reach`, or null.
@@ -88,7 +94,7 @@ static func nearest_structure(p: Vector3, reach: float):
 static func boss_target(u: Unit, lane: Lane, reach: float, stall: Stall):
 	stall.look(u)
 	var who = nearest(u.global_position, Game.voyagers.filter(func(c): return is_instance_valid(c) and c.team == Game.TEAM_BLUE \
-		and not stall.left_out(c) and (u.in_attack_range(c) or not behind_wall(u, c))), reach)
+		and not hidden(c) and not stall.left_out(c) and (u.in_attack_range(c) or not behind_wall(u, c))), reach)
 	if who != null and (u.in_attack_range(who) or lane.distance_to(who.global_position) <= lane.width * 0.5 + LEASH):
 		return who
 	return nearest(u.global_position, Game.units.filter(func(t): return is_instance_valid(t) and t.is_structure and t.team == Game.TEAM_BLUE \

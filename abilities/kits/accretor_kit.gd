@@ -63,7 +63,7 @@ func _burst(a: AbilityData) -> void:
 # -------------------------------------------------------------------- bots
 
 func damaged(_amount: float, src) -> void:
-	if src != null and is_instance_valid(src) and src is Champion and src.team != c.team:
+	if src != null and is_instance_valid(src) and src.counts_as_voyager() and src.team != c.team:
 		_hit_at = Game.match_time
 
 

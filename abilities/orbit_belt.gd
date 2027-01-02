@@ -342,7 +342,7 @@ func attack_ready() -> bool:
 
 
 static func _is_voyager(u) -> bool:
-	return u != null and is_instance_valid(u) and (u.is_champion or u is Decoy)
+	return u != null and is_instance_valid(u) and (u.counts_as_voyager() or u is Decoy)
 
 
 ## True if the step from `from` to `to` enters the circle `r` around `c`.

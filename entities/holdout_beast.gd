@@ -14,6 +14,8 @@ extends Monster
 signal split(at: Vector3)
 
 const MODEL_IDS := {"mite": "minor_a"}
+## How far red's fog of war opens around it. It can only fight what it sees.
+const SIGHT := 13.0
 ## How far it notices something to fight.
 const NOTICE := 7.0
 const RETARGET := 0.4
@@ -44,7 +46,17 @@ var _was_at := Vector3.INF
 var censer_by = null
 var censer_until := 0.0
 var censer_healed: Array = []
+## When a Voyager last hurt it, and whether a hit it deals now is one of its
+## named moves (items that answer an enemy Voyager's abilities answer those).
+var last_hit_at := -INF
+var move_landing := false
 var _debuffs := HoldoutDebuffs.new()
+var item_burn_time: float:
+	get:
+		return _debuffs.burn_left
+var item_burn_source:
+	get:
+		return _debuffs.burn_by
 var timed_stats: Dictionary:
 	get:
 		return _debuffs.on
@@ -59,6 +71,7 @@ static func make(id: String) -> HoldoutBeast:
 	b.is_boss = id in ["sentinel", "salvage_hauler", "major"]
 	b.elite = b.is_boss or id == "raider"
 	b.leash_radius = INF
+	b.sight_radius = SIGHT
 	match id:
 		"salvage_drone":
 			b.projectile_speed = 14.0
@@ -103,8 +116,14 @@ func flies() -> bool:
 	return foe == "salvage_drone"
 
 
+func _tick_status(delta: float) -> bool:
+	if not super(delta):
+		return false
+	_debuffs.tick(self, delta)
+	return alive
+
+
 func _think(delta: float) -> void:
-	_debuffs.tick(self)
 	velocity = (global_position - _was_at) / maxf(delta, 0.0001) if _was_at.is_finite() else Vector3.ZERO
 	_was_at = global_position
 	_retarget -= delta
@@ -147,7 +166,7 @@ func _hunt() -> void:
 func _boss(delta: float) -> void:
 	if _retarget <= 0.0:
 		_retarget = RETARGET
-		attack_target = HoldoutMarch.boss_target(self, lane, NOTICE, _stall)
+		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutDebuffs.notice(self, NOTICE), _stall)
 	if attack_target == null:
 		move_target = HoldoutMarch.next_point(self, lane, lane_off)
 	match foe:
@@ -172,11 +191,13 @@ func _think_crash() -> void:
 			var at: Vector3 = _crash_at
 			_crash_at = null
 			_next_crash = Game.match_time + _rules.hauler_every
+			move_landing = true
 			SalvageHauler.slam(self, at)
+			move_landing = false
 		return
 	while not _hits.is_empty() and _hits[0][0] < Game.match_time - 5.0:
 		_hits.pop_front()
-	if Game.match_time < _next_crash - SalvageHauler.WINDUP or _hits.is_empty():
+	if Game.match_time < _next_crash - SalvageHauler.WINDUP or _hits.is_empty() or is_silenced():
 		return
 	var totals := {}
 	var target = null
@@ -193,6 +214,19 @@ func _think_crash() -> void:
 		cancel_attack()
 		face_point(_crash_at)
 		Game.emit_fx("npc_move", self, _crash_at, {"mv": "hauler_slam", "dur": SalvageHauler.WINDUP, "r": SalvageHauler.SLAM_RADIUS})
+
+
+## A silenced Sentinel doesn't ready its Overclock Slam.
+func _on_attack_landed(t, dealt: float) -> void:
+	HoldoutDebuffs.attack_landed(self, t)
+	if alive and not is_silenced():
+		super(t, dealt)
+
+
+func _tick_pulse(delta: float) -> void:
+	move_landing = true
+	super(delta)
+	move_landing = false
 
 
 func is_winding_up() -> bool:
@@ -228,6 +262,7 @@ func _on_damaged(amount: float, source) -> void:
 			split.emit(global_position)
 	if source == null or not is_instance_valid(source) or source.team == team:
 		return
+	last_hit_at = Game.match_time
 	if brain is ScrapScoutBrain:
 		brain.damaged(self, amount, source)
 	elif foe == "salvage_hauler" and source.is_champion:
@@ -278,6 +313,11 @@ func _collide_with_units(delta: float) -> void:
 
 func add_timed_stats(key: String, stats: Dictionary, seconds: float) -> void:
 	_debuffs.add(self, key, stats, seconds)
+
+
+func apply_item_burn(dps: float, seconds: float, by) -> void:
+	if alive and seconds > 0.0:
+		_debuffs.burn(dps, seconds, by)
 
 
 ## Nothing here heals, so there is nothing to cut.

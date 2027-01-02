@@ -86,11 +86,11 @@ func in_mouth(p: Vector3, r := 0.0) -> bool:
 
 ## True if champion `u` may ride it (team and state allow it).
 func can_ride(u) -> bool:
-	if not (is_instance_valid(u) and u.alive and u.is_champion) or riders.has(u) or _landed.has(u):
+	if not (is_instance_valid(u) and u.alive and u.counts_as_voyager()) or riders.has(u) or _landed.has(u):
 		return false
 	if u.team != team and (u.cc_immune_time > 0.0 or (ability != null and ability.allies_only)):
 		return false
-	if u.stow_left > 0.0 or u.knocked or u.get("dashing") == true or u.in_stasis():
+	if (u is Champion and u.stow_left > 0.0) or u.knocked or u.get("dashing") == true or u.in_stasis():
 		return false
 	return true
 

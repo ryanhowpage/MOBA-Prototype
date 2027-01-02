@@ -3221,7 +3221,7 @@ func passive_condition_met(p: PassiveData, target) -> bool:
 		"isolated":
 			if target.signal_marked_by(self):
 				return true
-			for u in Game.voyagers:
+			for u in Game.voyager_likes():
 				if u == target or not (is_instance_valid(u) and u.alive and u.team == target.team):
 					continue
 				if Game.flat_dist(u.global_position, target.global_position) <= p.condition_radius:
@@ -4881,7 +4881,7 @@ func kill_credit_for(killer):
 	var window: float = Shop.rules().kill_credit_window
 	if not Shop.rules().credit_last_enemy_hitter or window <= 0.0 or last_hit_by == null or not is_instance_valid(last_hit_by):
 		return killer
-	if last_hit_by.team == team or Game.match_time - last_hit_at > window:
+	if not last_hit_by.is_champion or last_hit_by.team == team or Game.match_time - last_hit_at > window:
 		return killer
 	return last_hit_by
 
@@ -4919,10 +4919,10 @@ func _on_damaged(_amount: float, _source) -> void:
 		hitter = hitter.owner_champ
 	if hitter is Decoy and hitter.maker != null and is_instance_valid(hitter.maker):
 		hitter = hitter.maker
-	if hitter != null and is_instance_valid(hitter) and hitter.is_champion and hitter.team != team:
+	if hitter != null and is_instance_valid(hitter) and hitter.counts_as_voyager() and hitter.team != team:
 		last_hit_by = hitter
 		last_hit_at = Game.match_time
-		if hitter is Champion:
+		if hitter is Unit:
 			VoyagerKit.note_ally_hit(self, hitter, _amount)
 	if kit != null:
 		kit.damaged(_amount, hitter)
@@ -5253,7 +5253,7 @@ func queue_phase(after: float, secs: float) -> void:
 
 func _enemy_within(r: float) -> bool:
 	for e in Game.enemies_of(team):
-		if (e.is_champion or e is Minion) and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
+		if (e.counts_as_voyager() or e is Minion) and Game.flat_dist(e.global_position, global_position) <= r + e.radius:
 			return true
 	return false
 
@@ -5730,7 +5730,7 @@ func _tick_ferrous(delta: float) -> void:
 	_ferrous_left = 0.25
 	var p: PassiveData = data.passive
 	var n := 0
-	for e in Game.voyagers:
+	for e in Game.voyager_likes():
 		if is_instance_valid(e) and e.alive and e.targetable and e.team != team and Game.flat_dist(e.global_position, global_position) <= p.radius + e.radius:
 			n += 1
 	ferrous_resist = minf(p.resist_cap, p.resist_per_enemy * n)

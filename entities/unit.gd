@@ -687,7 +687,7 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	cc_until = Game.match_time + duration + 0.25
 	cc_was_stun = was_stun
 	# Razorwire Plating: the stunner's item wounds a stunned Voyager.
-	if was_stun and is_champion and is_instance_valid(src) and src.team != team and src.get("inventory") != null:
+	if was_stun and counts_as_voyager() and is_instance_valid(src) and src.team != team and src.get("inventory") != null:
 		src.inventory.on_stunned_enemy(self)
 	# Gravlock Bulwark: the slower's item grounds a slowed enemy.
 	if is_instance_valid(src) and src.team != team and src.get("inventory") != null:
@@ -695,7 +695,7 @@ func mark_cc(src, duration: float, was_stun: bool) -> void:
 	# Bastion Field (relic): crowd-controlling an enemy Voyager shields up nearby allies.
 	if is_instance_valid(src) and src.get("is_champion") == true:
 		Relics.on_cc(src, self)
-		if is_champion and src.team != team:
+		if counts_as_voyager() and src.team != team:
 			ScrapPlating.on_cc(src, self)
 
 
@@ -984,7 +984,7 @@ func _modified_damage(amount: float, src) -> float:
 
 
 func can_parry_hit(src) -> bool:
-	return parry_time > 0.0 and src != null and src.team != team and (src.is_champion or src.is_pet) and not _taking_redirect
+	return parry_time > 0.0 and src != null and src.team != team and (src.counts_as_voyager() or src.is_pet) and not _taking_redirect
 
 
 func _guard_active() -> bool:

@@ -39,7 +39,7 @@ static func incoming(target, src, damage: float) -> float:
 			if Game.match_time < mark.end_time and src.team == mark.team and src.get_instance_id() != id:
 				damage *= 1.0 + mark.amp
 				break
-	if target is Champion and target.inventory != null and src.is_champion and Inventory.ability_hit_now():
+	if target is Champion and target.inventory != null and (src.is_champion and Inventory.ability_hit_now() or src.get("move_landing") == true):
 		var inv: Inventory = target.inventory
 		inv.passives_c._prime(inv.find_effect("reverse_polarity"))
 		var veil := inv.find_effect("scatter_field")

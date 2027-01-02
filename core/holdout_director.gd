@@ -215,7 +215,10 @@ func _takedown(u: Unit, killer) -> void:
 	if killer is Pet or killer is Decoy:
 		killer = killer.get("owner_champ") if killer is Pet else killer.maker
 	var by = killer if is_instance_valid(killer) and killer is Champion else null
-	for c in MatchStats.takedown_champions(u, by, Game.TEAM_RED):
+	var team := MatchStats.takedown_champions(u, by, Game.TEAM_RED)
+	if is_instance_valid(Game.synergies):
+		Game.synergies.on_takedown(u, by, team.filter(func(c): return c != by))
+	for c in team:
 		if c == by:
 			c.on_takedown(u)
 		elif c.alive:
