@@ -36,6 +36,7 @@ var _logbook: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.95, "torso_w": 0.4, "torso_h": 0.55, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.6})
@@ -279,3 +280,24 @@ func fit_robe() -> void:
 	var trail := sin(PI * ease01((death_t - 0.13) / 0.58))
 	_robe.rotation.x = hem * settle + 0.16 * trail
 	_robe.scale = _robe.scale.lerp(Vector3(1.24, 1.0, 0.39), settle)
+
+
+## Raise the little sun by its handle, then turn to share its light.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.34 * w
+	leg_r.rotation.z -= 0.34 * w
+	hips.position.y -= 0.03 * w * w
+	var lift := ease01((t - 0.14) / 0.37)
+	var drift := sin(4.6 * (t - 0.53))
+	var swing := sin(10.0 * (t - 0.36)) * (1.0 - ease01((t - 0.46) / 0.62))
+	torso.rotation += Vector3(0.17 - 0.29 * lift, -0.31 * lift, -0.14 * lift) * w
+	head.rotation += Vector3(0.17 - 0.34 * lift, -0.48 + 0.78 * ease01((t - 0.4) / 0.29), 0.09) * w
+	_arm(arm_r, Vector3(-0.85 - 1.23 * lift, -0.15, -0.79 - 0.05 * drift), w)
+	_arm(arm_l, Vector3(0.36, 0, 0.24 + 0.56 * lift), w)
+	var wrist := torso.basis * arm_r.basis
+	var hang := wrist.inverse() * Basis.from_euler(Vector3(0.32 * swing, 0, 0.08 * drift))
+	_lantern.basis = _lantern.basis.slerp(hang, w)
+	_robe.rotation.z += 0.07 * swing * w

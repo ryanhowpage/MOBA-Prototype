@@ -89,6 +89,7 @@ var _chrome: StandardMaterial3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE", "CR"]
 	death_style = "kneel"
 	_chrome = DarkRelay.hull_mat(CHROME)
@@ -742,3 +743,23 @@ func _death_extra(d: float) -> void:
 	torso.rotation.y = -0.45 * (1.0 - spill)
 	arm_l.rotation = Vector3(-1.0 + 1.2 * spill, 0, 0.25 + 0.5 * spill)
 	arm_r.rotation = Vector3(-0.3 + 0.5 * spill, 0, -0.9 + 0.45 * spill)
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Bring the fin across the body and flash the forearm tally.
+	var sweep := ease01((t - 0.12) / 0.38)
+	var show := ease01((t - 0.32) / 0.26)
+	var snap := sin(PI * ease01((t - 0.4) / 0.25))
+	leg_l.rotation.x -= 0.41 * w
+	leg_r.rotation.x += 0.41 * w
+	leg_l.rotation.z += 0.32 * w
+	leg_r.rotation.z -= 0.32 * w
+	hips.position.y -= 0.075 * w
+	torso.rotation += Vector3(0.18 - 0.11 * sweep, 0.41 - 0.94 * sweep, -0.13 * show) * w
+	head.rotation.y += 0.51 * show * w
+	_arm(arm_r, Vector3(-0.89, 0.15, -0.68 + 0.5 * sweep), w)
+	_point_spear(Vector3(0.85 * sweep, 1.0 - 0.78 * sweep + 0.09 * snap, 0.38 + 0.08 * sin(t * 4.0)), w)
+	_arm(arm_l, Vector3(-0.35 - 1.95 * show, 0.26, 0.83), w)

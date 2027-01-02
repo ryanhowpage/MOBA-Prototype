@@ -24,6 +24,7 @@ var _antenna: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	# Burnt-orange suit, matte and dented, with the team's glowing edge.
@@ -273,3 +274,26 @@ func _death_extra(d: float) -> void:
 	hips.position.y = lerpf(hips.position.y, hip_height - 0.2, settle)
 	torso.rotation = torso.rotation.lerp(Vector3(0.16, 0.0, 0.0), settle)
 	head.rotation = head.rotation.lerp(Vector3(0.11, 0.0, 0.16 * death_side), settle)
+
+
+## Swing the salvage hook up like a trophy, then give the visor a proud little nod.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var heave := ease01((t - 0.13) / 0.32)
+	var catch_hook := sin(PI * ease01((t - 0.37) / 0.24))
+	var nod := sin(PI * ease01((t - 0.56) / 0.33))
+	var breath := 0.035 * sin(6.0 * t)
+	leg_l.rotation.z += 0.33 * w
+	leg_r.rotation.z -= 0.29 * w
+	leg_r.rotation.x -= 0.19 * w
+	hips.position.y -= 0.052 * w * w
+	torso.rotation.x += (0.32 - 0.47 * heave + breath) * w
+	torso.rotation.z += (0.17 - 0.31 * heave) * w
+	head.rotation.y -= (0.39 * heave - 0.31 * nod) * w
+	head.rotation.x += (0.23 * nod - 0.14 * heave) * w
+	_arm(arm_r, Vector3(-0.61 - 2.15 * heave - 0.14 * catch_hook, 0.0, -0.66 + breath), w)
+	_arm(arm_l, Vector3(-0.72 + 0.94 * heave, 0.0, 0.81 - 0.42 * heave), w)
+	_hook.position.y -= 0.12 * catch_hook * w
+	_bandana.rotation.z += (0.46 * catch_hook - 0.17 * nod) * w
+	_antenna.rotation.x += (0.44 * catch_hook - 0.23 * nod) * w
+	_lasso.rotation.z -= 0.32 * sin(PI * heave) * w

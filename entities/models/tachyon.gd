@@ -29,6 +29,7 @@ var _fob: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.15, "torso_w": 0.38, "torso_h": 0.5, "torso_d": 0.24, "head_r": 0.15, "arm_w": 0.12, "arm_len": 0.58})
@@ -277,3 +278,29 @@ func on_revive() -> void:
 	# The afterimage copies her lean a beat late: start it upright again.
 	_ghost.transform = Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, -0.3))
 	_pose(0.0)
+
+
+## Set the pistols like clock hands at ten past ten, the left one a beat early.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var early := ease01((t - 0.09) / 0.29)
+	var late := ease01((t - 0.22) / 0.31)
+	var tick := sin(PI * ease01((t - 0.43) / 0.19))
+	var drift := 0.024 * sin(t * 6.0)
+	# Sweep the long barrels back as they pass through horizontal.
+	var sweep := 0.45 * sin(PI * w) + (0.43 if skin_id == "tachyon_before_the_bell" else 0.12)
+	leg_l.rotation.z += 0.16 * w
+	leg_l.rotation.x -= 0.26 * w
+	leg_r.rotation.z -= 0.32 * w
+	hips.position.y -= 0.042 * w * w
+	torso.rotation.y += (0.36 * early - 0.55 * late) * w
+	torso.rotation.x += (0.17 - 0.27 * early + drift) * w
+	head.rotation.z += (0.19 * late - 0.12 * tick) * w
+	head.rotation.y += (0.37 * late - 0.21 * early) * w
+	_arm(arm_l, Vector3(-0.31 + 0.26 * early, sweep, 0.44 + 1.64 * early + drift), w)
+	_arm(arm_r, Vector3(-0.31 + 0.26 * late, -sweep, -0.44 - 1.64 * late - drift), w)
+	_ticks.rotation.z -= TAU * fposmod(late, 1.0) * w
+	_ticks.scale *= 1.0 + (0.41 * late + 0.14 * tick) * w
+	_dial.rotation.z -= TAU * fposmod(early, 1.0) * w
+	for tail in _coat:
+		tail.rotation.x += (0.52 * sin(PI * late) + 0.17 * tick) * w

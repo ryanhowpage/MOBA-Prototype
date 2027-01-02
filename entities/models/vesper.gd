@@ -53,6 +53,7 @@ const LEG := 0.82
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.9, "hip_w": 0.12, "leg_w": 0.13, "torso_w": 0.4, "torso_h": 0.5, "torso_d": 0.26, "head_r": 0.15, "arm_len": 0.55})
@@ -386,3 +387,25 @@ func _death_extra(d: float) -> void:
 	_antenna.rotation.x = 0.48 * sin(12.0 * d) * (1.0 - d)
 	_mine.transform = transform.affine_inverse() * ground * Transform3D(Basis.IDENTITY, Vector3(0.35, 0.04, 0.3))
 	_mine.visible = d < 0.85 and fmod(d * (4.0 + 20.0 * d), 1.0) < 0.5
+
+
+## Settle on one knee and fold the bipod as the long cannon swings up to port.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var turn := smoothstep(0.07, 0.37, t)
+	var lift := smoothstep(0.16, 0.51, t)
+	var settle := smoothstep(0.48, 0.74, t)
+	var breath := sin(4.8 * t)
+	hips.rotation.y -= 0.47 * turn * w
+	leg_l.rotation.y += 0.32 * turn * w
+	torso.rotation.x -= (0.17 * turn + 0.012 * breath) * w
+	torso.rotation.y += 0.64 * turn * w
+	head.rotation.y += (0.29 - 0.54 * settle) * w
+	head.rotation.z -= 0.13 * lift * w
+	_gun.position = _gun.position.lerp(Vector3(-0.12, 0.29, 0.34), lift * w)
+	_gun.rotation = _gun.rotation.lerp(Vector3(-0.64 + 0.1 * settle + 0.015 * breath, 1.01, -0.24), lift * w)
+	_bipod.rotation.x = lerpf(_bipod.rotation.x, -1.12, turn * w)
+	_scarf.rotation.z += (0.77 * lift - 0.46 * settle) * w
+	_antenna.rotation.z += 0.25 * sin(PI * lift) * w
+	if w > 0.0:
+		hold_gun()

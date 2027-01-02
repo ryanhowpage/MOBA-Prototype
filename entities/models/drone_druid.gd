@@ -67,6 +67,7 @@ const RING_REST := Vector3(0, 1.75, 0)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	var robe_mat := DarkRelay.hull_mat(MOSS)
@@ -531,3 +532,26 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Beckon the brood into an arch above the open sleeve.
+	var call := ease01((t - 0.12) / 0.36)
+	var sway := sin(PI * ease01((t - 0.22) / 0.48))
+	leg_l.rotation.z += 0.37 * w
+	leg_r.rotation.z -= 0.37 * w
+	hips.position.y -= 0.06 * w
+	_plant_feet()
+	torso.rotation += Vector3(0.19 - 0.27 * call, 0.27 * call, -0.12 * call) * w
+	head.rotation.y += 0.36 * call * w
+	_arm(arm_r, Vector3(-0.39, 0, -0.66), w)
+	_staff.rotation = _staff.rotation.lerp(Vector3(0.48, 0, 0.82 - 0.18 * sway), w)
+	_lantern.rotation.z += (0.32 * sway - 0.13 * call) * w
+	_arm(arm_l, Vector3(-0.64, 0, 0.28 + 1.5 * call + 0.15 * sway), w)
+	for i in _drones.size():
+		var gather := ease01((t - 0.15 - i * 0.045) / 0.34)
+		var perch := Vector3(0.26 + i * 0.26, 2.1 + 0.21 * sin(i * PI / 3.0) + 0.04 * sin(6.0 * t + i), 0.21)
+		_drones[i].position = _drones[i].position.lerp(_drone_ring.transform.affine_inverse() * perch, gather * w)

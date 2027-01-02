@@ -47,6 +47,7 @@ var _tail: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	hip_height = HIP
@@ -367,3 +368,28 @@ func _death_extra(d: float) -> void:
 	_frost.visible = freeze > 0.0
 	_frost.scale = Vector3(1.05, 0.7, 1.25) * lerpf(0.7, 1.02, freeze)
 	_frost_mat.albedo_color.a = 0.55 * freeze
+
+
+## Brace on four legs and unfurl the front pair as the vents pop in sequence.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var rise := ease01((t - 0.12) / 0.34)
+	var bob := sin(PI * ease01((t - 0.32) / 0.31))
+	var pitch := 0.32 * rise + 0.08 * bob + 0.024 * sin(6.0 * t)
+	_body.rotation.x = lerpf(_body.rotation.x, 0.1 * (1.0 - rise) - pitch, w)
+	_body.position.y = lerpf(_body.position.y, HIP - 0.07 + 0.16 * rise + 0.03 * bob, w)
+	head.rotation.x += 0.22 * rise * w
+	for i in _legs.size():
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var lift := ease01((t - 0.14 - 0.065 * (i % 2)) / 0.31)
+		if i < 2:
+			_legs[i].rotation.z += (0.16 + 0.74 * lift) * side * w
+			_shins[i].rotation.z += (0.74 * lift + 0.21 * bob) * side * w
+			_legs[i].rotation.y += 0.42 * lift * side * w
+		else:
+			var brace := 0.13 - (0.35 if i < 4 else 0.06) * rise
+			_legs[i].rotation.z += brace * side * w
+	for i in _vent_flaps.size():
+		_vent_flaps[i].rotation.x -= 1.05 * ease01((t - 0.24 - i * 0.07) / 0.18) * w
+	_feeler_l.rotation.x -= (0.4 * rise + 0.26 * bob) * w
+	_feeler_r.rotation.x -= (0.4 * rise + 0.26 * bob) * w

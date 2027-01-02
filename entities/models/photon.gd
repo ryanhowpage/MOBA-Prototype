@@ -29,6 +29,7 @@ var _keys: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 1.0, "hip_w": 0.11, "leg_w": 0.13, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.26,
@@ -90,6 +91,34 @@ func _build() -> void:
 		_mirrors.append(m)
 	_cloth = pivot(Vector3(-0.185, 0.115, -0.03), torso)
 	_keys = pivot(Vector3(0.125, 0.115, 0.125), torso)
+
+
+## Sweep the lighthouse panes around the shoulders into a diagonal pair.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var sweep := smoothstep(0.13, 0.48, t)
+	var drift := 0.04 * sin(5.5 * (t - 0.5))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.34, 0, 0.22), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.17, 0, -0.37), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.4 * w))
+	torso.rotation += Vector3(0.18 - 0.29 * sweep, -0.36 * sweep, 0.21 * sweep) * w
+	head.rotation += Vector3(-0.21 * sweep, 0.58 * sweep, -0.16) * w
+	# Fold the stock into the crook of the arm. GunAim keeps the other grip.
+	_arm(arm_r, Vector3(-0.56, 0.86, -0.13), sweep * w)
+	_rifle.rotation.x -= 0.78 * sweep * w
+	_cape.rotation.z += 0.57 * sweep * w
+	for i in _mirrors.size():
+		var pane := _mirrors[i]
+		var side := 1.0 if i == 0 else -1.0
+		var align := smoothstep(0.14 + i * 0.12, 0.46 + i * 0.12, t) * w
+		var start := (time - t) * 1.4 + i * PI
+		var turn := angle_difference(start, side * PI * 0.5) - 1.4 * t
+		var angle := _spin + i * PI + turn * align
+		var base := _spin + i * PI
+		pane.position.x += sin(angle) * (0.55 + 0.18 * align) - sin(base) * 0.55
+		pane.position.z += (cos(angle) - cos(base)) * 0.33
+		pane.position.y = lerpf(pane.position.y, 0.77 + side * (0.37 + drift), align)
+		pane.rotation.y += (angle_difference(start + (time - t) * 2.8, 0.32 * side) - 4.2 * t) * align
 
 
 func _pose(_delta: float) -> void:

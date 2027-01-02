@@ -32,6 +32,7 @@ var _cord: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	death_side = -1.0
@@ -87,6 +88,27 @@ func _build() -> void:
 	_tails = pivot(Vector3(0, 0.12, -0.12), torso)
 	_antenna = pivot(Vector3(0.085, 0.47, -0.185), torso)
 	_cord = pivot(Vector3(0.166, -0.075, -0.045), head)
+
+
+## Catch the whisper on one cup, knife up by the cheek, off hand swept back.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var listen := smoothstep(0.13, 0.47, t)
+	var trail := smoothstep(0.26, 0.61, t)
+	var breath := sin((t - 0.47) * 5.0)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.57, 0, 0.34), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.41, 0, -0.41), w)
+	hips.position.y -= minf(_sole_low(leg_l), _sole_low(leg_r)) * w
+	torso.rotation += Vector3(0.32 - 0.28 * listen, -0.61 * listen, -0.14) * w
+	head.rotation += Vector3(-0.22, 0.46 * listen, -0.27 * listen + 0.04 * breath) * w
+	_arm(arm_l, Vector3(-0.65 - 1.19 * listen, -0.22, 0.44 - 0.62 * listen), w)
+	_arm(arm_r, Vector3(-0.61 + 1.13 * trail, 0.0, -0.55 - 0.55 * trail), w)
+	_blades[0].rotation.x += 0.38 * listen * w
+	_blades[1].rotation.y -= 1.04 * trail * w
+	for i in _fists.size():
+		_fists[i].rotation = _fists[i].rotation.lerp(_blades[i].rotation, w)
+	_scarf.rotation.y += (listen - trail) * w
+	_cups[0].rotation.z -= 0.23 * listen * w
 
 
 func _pose(_delta: float) -> void:

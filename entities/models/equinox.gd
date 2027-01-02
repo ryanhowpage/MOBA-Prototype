@@ -35,6 +35,7 @@ const YOKE_REST := Vector3(0, 0.74, -0.16)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.98, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.54, "torso_d": 0.28, "head_r": 0.15, "arm_w": 0.13})
@@ -275,3 +276,25 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Tip the scales, then bring the tips together in a cross guard.
+	var cross := ease01((t - 0.14) / 0.38)
+	var level := ease01((t - 0.32) / 0.32)
+	leg_l.rotation.x -= 0.39 * w
+	leg_r.rotation.x += 0.39 * w
+	leg_l.rotation.z += 0.26 * w
+	leg_r.rotation.z -= 0.26 * w
+	hips.position.y -= 0.055 * w
+	torso.rotation.y += (0.36 - 0.56 * cross) * w
+	torso.rotation.x += (0.16 - 0.24 * cross) * w
+	_arm(arm_l, Vector3(-1.18 + 0.46 * cross, 0, 0.84 - 0.67 * cross), w)
+	_arm(arm_r, Vector3(-1.39 + 0.4 * cross, 0, -0.84 + 0.67 * cross), w)
+	_blade_l.quaternion = _blade_l.quaternion.slerp(Quaternion(Vector3.UP, -1.06 - 0.06 * sin(4.0 * t)), cross * w)
+	_blade_r.quaternion = _blade_r.quaternion.slerp(Quaternion(Vector3.UP, 1.06), cross * w)
+	_yoke.rotation.z = lerpf(_yoke.rotation.z, 0.43 * (1.0 - level), w)
+	_hang_pans()

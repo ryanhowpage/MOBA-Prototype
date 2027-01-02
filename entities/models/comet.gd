@@ -35,6 +35,7 @@ var portrait_span := 1.9
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	var crust := paint2()
@@ -108,6 +109,33 @@ func _build() -> void:
 	hand_r = _shards[0]
 	# The nucleus stands in for a head (portrait framing, height checks).
 	head = _spin
+
+
+## Brake hard, sling the ice around the nucleus and fan out into a frozen wake.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var bank := ease01((t - 0.11) / 0.41)
+	var whip := sin(PI * ease01((t - 0.14) / 0.46))
+	var drift := sin((t - 0.52) * 5.4) * bank
+	_core.position += Vector3(0.14 * bank - 0.2 * whip, -0.24 + 0.29 * bank + 0.045 * drift, 0.08 * whip) * w
+	_core.rotation.z += (0.49 - 0.76 * bank + 0.06 * drift) * w
+	_spin.rotation.z -= (0.86 * bank + 0.24 * whip) * w
+	_tow.rotation.z += (0.94 * sin(PI * ease01((t - 0.28) / 0.56)) - 0.34 * bank) * w
+	var trail := ease01((t - 0.21) / 0.4)
+	_tail.rotation = _tail.rotation.lerp(Vector3(0.12 + 0.39 * trail,
+			-0.64 + 1.62 * trail + 0.12 * drift, 0.0), w)
+	for i in _tail_bits.size():
+		var lag := ease01((t - 0.22 - 0.042 * i) / 0.39)
+		_tail_bits[i].rotation.y = lerpf(_tail_bits[i].rotation.y, 0.48 * (lag - trail)
+				+ 0.045 * sin(6.0 * t - 0.7 * i), w)
+	# One revolution in the portrait plane, then hold opposite corners.
+	var angle := (TAU + 0.78) * bank + 0.07 * drift
+	for i in _shards.size():
+		var side := -1.0 if i == 0 else 1.0
+		var radius := 0.48 + 0.22 * bank + 0.1 * whip
+		var target := Vector3(cos(angle) * side * radius, sin(angle) * side * radius, 0.15)
+		_shards[i].position = _shards[i].position.lerp(target, w)
+		_shards[i].rotation.z += side * (0.82 * bank + 0.6 * whip) * w
 
 
 func _pose(_delta: float) -> void:

@@ -19,6 +19,7 @@ var _cords: Node3D  # coil of patch cord on the left of the belt
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose in _pose() (by cast_key), and the death
 	# its own fall (ChampionModel death styles) with a flourish below.
 	custom_casts = ["Q", "W", "E", "R"]
@@ -236,3 +237,21 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+func _entrance_pose(w: float) -> void:
+	# Gather at the strings, then release the last note with a conductor's sweep.
+	var rise := ease01((entrance_t - 0.13) / 0.38)
+	var sweep := ease01((entrance_t - 0.23) / 0.39)
+	var beat := sin(PI * sweep)
+	var sway := sin(5.0 * entrance_t)
+	var step_out := 0.26 * w
+	leg_l.rotation.z += step_out
+	leg_r.rotation.z -= step_out
+	hips.position.y -= hip_height * (1.0 - cos(step_out)) * 0.78
+	hips.position.x += 0.075 * rise * w
+	torso.rotation += Vector3(0.22 - 0.31 * rise, 0.32 - 0.63 * sweep, 0.14 * rise) * w
+	head.rotation += Vector3(0.18 - 0.29 * rise, 0.35 * sweep, -0.09) * w
+	_arm(arm_l, Vector3(-1.28 - 0.51 * rise, 0, -0.32 + 1.08 * rise), w)
+	_lyre.rotation.z += (0.25 * rise + 0.13 * beat) * w
+	_arm(arm_r, Vector3(-1.52 + 1.19 * sweep - 0.42 * beat, 0.14, 0.55 - 2.62 * sweep + 0.045 * sway), w)

@@ -20,6 +20,7 @@ var _tow: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	humanoid({"hip": 0.9, "hip_w": 0.2, "leg_w": 0.22, "torso_w": 0.72, "torso_h": 0.6, "torso_d": 0.48, "head_r": 0.15, "arm_w": 0.2, "arm_len": 0.62})
@@ -282,3 +283,21 @@ func _death_extra(d: float) -> void:
 	_tags.rotation = Vector3(-0.19 * release, 0, -0.63 * release * death_side)
 	_tow.rotation = Vector3(0.44 * drop, 0, -0.75 * release * death_side)
 	_ring_mat.emission_energy_multiplier = 4.0 * float(fmod(d * 9.0, 1.0) < 0.3) * (1.0 - drop)
+
+
+## Rack the ram upright beside the helmet and lean into the far shoulder.
+func _entrance_pose(w: float) -> void:
+	var load_arm := 1.0 - ease01((entrance_t - 0.15) / 0.23)
+	var rack := ease01((entrance_t - 0.18) / 0.28)
+	var latch := sin(PI * ease01((entrance_t - 0.39) / 0.21))
+	var heave := sin(entrance_t * 5.0)
+	_brace(0.48 * w, true)
+	hips.position.y += 0.12 * sin(0.48 * w)
+	hips.position.x -= 0.11 * w
+	torso.rotation += Vector3(0.34 * load_arm - 0.16 * rack + 0.03 * heave,
+			0.56 * rack, 0.17 * rack) * w
+	head.rotation += Vector3(-0.24 * load_arm, -0.54 * rack, -0.13 * rack) * w
+	_arm(arm_l, Vector3(-0.53 - 1.04 * rack, 0.64, 0.31), w)
+	_arm(arm_r, Vector3(-0.75 * load_arm, -0.31, -0.72 + 0.36 * rack), w)
+	_ram.rotation.x += (0.52 * load_arm - 0.12 * latch) * w
+	_ram.position.y -= 0.15 * latch * w

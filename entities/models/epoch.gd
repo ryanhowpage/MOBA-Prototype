@@ -68,6 +68,7 @@ var _death_hour := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	kneel_pitch = 0.7  # the robe tears in a deeper slump
@@ -220,6 +221,29 @@ func on_revive() -> void:
 	halo_minute.position = Vector3(0, 0, 0.02)
 	halo_hour.position = Vector3(0, 0, 0.035)
 	_core_mesh.scale = Vector3.ONE
+
+
+## Set the master clock to ten past ten. Each arm locks on its own tick.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var hour := ease01((t - 0.13) / 0.23)
+	var minute := ease01((t - 0.29) / 0.26)
+	var stop := sin(PI * ease01((t - 0.5) / 0.15))
+	var beat := sin(PI * ease01((t - 0.94) / 0.17))
+	var breath := sin(5.0 * (t - 0.54)) * minute
+	torso.rotation.x += (0.16 - 0.22 * hour + 0.025 * breath) * w
+	head.rotation = head.rotation.lerp(Vector3(0.26 - 0.34 * minute + 0.11 * beat,
+			0.46 * (hour - minute), 0.08 * (1.0 - hour)), w)
+	_arm(arm_l, Vector3(-0.96 * (1.0 - hour), 0.0, -0.43 + 2.53 * hour), w)
+	_arm(arm_r, Vector3(-1.12 * (1.0 - minute), 0.0, 0.43 - 2.53 * minute - 0.11 * stop), w)
+	hand_r.rotation.x += (0.37 * stop - 0.29 * beat) * w
+	halo.rotation.x = lerpf(halo.rotation.x, -0.18, hour * w)
+	halo.position.y += (0.11 * hour + 0.012 * breath) * w
+	halo_hour.rotation.z = lerp_angle(halo_hour.rotation.z, PI / 3.0, hour * w)
+	halo_minute.rotation.z = lerp_angle(halo_minute.rotation.z, -PI / 3.0 - 0.09 * stop, minute * w)
+	var swing := sin(PI * ease01((t - 0.24) / 0.57))
+	tail_l.rotation.z += (0.24 * swing + 0.09 * minute) * w
+	tail_r.rotation.z -= (0.24 * swing + 0.09 * minute) * w
 
 
 func _pose(delta: float) -> void:

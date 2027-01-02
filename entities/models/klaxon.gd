@@ -33,6 +33,7 @@ var _alert_t := 99.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	var plate := mat_hull
@@ -113,6 +114,30 @@ func on_revive() -> void:
 	super.on_revive()
 	_alert_t = 99.0
 	_beacon.rotation.y = 0.0
+
+
+## Lock the brakes, swing out the barrier arm and open the two siren bells.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var brace := smoothstep(0.12, 0.4, t)
+	var bar := smoothstep(0.27, 0.53, t)
+	var latch := smoothstep(0.42, 0.61, t)
+	var recoil := bar - latch
+	var hum := 0.025 * sin(9.0 * (t - 0.61))
+	leg_l.rotation.x -= 0.32 * w
+	leg_r.rotation.x += 0.32 * w
+	hips.position.y -= (0.115 - 0.065 * brace + 0.025 * recoil) * w
+	_level_foot(leg_l, _foot_l)
+	_level_foot(leg_r, _foot_r)
+	torso.rotation += Vector3(0.27 - 0.34 * brace, -0.44 * brace, -0.09 * recoil) * w
+	head.rotation.y += 0.38 * latch * w
+	_arm(arm_l, Vector3(-0.44, 0.42 * brace, 0.37 + 1.18 * bar + 0.16 * recoil), w)
+	_arm(arm_r, Vector3(-0.43 - 0.89 * brace, 0.94 * brace, -0.12), w)
+	for i in _horns.size():
+		_horns[i].rotation.y += (2 * i - 1) * 0.52 * latch * w
+		_horns[i].rotation.x -= (0.29 * bar + hum) * w
+	_mast.rotation.z += 0.33 * recoil * w
+	_tags.rotation.x -= 0.42 * recoil * w
 
 
 func _pose(delta: float) -> void:

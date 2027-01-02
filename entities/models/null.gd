@@ -22,6 +22,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	death_side = -1.0
@@ -63,6 +64,24 @@ func _build() -> void:
 	_tail_l = pivot(Vector3(0.075, 0.56, -0.115), torso)
 	_tail_r = pivot(Vector3(-0.075, 0.56, -0.115), torso)
 	_tags = pivot(Vector3(0.15, 0.1, 0.05), hips)
+
+
+## Coil low, then unfold the forearm blade into a reverse guard.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var twist := smoothstep(0.12, 0.41, t)
+	var draw := smoothstep(0.2, 0.51, t)
+	var flick := draw - smoothstep(0.43, 0.68, t)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.57, 0, 0.45), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.34, 0, -0.64), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.69 * w))
+	torso.rotation += Vector3(0.37 - 0.29 * twist, 0.72 * twist, -0.16) * w
+	head.rotation += Vector3(-0.31, -0.68 * draw, 0.13 + 0.04 * sin(5.0 * t)) * w
+	_arm(arm_r, Vector3(-1.39 + 1.96 * draw, 0.0, -0.37 - 0.88 * draw), w)
+	_arm(arm_l, Vector3(-0.42 - 0.95 * twist, -0.81 * twist, 0.19), w)
+	_blade.rotation.x -= (0.47 * draw + 0.2 * flick) * w
+	_tail_l.rotation.z += 0.54 * (twist - draw + flick) * w
+	_tail_r.rotation.x += 0.62 * flick * w
 
 
 func _pose(_delta: float) -> void:

@@ -64,6 +64,7 @@ var _chits: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Every ability has its own pose in _pose() (by cast_key); the death is
 	# a sideways fall with the guns sliding off (_death_extra).
 	custom_casts = ["Q", "W", "E", "R"]
@@ -452,3 +453,37 @@ func _drop_smg(gun: Node3D, arm: Node3D, d: float, side: float) -> void:
 	var flat := Basis(Vector3.UP, side * (0.25 + 0.65 * skid)) * Basis(Vector3.FORWARD, PI * 0.5 * side) * Basis(Vector3.RIGHT, -PI * 0.5)
 	var spot := Vector3(-death_side * 0.72 + side * (0.25 + 0.42 * skid), 0.055, 0.47 + 0.13 * skid)
 	gun.transform = grip.interpolate_with(hand.affine_inverse() * Transform3D(flat, spot), release)
+
+
+## Drop onto the back foot and roll the right SMG once into a high catch.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var pivot_turn := smoothstep(0.11, 0.42, t)
+	var lean := pivot_turn * w
+	var step_out := 0.42 * w
+	leg_l.rotation.z += step_out + 0.12 * lean
+	leg_r.rotation.z -= step_out - 0.21 * lean
+	leg_r.rotation.x += 0.35 * lean
+	leg_l.rotation.x -= 0.12 * lean
+	hips.position.x -= 0.13 * lean
+	hips.position.y -= hip_height * (1.0 - cos(step_out))
+	hips.rotation.z -= 0.105 * lean
+	torso.rotation.z += 0.26 * lean
+	var draw := smoothstep(0.17, 0.51, t)
+	var catch := smoothstep(0.49, 0.69, t)
+	var breath := sin(5.3 * (t - 0.6))
+	torso.rotation.y += (0.22 - 0.84 * pivot_turn + 0.12 * catch) * w
+	torso.position.y -= (0.068 - 0.025 * pivot_turn) * w
+	torso.rotation.x += (0.18 - 0.24 * pivot_turn + 0.022 * breath) * w
+	head.rotation.y += (0.68 * smoothstep(0.24, 0.53, t) - 0.11 * catch) * w
+	head.rotation.z -= 0.12 * draw * w
+	_arm(arm_r, Vector3(-0.58 - 1.04 * draw + 0.09 * catch, 0.08, -0.58 - 0.39 * draw), w)
+	_arm(arm_l, Vector3(-0.48 + 0.58 * pivot_turn, 0.0, 0.23 + 0.03 * breath), w)
+	var right := -0.29 - 1.14 * draw + 0.06 * catch
+	_fist_r.rotation.x = lerpf(_fist_r.rotation.x, right, w)
+	_fist_l.rotation.x = lerpf(_fist_l.rotation.x, -0.51, w)
+	_gun_r.rotation.x = lerp_angle(_gun_r.rotation.x, right, w)
+	if t < 0.57:
+		_gun_r.rotation.x += TAU * smoothstep(0.2, 0.57, t) * w
+	_gun_l.rotation.x = lerp_angle(_gun_l.rotation.x, -0.51, w)
+	_tails.rotation.z += (0.52 * draw - 0.59 * smoothstep(0.55, 0.88, t)) * w

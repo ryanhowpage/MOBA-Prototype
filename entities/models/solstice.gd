@@ -35,6 +35,7 @@ var _dial: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.98, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.54, "torso_d": 0.25, "head_r": 0.15, "arm_w": 0.1})
@@ -262,3 +263,26 @@ func _death_extra(d: float) -> void:
 	hips.position.y = lerpf(hips.position.y, hip_height * 0.3, settle)
 	_arm(arm_l, Vector3(-0.87, 0.0, 0.4), fold)
 	_arm(arm_r, Vector3(-0.76, 0.0, -0.57), fold)
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Turn the calendar through half a year, trading day and night.
+	var turn := ease01((t - 0.1) / 0.49)
+	var arc := PI * turn
+	var drift := 0.045 * sin(5.0 * t)
+	leg_l.rotation.z += 0.3 * w
+	leg_r.rotation.z -= 0.3 * w
+	hips.position.y -= 0.025 * w
+	torso.rotation += Vector3(0.13 - 0.24 * turn, -0.41 + 0.63 * turn, 0.17 * cos(arc)) * w
+	head.rotation.y += (0.4 - 0.69 * turn) * w
+	_arm(arm_r, Vector3(-0.42, 0, -1.91 + 1.08 * turn), w)
+	_arm(arm_l, Vector3(-0.42, 0, 0.71 + 1.31 * turn), w)
+	var orbit := Vector3(-0.94 * cos(arc), 0.43 * sin(arc) - 0.35 * cos(arc) + drift, -0.48 * sin(arc))
+	_sun.position = _sun.position.lerp(Vector3(0, 1.56, 0.28) + orbit, w)
+	_sun.position.z -= 0.85 * sin(PI * w)
+	_moon.position = _moon.position.lerp(Vector3(0, 1.56, 0.28) - orbit, w)
+	_moon.position.y -= 0.34 * sin(PI * w)
+	_veil.rotation.z += 0.31 * sin(PI * ease01((t - 0.23) / 0.62)) * w

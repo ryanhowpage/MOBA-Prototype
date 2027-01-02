@@ -35,6 +35,7 @@ const FIST_REST := Vector3(0, -0.62, 0)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.98, "hip_w": 0.15, "leg_w": 0.18, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.32, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.62})
@@ -245,3 +246,37 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+## Knock the crystal against the shield, then lock it high beside her helmet.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var knock := smoothstep(0.04, 0.22, t)
+	var lock := smoothstep(0.23, 0.56, t)
+	var ring := sin(PI * lock)
+	var breath := sin(5.2 * t)
+	var brace := 0.51 * w
+	leg_l.rotation.z += brace
+	leg_r.rotation.z -= brace
+	hips.position.y -= hip_height * (1.0 - cos(brace))
+	if w > 0.0:
+		_plant_feet()
+	torso.rotation.y += (0.32 * knock - 0.72 * lock) * w
+	torso.rotation.x += (0.21 * knock - 0.32 * lock + 0.02 * breath) * w
+	head.rotation.y += 0.46 * lock * w
+	head.rotation.x += (0.26 * knock - 0.31 * lock) * w
+	# The sword skins extend well past the fist. Turn those blades into
+	# the depth of the frame as the wrist rises.
+	var blade := skin_id == "vigil_grave_guard" or skin_id == "vigil_oathkeeper"
+	var lift := 0.69 if blade else 1.31
+	if skin_id == "vigil_oathkeeper" and form == 3:
+		lift = 0.41
+	elif skin_id == "vigil_golden_seam":
+		lift = 0.66
+	var sweep := 0.29 if blade else 0.64
+	_arm(arm_r, Vector3(-1.32 - lift * lock, 0.38 - 0.09 * lock, 0.22 - 0.78 * lock - sweep * ring), w)
+	_arm(arm_l, Vector3(-1.4 + 0.59 * lock, -0.23, -0.17 + 0.99 * lock), w)
+	_shield.rotation.z += 0.43 * lock * w
+	_tail_r.rotation.x += 0.58 * ring * w
+	_tail_l.rotation.z += 0.36 * ring * w
+	_crystal_mat.emission_energy_multiplier += (4.2 * ring + 2.4 * lock) * w

@@ -69,6 +69,7 @@ var _burst_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R", "CQ", "CW", "CE"]
 	death_style = "crumple"
 	# Own palette (ArtDirection.OWN): the pressure suit is sun-worn khaki
@@ -562,3 +563,36 @@ func _death_extra(d: float) -> void:
 		_plates[i].visible = d < 0.8
 	for b in [_blade_l, _blade_r]:
 		b.scale = Vector3.ONE * maxf(0.001, 1.0 - ease01((d - 0.1) / 0.3))
+
+
+## Bank out of the glide and pull the drifting Shroud into a spiral around one hand.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var bank := smoothstep(0.09, 0.39, t)
+	var draw := smoothstep(0.18, 0.59, t)
+	var drift := sin(5.3 * t)
+	var sail := bank * w * (1.0 - ease01(_form))
+	hips.rotation.y += 0.59 * bank * w
+	# Leave the floating hat and the bees room above the bank.
+	hips.position.y += (0.026 * drift - 0.055) * sail
+	if skin_id == "zerus_smoke_and_mirrors" and form == 3:
+		hips.position.y -= (0.33 - 0.17 * draw) * w
+		head.rotation.x += 0.64 * (1.0 - draw) * w
+	leg_l.rotation.x -= 0.84 * sail
+	leg_l.rotation.z += 0.39 * sail
+	leg_r.rotation.x += 0.53 * sail
+	leg_r.rotation.z -= 0.32 * sail
+	torso.rotation.y -= 0.84 * draw * w
+	torso.rotation.z += (0.32 * bank + 0.03 * drift) * w
+	head.rotation.y -= 0.27 * draw * w
+	# Give the doctor's long cane room to swing toward the viewer.
+	var reach := 0.61 if skin_id == "zerus_plague_doctor" else 1.09
+	_arm(arm_r, Vector3(-1.02 - 1.14 * draw, 0.0, 0.23 - reach * draw), w)
+	_arm(arm_l, Vector3(-1.37 + 1.79 * bank, 0.0, 0.31 + 0.78 * draw), w)
+	_coat.rotation.x += 0.68 * sail
+	_coat.rotation.z -= 0.56 * sail
+	_scarf.rotation.z += (0.87 * draw + 0.13 * drift) * w
+	for i in _haze.size():
+		var a := TAU * i / _haze.size() + 4.0 * t
+		var swirl := Vector3(-0.82 + 0.31 * cos(a), 1.41 + 0.24 * sin(a), 0.46 + 0.14 * sin(2.0 * a))
+		_haze[i].position = _haze[i].position.lerp(swirl, draw * w)

@@ -36,6 +36,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = -1.0
@@ -77,6 +78,25 @@ func _build() -> void:
 	_whip = pivot(Vector3(0.236, 0.09, 0.034), head)
 	_handset = pivot(Vector3(0.232, 0.1, 0.03), hips)
 	_tags = pivot(Vector3(-0.232, 0.1, 0.03), hips)
+
+
+## Draw a live wire between the palms, then pull it taut on a diagonal.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var pull := smoothstep(0.16, 0.53, t)
+	var wake := smoothstep(0.32, 0.69, t)
+	var charge := 0.05 * sin(6.0 * (t - 0.53))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.25, 0, 0.32), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.42, 0, -0.28), w)
+	hips.position.y -= minf(_sole_low(leg_l), _sole_low(leg_r)) * w
+	torso.rotation += Vector3(0.21 - 0.34 * pull, 0.34 * pull, 0.14 * pull) * w
+	head.rotation += Vector3(-0.15, -0.23, -0.20) * pull * w
+	_arm(arm_l, Vector3(-1.35 - 1.21 * pull + charge, 0.0, -0.26 + 1.07 * pull), w)
+	_arm(arm_r, Vector3(-1.18 + 0.56 * pull, 0.0, 0.24 - 1.23 * pull - charge), w)
+	_dish.rotation.y -= 0.62 * wake * w
+	for i in _cape.size():
+		_cape[i].rotation.x += (0.72 * (pull - wake) + 0.18 * wake) * w
+		_cape[i].rotation.z += (i - 2) * 0.14 * wake * w
 
 
 func _pose(_delta: float) -> void:

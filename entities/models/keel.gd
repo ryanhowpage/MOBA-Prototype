@@ -27,6 +27,7 @@ var _coat_b: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 0.95, "hip_w": 0.14, "torso_w": 0.48, "torso_h": 0.58, "torso_d": 0.3, "head_r": 0.15, "arm_len": 0.6})
@@ -64,6 +65,34 @@ func _build() -> void:
 	for s in [-1.0, 1.0]:
 		part(box(0.42, 0.08, 0.08), mat_hull, Vector3(0.17 * s, -0.86, 0), Vector3(0, 0, 32 * s), Vector3.ONE, _anchor)
 		part(prism(0.14, 0.16, 0.08), mat_tint, Vector3(0.36 * s, -0.68, 0), Vector3(0, 0, -20 * s), Vector3.ONE, _anchor)
+
+
+## Set the flukes on deck, square the cap, then look down the line.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var plant := ease01((t - 0.12) / 0.17)
+	var knock := sin(PI * ease01((t - 0.26) / 0.18))
+	var salute := ease01((t - 0.26) / 0.28)
+	var tip := sin(PI * ease01((t - 0.48) / 0.25))
+	var watch := ease01((t - 0.62) / 0.48)
+	torso.rotation.z += (0.14 * plant + 0.09 * knock - 0.11 * salute) * w
+	torso.rotation.x += (0.14 * knock - 0.055 * salute) * w
+	head.rotation = head.rotation.lerp(Vector3(0.16 * knock + 0.13 * tip - 0.08 * watch,
+			-0.28 * (1.0 - salute) + 0.19 * watch, -0.08 * tip), w)
+	var carry_grip := _anchor.transform.affine_inverse() * _palm(arm_r)
+	_arm(arm_r, Vector3(-1.18 + 0.65 * plant - 0.09 * salute, 0.0, -0.79), w)
+	# Slide the palm down the shaft as the weight comes off his shoulder.
+	var chest := hips.transform * torso.transform
+	var palm := _palm(arm_r)
+	var grip := Vector3.UP * ((chest * palm).y - 1.03 - 0.31 * (1.0 - plant))
+	_anchor.basis = _anchor.basis.slerp(chest.basis.inverse(), w)
+	_anchor.position = palm - _anchor.basis * carry_grip.lerp(grip, w)
+	var reach := salute * w
+	_arm(arm_l, Vector3(-2.52 - 0.10 * tip, -0.36, -0.27), reach)
+	arm_l.rotation.z += 0.86 * sin(PI * reach)
+	var length := arm_l.scale.y if skin_id == "keel_ghost_fleet" or skin_id == "keel_drowned_admiral" else 1.0
+	arm_l.scale.y = lerpf(length, 0.64, reach)
+	_coat_b.rotation.x += 0.18 * sin(PI * ease01((t - 0.19) / 0.44)) * w
 
 
 func _pose(_delta: float) -> void:

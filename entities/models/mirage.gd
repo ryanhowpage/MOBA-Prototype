@@ -34,6 +34,7 @@ const LANTERN_REST := Vector3(0, 0, 0.04)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 1.0, "hip_w": 0.09, "leg_w": 0.1, "torso_w": 0.38, "torso_h": 0.52, "torso_d": 0.24, "head_r": 0.0, "arm_w": 0.1})
@@ -89,6 +90,30 @@ func _build() -> void:
 	_tails = pivot(Vector3(0.155, 0.09, 0.12), hips)
 	_canteen = pivot(Vector3(-0.215, 0.06, 0.03), hips)
 	_hood_tip = pivot(Vector3(0, 0.25, -0.145), head)
+
+
+## Lift the lantern like a guiding star. The two echoes part to open a path.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lift := smoothstep(0.12, 0.48, t)
+	var parting := smoothstep(0.24, 0.61, t)
+	var sway := 0.06 * sin((t - 0.5) * 5.0)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.23, 0, 0.25), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.34, 0, -0.22), w)
+	hips.position.y = lerpf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)), w)
+	torso.rotation += Vector3(0.15 - 0.23 * lift, 0.32 * lift, 0.15 * lift) * w
+	head.rotation += Vector3(-0.32, 0.14, -0.19) * lift * w
+	_arm(arm_l, Vector3(-0.61 - 1.97 * lift + sway, 0, 0.85), w)
+	_arm(arm_r, Vector3(-1.06 + 1.28 * parting, 0.47, 0.28 - 1.31 * parting), w)
+	var rest := _lantern.transform
+	_hang(0.65 * (parting - lift) + sway, 0.0)
+	_lantern.transform = rest.interpolate_with(_lantern.transform, w)
+	_sash.rotation.z -= 0.46 * parting * w
+	for i in _decoys.size():
+		var side := 1.0 if i == 0 else -1.0
+		var echo := _decoys[i]
+		echo.position.x = lerpf(echo.position.x, side * (0.52 + 0.25 * parting), w)
+		echo.position.y += (0.09 + side * sway) * parting * w
 
 
 func _pose(_delta: float) -> void:

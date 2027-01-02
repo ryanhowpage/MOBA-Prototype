@@ -29,6 +29,7 @@ const HALO_REST := Vector3(0, 0.28, 0)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.95, "hip_w": 0.1, "leg_w": 0.11, "torso_w": 0.36, "torso_h": 0.55, "torso_d": 0.22, "head_r": 0.15, "arm_w": 0.08, "arm_len": 0.6})
@@ -222,3 +223,29 @@ func _death_extra(d: float) -> void:
 	_case.rotation = _case.rotation.lerp(Vector3(-0.44, 0.0, -0.26), fold)
 	_sextant.rotation = _sextant.rotation.lerp(Vector3(-0.58, 0.0, 0.22), fold)
 	hips.position.y = lerpf(hips.position.y, hip_height * 0.55, fold)
+
+
+## Draw the navigation ring off his brow and balance it over the outstretched palm.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var reach := smoothstep(0.08, 0.38, t)
+	var chart := smoothstep(0.19, 0.6, t)
+	var drift := sin(4.7 * t)
+	var stride_out := 0.32 * w
+	leg_l.rotation.x -= stride_out
+	leg_r.rotation.x += stride_out
+	leg_l.rotation.z += 0.19 * w
+	leg_r.rotation.z -= 0.19 * w
+	hips.position.y -= hip_height * (1.0 - cos(stride_out) * cos(0.19 * w))
+	if skin_id == "wane_lunar_moth":
+		hips.position.y -= 0.115 * w
+	torso.rotation.y -= 0.32 * chart * w
+	torso.rotation.z -= (0.12 * chart + 0.02 * drift) * w
+	head.rotation.y += 0.68 * chart * w
+	head.rotation.x -= 0.12 * reach * w
+	_arm(arm_l, Vector3(-2.47 + 0.94 * chart, 0.0, 0.12 + 1.19 * chart), w)
+	_arm(arm_r, Vector3(-1.13 + 0.98 * reach, 0.0, -0.31 - 0.59 * chart), w)
+	_halo.position = _halo.position.lerp(Vector3(0.81, 0.03 + 0.035 * drift, 0.38), chart * w)
+	_halo.rotation = _halo.rotation.lerp(Vector3(1.18, -0.53, -0.19 + 0.08 * drift), chart * w)
+	_halo.scale *= 1.0 + 0.56 * chart * w
+	_mantle.rotation.y -= (0.64 * reach - 0.39 * smoothstep(0.52, 0.89, t)) * w

@@ -30,6 +30,7 @@ var _tab_r: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	kneel_pitch = 0.7  # his skirt plates tear in a deeper slump
@@ -303,3 +304,30 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+## Bring the shield upright beside the boot and unfold the sails in pairs.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var plant := ease01((t - 0.11) / 0.21)
+	var rise := ease01((t - 0.24) / 0.31)
+	var dip := sin(PI * plant)
+	leg_l.rotation.x -= 0.43 * w
+	leg_r.rotation.x += 0.55 * w
+	leg_l.rotation.z += 0.22 * w
+	leg_r.rotation.z -= 0.26 * w
+	hips.position.y -= 0.035 * w
+	hips.position.x += 0.08 * w
+	torso.rotation += Vector3(0.21 * dip - 0.09 * rise, -0.53 * plant, -0.12 * (1.0 - rise)) * w
+	head.rotation += Vector3(0.18 * dip - 0.08 * rise, 0.48 * plant, 0.0) * w
+	_arm(arm_l, Vector3(-1.19 + 0.67 * plant, 0.48, 0.36), w)
+	_shield.rotation.x = lerpf(_shield.rotation.x, 1.19 - 0.67 * plant, w)
+	_seat_shield()
+	_arm(arm_r, Vector3(-1.26 * rise, 0.16, -0.67 + 1.43 * rise), w)
+	for i in _panel_nodes.size():
+		var side := float(i) - 1.5
+		var fan := ease01((t - 0.21 - 0.09 * absf(side)) / 0.26) * w
+		var panel := _panel_nodes[i]
+		panel.position.x += side * 0.26 * fan
+		panel.position.y += (0.41 - 0.23 * absf(side) + 0.019 * sin(t * 5.0)) * fan
+		panel.rotation.z -= side * 0.61 * fan

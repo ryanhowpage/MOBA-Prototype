@@ -22,6 +22,7 @@ var _tether: Node3D  ## The coiled buoy line and tag on the left hip.
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	death_side = -1.0
@@ -247,3 +248,29 @@ func _death_extra(d: float) -> void:
 	_tether.rotation = Vector3(-0.3 * fold, 0, 0.39 * fold)
 	hips.position.y = lerpf(hips.position.y, 0.29, fold)
 	torso.rotation.y *= 1.0 - fold
+
+
+## Unfold the knives with a high wrist flourish. The orbiting pair frame the helmet.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var turn := ease01((t - 0.1) / 0.32)
+	var snap := ease01((t - 0.32) / 0.16)
+	var veil := ease01((t - 0.22) / 0.38)
+	var drift := 0.035 * sin(t * 6.0)
+	leg_l.rotation.z += 0.44 * w
+	leg_r.rotation.z -= 0.16 * w
+	leg_r.rotation.x += 0.37 * w
+	hips.position.y -= 0.075 * w * w
+	torso.rotation.y += (0.37 - 0.92 * turn) * w
+	torso.rotation.z -= (0.13 * turn + drift) * w
+	head.rotation.y += (0.61 * turn - 0.26) * w
+	head.rotation.x += (0.23 - 0.29 * snap) * w
+	_arm(arm_l, Vector3(-1.14 - 1.34 * turn, 0.0, -0.34 + 1.13 * turn + drift), w)
+	_arm(arm_r, Vector3(0.42, 0.0, -0.38 - 0.52 * turn), w)
+	_fan.rotation.x += (0.46 - 0.65 * snap) * w
+	for i in _blades.size():
+		_blades[i].rotation.z = lerpf(_blades[i].rotation.z, _blade_angle(i, 0.16 + 1.58 * snap), w)
+	for i in _hover.size():
+		var side := 1.0 if i == 0 else -1.0
+		_aim_blade(_hover[i], Vector3(0.39 * side, 1.98 + drift * side, -0.24), side * 1.25, veil * w)
+	_drape.rotation.z += 0.46 * sin(PI * veil) * w
