@@ -34,6 +34,7 @@ const RING_AT := Vector3(0, 0.62, -0.22)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.98, "hip_w": 0.1, "leg_w": 0.12, "torso_w": 0.4, "torso_h": 0.56, "torso_d": 0.26, "head_r": 0.0, "arm_w": 0.1})
@@ -91,6 +92,29 @@ func _build() -> void:
 		part(torus(0.05, 0.07, 12), mat_team, Vector3(0, -0.02, 0), Vector3.ZERO, Vector3.ONE, h)
 	_sash = pivot(Vector3(0.2, 0.1, 0.05), hips)
 	_jar = pivot(Vector3(-0.205, 0.08, 0.02), hips)
+
+
+## Cradle the core, then tip its axis between two outstretched palms.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var tilt := smoothstep(0.14, 0.48, t)
+	var orbit := smoothstep(0.24, 0.59, t)
+	var pulse := tilt - smoothstep(0.42, 0.71, t)
+	var sway := 0.045 * sin(5.0 * (t - 0.5))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.25, 0, 0.32), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.36, 0, -0.22), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.41 * w))
+	torso.rotation += Vector3(0.16 - 0.26 * tilt, 0.22 * tilt, -0.23 * tilt) * w
+	head.rotation += Vector3(-0.16, -0.39 * orbit, 0.24 * tilt) * w
+	_arm(arm_l, Vector3(-1.23 + 0.77 * tilt, 0, -0.31 + 1.14 * tilt), w)
+	_arm(arm_r, Vector3(-1.39 - 1.23 * tilt + sway, 0, 0.29 - 1.04 * tilt), w)
+	_jets.rotation.z += (0.93 * tilt + 0.16 * pulse + sway) * w
+	for i in _rings.size():
+		var side := 1.0 if i == 0 else -1.0
+		_rings[i].rotate_z((0.76 * tilt + side * 0.42 * orbit) * w)
+		_rings[i].rotate_y(side * (0.61 * orbit + sway) * w)
+	_sash.rotation.z -= 0.59 * (tilt - orbit + pulse) * w
+	_jar.rotation.x += 0.39 * pulse * w
 
 
 func _pose(_delta: float) -> void:
