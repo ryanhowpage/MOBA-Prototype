@@ -29,6 +29,7 @@ const MAGNET_AT := Vector3(0, 0.62, -0.3)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	var ore := DarkRelay.hull_mat(Color(0.48, 0.26, 0.16))
@@ -260,3 +261,20 @@ func _death_extra(d: float) -> void:
 	_jaw.rotation.x = -0.35 * fall
 	_tags.rotation = Vector3(-0.55 * fall, 0, 0.16 * hop)
 	_chain.rotation = Vector3(0.8 * fall, 0, 0.45 * fall + 0.24 * hop)
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# The ore locks together with a single heavy knuckle clap.
+	var close := ease01((t - 0.16) / 0.22)
+	var shock := sin(PI * ease01((t - 0.38) / 0.22))
+	var settle := ease01((t - 0.43) / 0.33)
+	_plant((0.41 + 0.11 * shock) * w)
+	torso.rotation += Vector3(0.2 - 0.33 * close + 0.17 * shock, -0.33 * (1.0 - close), 0.06 * settle) * w
+	var spread := 1.07 - 1.07 * close + 0.1 * settle
+	var reach := -0.55 - 0.58 * close - 0.13 * shock + 0.04 * sin(5.0 * t)
+	_arm(arm_l, Vector3(reach, -0.4 * close, spread), w)
+	_arm(arm_r, Vector3(reach, 0.4 * close, -spread), w)
+	_magnet.rotation.x += (-0.45 * shock + 0.21 * settle) * w
