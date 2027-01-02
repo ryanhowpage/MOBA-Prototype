@@ -13,7 +13,7 @@ public:
 	/// Where a minion standing at `p` walks next. `from_a`: its team starts at the lane's first point.
 	godot::Vector3 walk_point(const godot::Vector3 &p, bool from_a, double lane_z, double look_ahead, double radius, const godot::Ref<WalkKernel> &walk);
 
-	/// What march() and hold() did, added up. Nothing: GDScript does the whole step.
+	/// What march() and fight() did, added up. Nothing: GDScript does the whole step.
 	enum Step {
 		ACTED = 1,
 		SETTLED = 2, ///< It was pushed out of the crowd and the rocks too.
