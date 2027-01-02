@@ -38,7 +38,7 @@ func _check(ok: bool, what: String) -> void:
 func _run() -> void:
 	reparent(get_tree().root)
 	OS.add_logger(_errors)
-	HoldoutProgress.path = "user://holdout_kits_smoke.cfg"
+	HoldoutProgress.use_file("user://holdout_kits_smoke.cfg")
 	MatchEnding.enabled = false
 	var all := ChampionSelect.find_champions()
 	Game.picked_champion = all[0]
