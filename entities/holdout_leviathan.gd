@@ -56,6 +56,14 @@ static func make() -> HoldoutLeviathan:
 	return b
 
 
+## Its slam, gust and dive have damage of their own, apart from its attacks.
+func scale_moves(mult: float) -> void:
+	rules = rules.duplicate()
+	rules.beast_slam_damage *= mult
+	rules.beast_gust_damage *= mult
+	rules.beast_dive_damage *= mult
+
+
 func _build_visual() -> void:
 	super()
 	var model := Node3D.new()
