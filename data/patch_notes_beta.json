@@ -7,7 +7,8 @@
 			"New: In Holdout everyone is paid the same gold and XP for each wave, and after each of the first three bosses you pick one of three relics. Press Ready in a break to start the next wave early.",
 			"New: The Holdout Reactor opens on waves 4, 8, 12 and 16. Hold its ring for 20 seconds to repair your Core and towers.",
 			"New: In Holdout, stand on a fallen teammate's marker for 3 seconds to bring them back at half health. Fallen towers can be rebuilt for gold.",
-			"New: Beating wave 10 on a Holdout map opens the next one, even if you lose later. Holding all 20 waves opens Hard on that map. The Freighter, The Well and The Garden are on the map screen and can be played once they are built."
+			"New: Beating wave 10 on a Holdout map opens the next one, even if you lose later. Holding all 20 waves opens Hard on that map. The Well and The Garden are on the map screen and can be played once they are built.",
+			"New: Holdout's second map, The Freighter, is a cargo ship that raiders board through up to five hatches. Before every wave your team locks one hatch: nobody boards there, and its enemies use the others. It opens when you beat wave 10 on The Shell."
 		]},
 		{"date":"2027-01-01","title":"27 Voyagers reworked, with 52 new abilities, and fights that feel heavier: hits that stagger, movement with weight, marks on the floor, towers that show damage, kill banners, moving splash art, and a real ending to every match","notes":[
 			"Talents: The point you get at level 10, 15, 20 and 25 is now saved for your talent. Leveling an ability can no longer use it up, it waits until you choose, and the game never picks a talent for you, not even in your first match.",
