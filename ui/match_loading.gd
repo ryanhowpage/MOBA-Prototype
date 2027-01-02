@@ -270,6 +270,7 @@ func warm(rows: Array) -> bool:
 				stage.add_child(batch)
 				var model := ChampionModel.create(data, Color.WHITE)
 				if model:
+					MergedBody.wear(model)
 					batch.add_child(model)
 					_warm_xray(model)
 				_warm_voyager(batch, data, looks, sounds)

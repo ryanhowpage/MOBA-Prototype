@@ -42,6 +42,7 @@
 			"Graphics: Each map's sky and light now grow more tense as a match goes on, and most of all when a base is close to falling. Relay Prime gets a plum storm, The Delta's furnace runs hotter and The Spire's clouds turn violet, with soft lightning in the sky over the base in trouble. Turn it off with Changing Skies under Settings > Video > Visual Effects.",
 			"Graphics: Splash art now moves for every Voyager and skin. Voyagers breathe, capes and hair sway, lights and fire flicker, and clouds drift behind them. You see it on the loading screen, on The Spire's cards and in the Collection.",
 			"Graphics: Both teams' cards in Voyager select show moving splash art.",
+			"Performance: Voyagers are drawn in far fewer pieces during a match, which takes work off your processor in fights. They look the same.",
 			"Minions: Later waves now wear heavier plating and carry bigger weapons, from 10:00 and again from 20:00 (7:00 and 13:00 on The Spire). Super minions have a look of their own. Only the look changes, not their strength.",
 			"Minions: Minions now die the way you hit them. Heavy abilities throw them, fire burns them to ash and ice shatters them. Only the look changes. Turn it off with Minion Deaths under Settings > Video > Visual Effects.",
 			"Settings > Video has a new Run Speed Test button for matches. In about 40 seconds it tries the graphics settings one by one and shows whether your graphics card, your processor or a cap holds your FPS back. You can copy the result.",

@@ -118,6 +118,8 @@ static func outlinable(u, team: int) -> bool:
 static func body_material(mi: MeshInstance3D) -> Material:
 	if mi.mesh == null or mi.mesh.get_surface_count() == 0:
 		return mi.material_override
+	if mi.material_override == null and mi.has_meta(MergedBody.FIRST):
+		return mi.get_meta(MergedBody.FIRST)
 	return mi.get_active_material(0)
 
 

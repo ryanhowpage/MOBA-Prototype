@@ -46,6 +46,7 @@ const SHARED := {
 	"fx_toss": [_FULL, _SOLID, _SOLID | _COLOR], "fx_tower_cracks": [_SOLID | _COLOR],
 	"fx_veil": [_V], "fx_wave": [_FULL], "fx_wreck": [_SOLID | _COLOR],
 	"status_body": [_WORN, _BODY],
+	"merged_body": [_WORN, _BODY], "merged_ink": [_WORN, _BODY],
 	"model_fx_arc": [_MODEL], "model_fx_blade": [_MODEL], "model_fx_flame": [_MODEL], "model_fx_gas": [_MODEL],
 	"model_fx_jet": [_MODEL], "model_fx_mote": [_MODEL], "model_fx_orb": [_MODEL],
 	"snow_print": [_FULL],
