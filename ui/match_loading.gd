@@ -298,6 +298,8 @@ func warm(rows: Array) -> bool:
 	ShaderWarm.shared(stage)
 	for skin_id in _skins_worn():
 		ShaderWarm.skin(stage, skin_id)
+		if SkinKit.join_forms(skin_id) and not await step(93, "Preparing Voyager Models"):
+			return false
 	# What recalls, deaths and Reactor Modules are drawn with.
 	MomentKit.warm(stage)
 	_warm_utilities(stage, looks)
