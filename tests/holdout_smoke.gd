@@ -44,6 +44,13 @@ func _run() -> void:
 	_doors()
 	var rails: Array[int] = HoldoutRails.dashes_off_the_deck()
 	_check(rails[0] > 100 and rails[1] == 0, "a dash over the rail ends on the deck (%d of %d did not)" % [rails[1], rails[0]])
+	var home: Vector3 = Game.player.global_position
+	var ring := HoldoutMap.poly(Game.map_info.trick.map.layout().rails[0])
+	var beyond := Vector3(ring[0].x, 0, ring[0].y) * 1.02
+	Game.player.global_position = beyond
+	_dir().tick(0.0)
+	_check(not Game.on_floor(beyond) and Game.on_floor(Game.player.global_position) and Game.flat_dist(beyond, Game.player.global_position) < 4.0, "whoever is pressed over the rail steps back onto the deck")
+	Game.player.global_position = home
 	_reactor()
 	_revive()
 	_ruin()

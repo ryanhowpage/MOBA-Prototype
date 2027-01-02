@@ -125,6 +125,7 @@ func tick(delta: float) -> void:
 	if phase == "over" or Game.game_over:
 		return
 	foes = foes.filter(func(u): return is_instance_valid(u) and u.alive)
+	_keep_on_deck()
 	Game.map_info.reactor.tick(delta)
 	trick().tick(delta)
 	_tick_markers(delta)
@@ -271,6 +272,17 @@ func _land(delta: float) -> void:
 			continue
 		_gaps[i] = rules.landing_gap
 		land(_queues[i].pop_front(), i)
+
+
+## A crowd or a shove can press someone through a rail. Whoever stands beyond
+## it, not flying past in a dash or a throw, steps back onto the deck.
+func _keep_on_deck() -> void:
+	for u in Game.units:
+		if not is_instance_valid(u) or not u.alive or u.is_structure or u.knocked or u.get("dashing") == true or u.get("carry") != null:
+			continue
+		if not Game.on_floor(u.global_position):
+			var back := Game.clamp_to_map(u.global_position)
+			u.global_position = Game.push_out_of_rocks(Vector3(back.x, u.global_position.y, back.z), u.radius)
 
 
 ## One enemy of kind `id` lands at landing `at`.
