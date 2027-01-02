@@ -35,6 +35,7 @@ var _sash_r: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var scorch := DarkRelay.hull_mat(Color(0.16, 0.1, 0.09))
@@ -317,3 +318,19 @@ func _death_extra(d: float) -> void:
 	var sag := ease01((d - 0.2) / 0.4)
 	for i in _blades.size():
 		_blades[i].rotation = Vector3(0.9 * sag, 0.0, (0.5 if i == 0 else -0.5) * sag)
+
+
+func _entrance_pose(w: float) -> void:
+	# Uncoil from crossed blades into a banked, trailing knife edge.
+	var bank := ease01((entrance_t - 0.1) / 0.32)
+	var slash := ease01((entrance_t - 0.19) / 0.34)
+	var snap := sin(PI * slash)
+	var plant := (0.39 + 0.13 * bank) * w
+	leg_l.rotation.z += plant
+	leg_r.rotation.z -= plant
+	hips.position.y -= hip_height * (1.0 - cos(plant)) - 0.065 * sin(plant)
+	hips.position.x -= 0.12 * bank * w
+	torso.rotation += Vector3(0.42 - 0.19 * bank, 0.38 - 0.94 * bank, 0.29 * bank) * w
+	head.rotation += Vector3(-0.24, 0.48 * bank, -0.2 * bank) * w
+	_arm(arm_l, Vector3(-1.26 + 1.95 * slash, 0, -0.58 + 1.39 * slash), w)
+	_arm(arm_r, Vector3(-1.83 + 1.48 * slash, 0, 0.63 - 2.85 * slash - 0.23 * snap), w)
