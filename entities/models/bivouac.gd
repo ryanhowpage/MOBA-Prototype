@@ -79,6 +79,7 @@ var _seam_energy := 1.8
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "sit"
 	_mat_suit = DarkRelay.hull_mat(Color("dcc386"))
@@ -596,3 +597,22 @@ func _death_extra(d: float) -> void:
 	_arm(arm_l, Vector3(-1.19, 0, 0.13), flop)
 	_arm(arm_r, Vector3(-1.14, 0, 0.18), flop)
 	_fade_glow(1.0 - ease01(d / 0.56))
+
+
+## Check the seam mallet with a wrist flip, patches held out for inspection.
+func _entrance_pose(w: float) -> void:
+	var dip := 1.0 - ease01((entrance_t - 0.12) / 0.26)
+	var hoist := ease01((entrance_t - 0.14) / 0.33)
+	var flip := ease01((entrance_t - 0.3) / 0.26)
+	var bob := sin(PI * ease01((entrance_t - 0.39) / 0.26))
+	var step := 0.44 * w
+	leg_l.rotation.z += step
+	leg_r.rotation.z -= step
+	hips.position.y -= hip_height * (1.0 - cos(step)) - 0.11 * sin(step)
+	hips.position.x += 0.08 * w
+	torso.rotation += Vector3(0.32 * dip - 0.09 * hoist, 0.36 * hoist, 0.14 * hoist) * w
+	head.rotation.y -= (0.62 * hoist - 0.33 * flip) * w
+	_arm(arm_r, Vector3(-0.52 - 1.57 * hoist + 0.12 * bob, -0.51, -0.84), w)
+	_arm(arm_l, Vector3(-0.43, 0.21, 0.89 - 0.34 * flip), w)
+	_mallet.rotation.x += (0.07 * flip - 0.3 * bob) * w
+	_lantern.rotation.z += (0.32 * bob - 0.11 * sin(entrance_t * 5.0)) * w
