@@ -78,7 +78,7 @@ class ProbeKit extends VoyagerKit:
 	func voyager_cast(who: Champion, a: AbilityData, _point: Vector3) -> void:
 		log.append("saw %s %s" % [who.data.id(), a.key])
 
-	func ally_hit(_ally: Champion, _by: Champion, _amount: float) -> void:
+	func ally_hit(_ally: Champion, _by: Unit, _amount: float) -> void:
 		log.append("ally hit")
 
 	func ally_attack_landed(_ally: Champion, _target, _amount: float) -> void:
