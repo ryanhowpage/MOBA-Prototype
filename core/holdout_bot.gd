@@ -85,6 +85,9 @@ func _think() -> void:
 	if _guard(d):
 		note = "guard"
 		return
+	if d.trick().bot_turn(self, d):
+		note = "trick"
+		return
 	if _enemy_valid():
 		note = "fight"
 		_engage(enemy, hp_ratio)

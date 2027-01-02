@@ -1,5 +1,5 @@
 class_name MovingDoors
-extends Node3D
+extends HoldoutTrick
 ## The Shell's doors: twelve places in the walls between the turns of the road,
 ## four of them open at a time, for the players' team only (TeamDoors holds
 ## everyone else). move_on() shuts the open four and opens the next four: bone
@@ -36,6 +36,10 @@ func setup(layout: Dictionary, segs: PackedVector4Array, half: float) -> void:
 			shut.append(Vector4(d.a.x, d.a.y, d.b.x, d.b.y))
 		_sets.append([open, LaneWalls.new(shut, HoldoutMap.WALL_THICKNESS, PackedVector3Array(), half, blocks), doors])
 	_install()
+
+
+func draw(parent: Node3D, root: Node3D, layout: Dictionary) -> void:
+	ShellLook.draw(parent, root, layout)
 
 
 func _ready() -> void:

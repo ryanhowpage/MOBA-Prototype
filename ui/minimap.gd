@@ -283,6 +283,8 @@ func _still_state() -> Array:
 			jammer.captured, jammer.progress, jammer.team, jammer.position])
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		out.append(_ruin_shows(ruin))
+	if Game.holdout != null:
+		out.append(Game.holdout.trick().minimap_marks())
 	return out
 
 
@@ -407,6 +409,11 @@ func _draw_places(scale_x: float, pits: Dictionary) -> void:
 	for ruin in get_tree().get_nodes_in_group("tower_ruins"):
 		if _ruin_shows(ruin):
 			_still.draw_arc(to_map(ruin.global_position), 4.0, 0, TAU, 12, Color.LIGHT_GRAY, 1.5)
+	if Game.holdout != null:
+		for mark: Array in Game.holdout.trick().minimap_marks():
+			var r := Rect2(to_map(mark[0]) - Vector2(3.5, 3.5), Vector2(7, 7))
+			_still.draw_rect(r, mark[1] if mark[2] else Color(mark[1], 0.25))
+			_still.draw_rect(r, Color(mark[1], 0.9), false, 1.0)
 	# Fountains.
 	for t in Game.teams():
 		var info: Dictionary = Game.map_info.get(t, {})

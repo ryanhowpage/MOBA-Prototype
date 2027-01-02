@@ -33,7 +33,7 @@ static func polys(a) -> Array[PackedVector2Array]:
 ## Builds `data`'s map under `parent` and returns its map_info (see
 ## LaneMap.build), with these on top: "cores" (every Core), "towers", "ruins",
 ## "landings" ([lane index, meters from the Core, place] each, in the order of
-## HoldoutMapData.landing_from_wave) and "gimmick" (the map's own node).
+## HoldoutMapData.landing_from_wave) and "trick" (HoldoutTrick, the map's own part).
 static func build(parent: Node3D, data: HoldoutMapData, reactor_rules: ReactorRules) -> Dictionary:
 	var layout := data.layout()
 	var box := Rect2(v2(layout.deck[0][0]), Vector2.ZERO)
@@ -65,17 +65,14 @@ static func build(parent: Node3D, data: HoldoutMapData, reactor_rules: ReactorRu
 	var root := Node3D.new()
 	root.name = "Terrain"
 	parent.add_child(root)
-	match data.id:
-		"shell":
-			var doors := MovingDoors.new()
-			doors.name = "MovingDoors"
-			doors.setup(layout, segs, half)
-			if Game.presentation:
-				ShellLook.draw(parent, root, layout)
-			parent.add_child(doors)
-			info["gimmick"] = doors
-		_:
-			Game.walls = LaneWalls.new(segs, WALL_THICKNESS, PackedVector3Array(), half, polys(layout.blocks))
+	var trick: HoldoutTrick = data.trick.new() if data.trick != null else HoldoutTrick.new()
+	trick.name = "Trick"
+	trick.map = data
+	trick.setup(layout, segs, half)
+	if Game.presentation:
+		trick.draw(parent, root, layout)
+	parent.add_child(trick)
+	info["trick"] = trick
 	_structures(parent, data, layout, info)
 	var landings := []
 	for i in layout.pads.size():
@@ -95,6 +92,7 @@ static func build(parent: Node3D, data: HoldoutMapData, reactor_rules: ReactorRu
 	reactor.global_position = reactor.places[0]
 	info["reactor"] = reactor
 	Game.map_info = info
+	trick.built(info)
 	return info
 
 

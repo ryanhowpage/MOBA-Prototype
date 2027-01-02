@@ -73,6 +73,8 @@ uniform float lane_w = 8.0;
 // Length of one row of plates, and how far it bends back toward the edges.
 uniform float cell = 1.9;
 uniform float bow = 0.35;
+// Plates side by side across the road.
+uniform float rows = 1.0;
 varying vec3 wp;
 varying vec3 wn;
 #AA
@@ -83,10 +85,12 @@ void fragment() {
 	vec2 q = vec2(UV.x, (UV.y - 0.5) * lane_w);
 	vec2 t = vec2(0.0);
 	float u = q.x - abs(q.y) * bow;
-	float id = h1(vec2(floor(u / cell), 3.0));
+	float wide = lane_w / rows;
+	float id = fract(h1(vec2(floor(u / cell), 3.0)) + floor((q.y + lane_w * 0.5) / wide) * 0.37 * step(1.5, rows));
 	vec3 col = lane * (0.88 + 0.18 * id);
 	lay(col, t, surf_along(SURF_ROAD, q, 5.5, id, dFdx(q), dFdy(q)), 1.0, vec3(0.24, 0.2, 0.16), 0.5);
 	col = mix(col, seam, aa_soft_line(0.03, 0.12, abs(fract(u / cell + 0.5) - 0.5) * cell) * 0.55);
+	col = mix(col, seam, aa_soft_line(0.02, 0.05, abs(fract((q.y + lane_w * 0.5) / wide + 0.5) - 0.5) * wide) * 0.55 * step(1.5, rows));
 	float ed = aa_line(abs(abs(q.y) - lane_w * 0.5 + 0.16), 0.13);
 	// The line across its end, where it meets the Core's floor.
 	ed = max(ed, aa_line(abs(q.x - 0.16), 0.13));
@@ -130,6 +134,43 @@ void fragment() {
 	ALBEDO = col;
 	ROUGHNESS = 0.8;
 	EMISSION = lit * glow;
+}
+"""
+## A solid block: plates, a painted line under its top and a strip of light at
+## its foot; `ribs` above 0 makes it a container, ribbed every so many meters
+## along `turn` and without the strip.
+const BLOCK := """
+shader_type spatial;
+uniform vec3 side : source_color;
+uniform vec3 top : source_color;
+uniform vec3 trim : source_color;
+uniform vec3 glow : source_color;
+uniform float height = 2.5;
+uniform float ribs = 0.0;
+uniform float turn = 0.0;
+varying vec3 wp;
+varying vec3 wn;
+#AA
+#SURF
+#COMMON
+#WORLD_VERTEX
+void fragment() {
+	float up = smoothstep(0.55, 0.8, wn.y);
+	vec2 uv = mix(vec2(wp.x + wp.z, wp.y), wp.xz, step(0.5, up));
+	vec3 col = mix(side * mix(0.5, 1.12, smoothstep(0.0, height, wp.y)), top, up);
+	if (ribs > 0.0) {
+		vec2 q = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * wp.xz;
+		float al = abs(wn.y) > 0.5 || abs(dot(wn.xz, vec2(sin(turn), cos(turn)))) > 0.5 ? q.x : q.y;
+		col *= mix(0.68, 1.06, aa_smooth(0.25, 0.5, abs(fract(al / ribs) - 0.5) * 2.0));
+	}
+	vec2 t = vec2(0.0);
+	lay(col, t, surf(SURF_PLATE, uv, 4.0, 0.31, dFdx(uv), dFdy(uv)), 0.85, vec3(0.16, 0.1, 0.06), 0.5);
+	col = mix(col, trim, aa_line(abs(wp.y - height + 0.26), 0.09) * (1.0 - up) * 0.9);
+	float strip = ribs > 0.0 ? 0.0 : aa_line(abs(wp.y - 0.5), 0.045) * (1.0 - up);
+	ALBEDO = col;
+	ROUGHNESS = 0.78;
+	METALLIC = 0.05;
+	EMISSION = glow * strip * 0.8;
 }
 """
 ## The hull seen past the deck's edge: [meters out, height] down the side.
@@ -193,6 +234,37 @@ static func floor_of(root: Node3D, decks: Array[PackedVector2Array], m: Material
 			for p in [a, b, c]:
 				st.add_vertex(Vector3(p.x, 0, p.y))
 		add(root, st.commit(), m).position.y = -0.01
+
+
+## `pts` with its corners rounded off, for a road drawn along a few points.
+static func rounded(pts: PackedVector2Array, most := 5.0) -> PackedVector2Array:
+	var out := PackedVector2Array([pts[0]])
+	for i in range(1, pts.size() - 1):
+		var a := pts[i - 1] - pts[i]
+		var b := pts[i + 1] - pts[i]
+		var cut := minf(most, minf(a.length(), b.length()) * 0.48)
+		var s := pts[i] + a.normalized() * cut
+		var e := pts[i] + b.normalized() * cut
+		for k in 9:
+			var u := k / 8.0
+			out.append(s.lerp(pts[i], u).lerp(pts[i].lerp(e, u), u))
+	out.append(pts[-1])
+	return out
+
+
+## One solid block standing on the floor. `paint`: BLOCK's own numbers.
+static func block(root: Node3D, shape: PackedVector2Array, height: float, paint: Dictionary) -> void:
+	var longest := Vector2.ZERO
+	for i in shape.size():
+		var d := shape[(i + 1) % shape.size()] - shape[i]
+		if d.length() > longest.length():
+			longest = d
+	var params := paint.duplicate()
+	params.merge({"height": height, "turn": -longest.angle()})
+	var m := mat(BLOCK, params)
+	var one: Array[PackedVector2Array] = [shape]
+	for mesh in MapSculpt.block_meshes(one, height, 0.34)[0]:
+		add(root, mesh, m, true)
 
 
 ## A road `w` wide along `pts` (from the Core out).

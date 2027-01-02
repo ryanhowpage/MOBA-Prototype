@@ -10,7 +10,7 @@ var _mark_until := 0.0
 var _spot := Vector3.ZERO
 
 
-func mark() -> Champion:
+func mark() -> Unit:
 	return _marked if is_instance_valid(_marked) and _mark_until > Game.match_time else null
 
 

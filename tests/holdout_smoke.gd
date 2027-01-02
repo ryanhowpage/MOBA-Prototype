@@ -109,8 +109,12 @@ func _map_screen() -> void:
 	HoldoutProgress.held("shell", false, 20)
 	page.refresh()
 	_check(not page._hard.disabled, "Hard is open after wave 20")
-	page._cards.freighter.pressed.emit()
-	_check(page._go.disabled and page._go.text == "Coming Soon", "an open map that isn't built says so")
+	for m in HoldoutRules.get_rules().maps:
+		if not m.built():
+			HoldoutProgress._file().set_value("open", m.id, true)
+			page.refresh()
+			page._cards[m.id].pressed.emit()
+			_check(page._go.disabled and page._go.text == "Coming Soon", "%s is open but not built, and says so" % m.display_name)
 	page._cards.shell.pressed.emit()
 	page.queue_free()
 
@@ -197,7 +201,7 @@ func _waves() -> void:
 
 func _break_window() -> void:
 	var d := _dir()
-	var doors: MovingDoors = Game.map_info.gimmick
+	var doors: MovingDoors = Game.map_info.trick
 	var before := doors.current
 	_clear_wave()
 	_check(d.boss_kills == 1 and is_equal_approx(d.break_left, 30.0), "30 seconds of break after a boss")
@@ -230,7 +234,7 @@ func _relics() -> void:
 
 
 func _doors() -> void:
-	var doors: MovingDoors = Game.map_info.gimmick
+	var doors: MovingDoors = Game.map_info.trick
 	_check(doors.open_at().size() == 4, "four doors")
 	var seen := {}
 	for k in doors._sets.size():

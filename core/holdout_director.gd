@@ -91,12 +91,22 @@ func landings() -> Array:
 	return Game.map_info.landings
 
 
+## The map's own part (map/holdout/holdout_trick.gd).
+func trick() -> HoldoutTrick:
+	return Game.map_info.trick
+
+
 func cores() -> Array:
 	return Game.map_info.cores
 
 
 func wave_count() -> int:
 	return rules.wave_count()
+
+
+## Who still has to land at landing `at`, in order.
+func waiting(at: int) -> Array:
+	return _queues[at]
 
 
 ## Enemies still to beat: on the map and waiting to land.
@@ -116,6 +126,7 @@ func tick(delta: float) -> void:
 		return
 	foes = foes.filter(func(u): return is_instance_valid(u) and u.alive)
 	Game.map_info.reactor.tick(delta)
+	trick().tick(delta)
 	_tick_markers(delta)
 	if not offers.is_empty() and Game.match_time >= offers_until:
 		for c in offers.keys():
@@ -136,6 +147,7 @@ func tick(delta: float) -> void:
 		phase = "break"
 		break_left = rules.boss_break_seconds if rules.boss(wave) != "" else rules.break_seconds
 		ready_list.clear()
+		trick().break_started(wave + 1)
 		break_started.emit(wave + 1)
 	elif wave_time >= rules.wave_seconds and wave < wave_count() and not boss_alive():
 		_finish_wave()
@@ -164,13 +176,13 @@ func landings_of(w: int) -> Array:
 			open.append(i)
 	var most := map.landings_at_once_small if players <= 2 and map.landings_at_once_small > 0 else map.landings_at_once
 	if most <= 0 or open.size() <= most:
-		return open
+		return trick().landings_used(w, open)
 	# The newest one first on its own wave, then they take turns.
 	var out := []
 	for k in most:
 		out.append(open[(w + open.size() - 1 - k) % open.size()])
 	out.sort()
-	return out
+	return trick().landings_used(w, out)
 
 
 ## Who comes from where on wave `w`: landing -> {foe: how many}, the boss with
@@ -230,8 +242,7 @@ func _start_wave(w: int) -> void:
 		reactor.open_for(_reactor_opened % reactor.places.size(), rules.reactor_seconds)
 		reactor.next_wave = rules.next_reactor_wave(w)
 		_reactor_opened += 1
-	if Game.map_info.get("gimmick") != null and Game.map_info.gimmick.has_method("wave_started"):
-		Game.map_info.gimmick.wave_started(w)
+	trick().wave_started(w)
 	wave_landed.emit(w)
 
 
@@ -430,9 +441,7 @@ func _on_unit_died(u, killer) -> void:
 			boss_fell.emit(u, wave)
 			if wave < wave_count():
 				_offer_relics()
-			var gimmick = Game.map_info.get("gimmick")
-			if gimmick != null and gimmick.has_method("boss_fell"):
-				gimmick.boss_fell(wave)
+			trick().boss_fell(wave)
 		return
 	if u.is_champion and u.team == Game.TEAM_BLUE:
 		var m := HoldoutMarker.new()
@@ -466,11 +475,9 @@ func _leave_ruin(u: Tower, killer) -> void:
 func interact(champ) -> String:
 	if not champ.can_start_interaction():
 		return "Cannot interact right now"
-	var gimmick = Game.map_info.get("gimmick")
-	if gimmick != null and gimmick.has_method("interact"):
-		var said = gimmick.interact(champ)
-		if said is String:
-			return said
+	var said = trick().interact(champ)
+	if said is String:
+		return said
 	var best = nearest_ruin(champ.global_position, Game.rules.recapture_range + champ.radius)
 	if best == null:
 		return "Nothing to interact with here"

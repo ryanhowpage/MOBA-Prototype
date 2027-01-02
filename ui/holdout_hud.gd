@@ -52,6 +52,7 @@ func _ready() -> void:
 	director.tower_lost.connect(func(_t) -> void: notice("A tower fell. Rebuild it from its ruin with %s." % _k("interact"), DarkRelay.WARN))
 	var reactor: HoldoutReactor = Game.map_info.reactor
 	reactor.opened.connect(func() -> void: call_out("The Reactor Is Open", DarkRelay.NEBULA.lightened(0.4)))
+	director.trick().called.connect(call_out)
 	reactor.captured.connect(func(_t: int) -> void: call_out("Reactor Captured: Core And Towers Repaired"))
 
 
@@ -122,7 +123,10 @@ func _build_side() -> void:
 	grid.columns = 2
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_side.add_child(grid)
-	for key: String in ["Next Wave", "Reactor", "Time"]:
+	var rows := ["Next Wave", "Reactor", "Time"]
+	if not director.trick().side_row().is_empty():
+		rows.append(director.trick().side_row()[0])
+	for key: String in rows:
 		grid.add_child(DarkRelay.label(key, 14, DarkRelay.TEXT_2))
 		var value := DarkRelay.label("", 14)
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -188,6 +192,9 @@ func _read() -> void:
 	_say(_side_rows["Time"], clock(floorf(Game.match_time)))
 	var reactor: HoldoutReactor = Game.map_info.reactor
 	_say(_side_rows["Reactor"], "Open, %s Left" % clock(reactor.closes_at - Game.match_time) if reactor.state == "ready" else "Opens On Wave %d" % reactor.next_wave if reactor.next_wave > 0 else "No More")
+	var own := d.trick().side_row()
+	if not own.is_empty() and _side_rows.has(own[0]):
+		_say(_side_rows[own[0]], own[1])
 	_boss.visible = d.boss_alive()
 	var coming := {}
 	if _boss.visible:

@@ -14,6 +14,8 @@ var champ = null
 var _title := DarkRelay.title_label("", 22)
 var _fold := Button.new()
 var _landings := HBoxContainer.new()
+## The map's own choice (HoldoutTrick.break_panel).
+var _own := VBoxContainer.new()
 var _relics := VBoxContainer.new()
 var _relic_title := DarkRelay.title_label("", 18)
 var _relic_row := HBoxContainer.new()
@@ -50,6 +52,7 @@ func _init() -> void:
 	head.add_child(_fold)
 	_landings.add_theme_constant_override("separation", 10)
 	col.add_child(_landings)
+	col.add_child(_own)
 	_relics.add_theme_constant_override("separation", 6)
 	col.add_child(_relics)
 	_relics.add_child(_relic_title)
@@ -68,6 +71,12 @@ func _init() -> void:
 	_ready_button.pressed.connect(func() -> void: director.set_ready(champ))
 	_bottom.add_child(_ready_button)
 	hide()
+
+
+func _ready() -> void:
+	director.trick().changed.connect(func() -> void:
+		_show_landings(_shown_wave)
+		_lay_out())
 
 
 func refresh() -> void:
@@ -102,6 +111,7 @@ func _lay_out() -> void:
 	# The relics first: both at once would reach over your Voyager.
 	_relics.visible = _shown_cards != null and (not _folded or not resting)
 	_landings.visible = resting and not _folded and not _relics.visible
+	_own.visible = _landings.visible and _own.get_child_count() > 0
 	_faces.visible = not _folded
 	_bottom.visible = resting
 	custom_minimum_size.x = 420.0 if _folded and resting else minf(WIDTH, get_viewport_rect().size.x - 40.0)
@@ -120,7 +130,12 @@ func _show_landings(wave: int) -> void:
 	if wave <= 0 or wave > director.wave_count():
 		return
 	var plan := director.plan(wave)
-	for at: int in plan:
+	var all := plan.keys()
+	for at: int in director.trick().landings_shown(wave):
+		if not all.has(at):
+			all.append(at)
+	all.sort()
+	for at: int in all:
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", DarkRelay.inset_style())
 		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -137,8 +152,19 @@ func _show_landings(wave: int) -> void:
 		var foes := HBoxContainer.new()
 		foes.add_theme_constant_override("separation", 8)
 		col.add_child(foes)
-		for id: String in plan[at]:
-			foes.add_child(foe_tile(id, plan[at][id], 76.0 if plan.size() < 3 else 54.0))
+		for id: String in plan.get(at, {}):
+			foes.add_child(foe_tile(id, plan[at][id], 76.0 if all.size() < 3 else 54.0))
+		var part := director.trick().break_part(wave, at)
+		if part != null:
+			var room := Control.new()
+			room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			col.add_child(room)
+			col.add_child(part)
+	_clear(_own)
+	var panel := director.trick().break_panel(wave)
+	if panel != null:
+		_own.add_child(panel)
 
 
 ## One kind of enemy and how many: its picture, then "8 Grunts".

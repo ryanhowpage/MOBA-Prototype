@@ -14,6 +14,9 @@ extends Resource
 ## The map's own trick, as a name and one sentence.
 @export var gimmick_name := ""
 @export_multiline var gimmick_text := ""
+## The script behind it, a HoldoutTrick: the map's walls, its look and what the
+## team can do there.
+@export var trick: Script
 @export_file("*.json") var layout_path := ""
 ## From which wave each landing of the layout (pads, then mids) is used.
 @export var landing_from_wave := PackedInt32Array([1])
