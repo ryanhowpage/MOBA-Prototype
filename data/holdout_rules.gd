@@ -28,6 +28,10 @@ const FOE_NAMES := {"grunt": "Grunt", "gunner": "Gunner", "cannon": "Cannon", "s
 @export var hp_per_wave := 0.09
 ## Damage added per wave after the first, the same way (bosses keep theirs).
 @export var damage_per_wave := 0.08
+## On top of all that, on both difficulties: every enemy's health (bosses
+## too) and damage. The one place to make the whole mode harder or easier.
+@export var all_hp := 1.0
+@export var all_damage := 1.0
 @export var hard_hp := 1.35
 @export var hard_damage := 1.2
 ## Seconds between two enemies landing at the same place.
@@ -114,15 +118,15 @@ func boss(w: int) -> String:
 
 
 func hp_mult(w: int, hard: bool) -> float:
-	return (1.0 + hp_per_wave * (w - 1)) * (hard_hp if hard else 1.0)
+	return all_hp * (1.0 + hp_per_wave * (w - 1)) * (hard_hp if hard else 1.0)
 
 
 func damage_mult(w: int, hard: bool) -> float:
-	return (1.0 + damage_per_wave * (w - 1)) * (hard_damage if hard else 1.0)
+	return all_damage * (1.0 + damage_per_wave * (w - 1)) * (hard_damage if hard else 1.0)
 
 
 func boss_hp_mult(players: int, hard: bool) -> float:
-	return team_share[clampi(players, 1, team_share.size()) - 1] * (hard_hp if hard else 1.0)
+	return team_share[clampi(players, 1, team_share.size()) - 1] * all_hp * (hard_hp if hard else 1.0)
 
 
 ## What clearing wave `w` pays each Voyager.

@@ -335,6 +335,11 @@ func test_moves() -> void:
 	check(not beast._dived, "a grounded one doesn't dive")
 	run(1.5)
 	check(beast._dived, "and does afterwards")
+	var big := HoldoutLeviathan.make()
+	big.scale_moves(1.5)
+	check(near(big.rules.beast_slam_damage, Game.rules.beast_slam_damage * 1.5, 0.01) and near(big.rules.beast_dive_damage, Game.rules.beast_dive_damage * 1.5, 0.01) \
+		and big.rules.beast_gust_range == Game.rules.beast_gust_range, "its moves grow with the difficulty, without touching the other modes' Leviathan")
+	big.free()
 	only(boss, Vector3(5, 0, 0))
 	boss.apply_sight_cap(2.0, 1.0)
 	boss._retarget = 0.0

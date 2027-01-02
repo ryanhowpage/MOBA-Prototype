@@ -335,7 +335,10 @@ func _add(id: String, lane: Lane, p: Vector3, off: float, at: int) -> Unit:
 	var is_boss := id in rules.bosses.values()
 	u.max_hp *= rules.boss_hp_mult(players, hard) if is_boss else tough
 	u.hp = u.max_hp
-	u.attack_damage *= rules.damage_mult(1 if is_boss else maxi(1, wave), hard)
+	var harm := rules.damage_mult(1 if is_boss else maxi(1, wave), hard)
+	u.attack_damage *= harm
+	if u is HoldoutLeviathan:
+		u.scale_moves(harm)
 	u.gold_value = 0
 	u.xp_value = 0
 	u.set_meta("foe", id)
