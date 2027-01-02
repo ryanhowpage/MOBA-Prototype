@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/holdout_map_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/holdout/maps/freighter.jpg" id="2"]
+[ext_resource type="Script" path="res://map/holdout/hatch_lock.gd" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -11,5 +12,10 @@ tagline = "Five Hatches"
 about = "Raiders board your ship through five hatches. Hold them at the front bulkhead, then at the rear one."
 gimmick_name = "Hatch Lock"
 gimmick_text = "Before every wave your team locks one hatch. Nobody boards there, and its enemies use the others."
-layout_path = ""
+trick = ExtResource("3")
+layout_path = "res://data/holdout_freighter.json"
+landing_from_wave = PackedInt32Array(1, 6, 6, 11, 11)
+landing_names = PackedStringArray("Bow Hatch", "Upper Front Hatch", "Lower Front Hatch", "Upper Rear Hatch", "Lower Rear Hatch")
+landings_at_once = 3
+landings_at_once_small = 2
 picture = ExtResource("2")
