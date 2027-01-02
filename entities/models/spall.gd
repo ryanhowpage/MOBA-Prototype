@@ -59,6 +59,7 @@ const DUST_AT: Array[Vector3] = [Vector3(-0.12, 1.0, -0.05), Vector3(0.12, 1.0, 
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	humanoid({"hip": 1.02, "hip_w": 0.11, "leg_w": 0.12, "torso_w": 0.38, "torso_h": 0.56, "torso_d": 0.24, "head_r": 0.17, "arm_w": 0.09, "arm_len": 0.62})
@@ -347,3 +348,25 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Present the crystal round in a two-handed diagonal port.
+	var lift := ease01((t - 0.13) / 0.36)
+	var catch := sin(PI * ease01((t - 0.38) / 0.26))
+	leg_l.rotation.z += 0.39 * w
+	leg_r.rotation.z -= 0.39 * w
+	hips.position.y -= 0.08 * w
+	_plant_feet()
+	torso.rotation += Vector3(0.16 - 0.24 * lift + 0.08 * catch, -0.26 + 0.58 * lift, -0.09 * lift) * w
+	head.rotation.y += 0.36 * lift * w
+	_gun.position = _gun.position.lerp(Vector3(-0.24, 0.29 + 0.07 * catch, 0.42), w)
+	_gun.rotation = _gun.rotation.lerp(Vector3(-0.16 - 0.45 * lift + 0.04 * sin(5.0 * t), 0.21 + 0.68 * lift, 0.0), w)
+	_left = lerpf(_left, 1.0, w)
+	_fit_shoulders(_left)
+	hold_gun()
+	_hang()
+	_butt.position.z = clampf(GUN_REST.z - _gun.position.z, 0.0, BUFFER)
