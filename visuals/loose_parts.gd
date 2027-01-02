@@ -37,6 +37,9 @@ const JUMP := 2.0
 const STILL := 0.0005
 ## The least (meters) the far end has to be off before the part is turned.
 const SHOWS := 0.003
+## A part whose drawn volume is below this share of its own (a body shrunk away
+## in a recall) is put away: any swing would look huge on it.
+const GONE := 1e-4
 ## Parts shorter than this (meters), such as name tags, swing in menus only: in
 ## a match they are a few pixels long.
 const TINY := 0.22
@@ -215,7 +218,7 @@ func swing(delta: float) -> void:
 		if share <= 0.0 or off.length_squared() < SHOWS * SHOWS:
 			continue
 		var frame := hold.basis * was.basis
-		if absf(frame.determinant()) < 1e-9:
+		if absf(frame.determinant()) < GONE:
 			continue  # Put away by its scale.
 		# Less the bit that doesn't show, or the part would jump by it.
 		off = frame.inverse() * off * (1.0 - SHOWS / off.length())

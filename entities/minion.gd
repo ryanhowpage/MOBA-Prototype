@@ -348,7 +348,9 @@ func _build_visual() -> void:
 
 
 # Visual only: spark on each hit, a burst on death (see visuals/npc_fx.gd).
-func _on_damaged(_amount: float, _source) -> void:
+func _on_damaged(amount: float, _source) -> void:
+	if hp <= 0.0:
+		_last_hit = amount
 	NpcFx.hit(get_parent(), global_position, team_color, radius)
 
 
@@ -359,7 +361,9 @@ func _on_death(killer) -> void:
 		StowawayKit.leave(stow_rider, true)
 	# Online clients learn of the death from this event (their puppets
 	# never die): FxDirector.play draws it, core/audio.gd sounds it.
-	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius, "look": look})
+	if not puppet:
+		death_how = MinionDeath.read(self, killer, _last_hit)
+	Game.emit_fx("creep_died", self, global_position, {"kind": kind, "radius": radius, "look": look, "how": death_how})
 	show_death()
 	super(killer)
 
@@ -380,6 +384,10 @@ func play_strike() -> void:
 
 
 var _death_shown := false
+## What the killing hit was (MinionDeath.read; online from the server's event),
+## and the health it took. Looks only.
+var death_how := {}
+var _last_hit := 0.0
 
 
 ## Visual only: the death burst, and the model collapsing where it fell
@@ -393,7 +401,8 @@ func show_death() -> void:
 	NpcFx.death(world, global_position, kind, team_color, radius)
 	var a := CreepAnim.of(self)
 	if a != null and world != null and is_visible_in_tree():
-		a.die_in(world)
+		# Nobody watches one fall out of view.
+		a.die_in(world, {} if Offstage.away(global_position) and Offstage.in_match(self) else death_how)
 
 
 ## Its model, bar and status signs while it walks out of view: [node, its own

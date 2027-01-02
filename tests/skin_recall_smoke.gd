@@ -80,11 +80,14 @@ func _one(id: String, form: int) -> void:
 			_recall(m, still, at, total)
 			_check(_apart(m, still) != "", "%s: does something in its %.1f s recall" % [what, total])
 			m.set_recall(false, 0.0, total)
-			_run([m, still], 1.5)
+			_run([m, still], 3.0)  # Capes and cables swing out first (LooseParts).
 			_same(m, still, "%s: stands as before after a recall broken off at %.1f of %.1f s" % [what, at, total])
 		# Finished: the frame after, it stands at the fountain.
 		_recall(m, still, total, total)
 		m.set_recall(false, 0.0, total)
+		for x: ChampionModel in [m, still]:
+			if x.loose != null:
+				x.loose.clear()  # As the jump there does.
 		_run([m, still], DT * 2.0)
 		_same(m, still, "%s: nothing comes along to the fountain" % what)
 		# The same pose at another frame rate, five seconds in.
@@ -155,6 +158,8 @@ func _apart(a: Node, b: Node, room := 0.004) -> String:
 		if not t.is_finite():
 			return "%s has no valid place" % _name(x)
 		var d := maxf(t.origin.distance_to(u.origin), maxf(t.basis.x.distance_to(u.basis.x), maxf(t.basis.y.distance_to(u.basis.y), t.basis.z.distance_to(u.basis.z))))
+		# A prop that outgrows its shrinking body is a thousand times its size there.
+		d /= maxf(1.0, t.basis.x.length())
 		if d > room:
 			return "%s is off by %.3f" % [_name(x), d]
 		var deeper := _apart(x, y, room)
