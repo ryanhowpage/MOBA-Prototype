@@ -133,6 +133,14 @@ func _group(list: Array, from: int, unable: Array) -> void:
 	await _wait(6.0)
 	for f in fights:
 		f.pop_back().free()
+	# Zerus's Crystallize executes a boss.
+	for f in fights:
+		if f[0].zerus != null and f[0].alive and is_instance_valid(f[1]) and f[1].alive:
+			var e: AbilityData = f[0].zerus.condensed_e(f[0])
+			f[1].hp = f[1].max_hp * 0.04
+			f[0].zerus.shells[f[1]] = {"at": Game.match_time, "a": e, "n": e.execute_stacks}
+			await _wait(0.2)
+			_check(not is_instance_valid(f[1]) or not f[1].alive, "Crystallize executes a boss")
 	# Both fall to the Voyager: kill resets and takedown items.
 	for f in fights:
 		for u in [f[2], f[1]]:
