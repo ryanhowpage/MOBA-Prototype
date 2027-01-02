@@ -485,6 +485,11 @@ func _simulate(delta: float) -> void:
 		move_target = null
 		_tick_combat(delta)
 		return
+	_act(delta)
+
+
+## Decides, then walks or fights.
+func _act(delta: float) -> void:
 	_think(delta)
 	_tick_combat(delta)
 
@@ -1948,7 +1953,7 @@ func _walk_step(target: Vector3, delta: float) -> void:
 	target = _route_aim(target, delta)
 	var walk = Game.walk_kernel()
 	if walk != null and not (self is Champion and self.clutch_time > 0.0):
-		var did: int = walk.move(self, target, radius, current_move_speed() * delta)
+		var did: int = walk.move(self, target, radius, current_move_speed() * delta, 0.0 if self is Champion or not Game.team_doors.is_empty() else _even_side())
 		if did != NATIVE_HAND_BACK:
 			if did == NATIVE_DONE:
 				_bypass_version = -1
@@ -2010,8 +2015,8 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 			center += Vector2(circle.x, circle.y)
 		var side := (center / _bypass_group.size() - a).cross(dir)
 		_bypass_side = -1.0 if side < -0.0001 else 1.0
-		if absf(side) < 0.0001 and self is Minion and self.lane != null:
-			_bypass_side = -1.0 if (self.team == self.lane.team_a) == (self.lane_z > 0.0) else 1.0
+		if absf(side) < 0.0001:
+			_bypass_side = _even_side()
 		if not _bypass_clear(a, dir, _bypass_side) and _bypass_clear(a, dir, -_bypass_side):
 			_bypass_side *= -1.0
 	_bypass_goal = target
@@ -2034,6 +2039,11 @@ func _bypass_direction(a: Vector2, dir: Vector2, d: float, target: Vector3, hit:
 			var v := Vector2(c.x, c.y) - a
 			aim = _tangent(a, other, -1.0 if v.cross(aim) < 0.0 else 1.0)
 	return aim
+
+
+## Which way round a structure dead ahead it goes, 1 or -1.
+func _even_side() -> float:
+	return 1.0
 
 
 ## Keep the chosen end when the runner changes direction behind the wall.

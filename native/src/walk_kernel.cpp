@@ -17,7 +17,7 @@ void WalkKernel::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("spot_clear", "p", "radius"), &WalkKernel::spot_clear);
 	ClassDB::bind_method(D_METHOD("near_structure", "p", "radius"), &WalkKernel::near_structure);
 	ClassDB::bind_method(D_METHOD("structure_ahead", "a", "dir", "distance", "radius", "skip"), &WalkKernel::structure_ahead);
-	ClassDB::bind_method(D_METHOD("move", "unit", "target", "radius", "max_step"), &WalkKernel::move);
+	ClassDB::bind_method(D_METHOD("move", "unit", "target", "radius", "max_step", "side"), &WalkKernel::move);
 	ClassDB::bind_method(D_METHOD("settle", "unit", "radius"), &WalkKernel::settle);
 	ClassDB::bind_method(D_METHOD("set_crowd", "minions", "minion_radii", "voyagers", "voyager_radii"), &WalkKernel::set_crowd);
 	ClassDB::bind_method(D_METHOD("crowd_drop", "unit"), &WalkKernel::crowd_drop);
@@ -53,6 +53,7 @@ void WalkKernel::set_world(const PackedVector3Array &p_circles, int p_terrain, c
 	}
 	rocks.build(boxes);
 	cells.assign((size_t)(CELLS * 2 + 1) * (CELLS * 2 + 1), -1);
+	bypasses.clear();
 }
 
 bool WalkKernel::in_arena(const Vector3 &p) const {
@@ -281,9 +282,105 @@ int WalkKernel::structure_ahead(const Vector2 &a, const Vector2 &dir, double dis
 	return hit;
 }
 
-/// Unit._move_toward from the point where it knows which spot to walk at.
-/// Hands back when a structure stands in the way (GDScript picks the side).
-int WalkKernel::move(Node3D *unit, const Vector3 &target, double radius, double max_step) {
+/// Game.structure_group.
+void WalkKernel::structure_group(int hit, double radius, std::vector<int> &group) const {
+	group.assign(1, hit);
+	for (size_t k = 0; k < group.size(); k++) {
+		const Vector3 c = circles[group[k]];
+		for (int i : rocks.at(Vector2(c.x, c.y))) {
+			if (i < terrain || std::find(group.begin(), group.end(), i) != group.end()) {
+				continue;
+			}
+			const Vector3 &other = circles[i];
+			if (len(Vector2(c.x - other.x, c.y - other.y)) <= (double)c.z + other.z + 2.0 * radius) {
+				group.push_back(i);
+			}
+		}
+	}
+}
+
+/// Unit._bypass_clear.
+bool WalkKernel::bypass_clear(const std::vector<int> &group, const Vector2 &a, const Vector2 &dir, double side, double radius) {
+	Vector2 normal = Vector2(-dir.y, dir.x) * side;
+	double outer = -INFINITY;
+	Vector2 edge;
+	for (int i : group) {
+		const Vector3 &c = circles[i];
+		Vector2 p = Vector2(c.x, c.y) + normal * steer_radius(c, radius);
+		if (p.dot(normal) > outer) {
+			outer = p.dot(normal);
+			edge = p;
+		}
+	}
+	Vector2 entry = edge - dir * std::min(1.4, std::max(0.0, (double)(edge - a).dot(dir)));
+	Vector2 exit = edge + dir * 1.4;
+	if (walls.is_valid() && (walls->crosses(a, entry, radius) || walls->crosses(entry, exit, radius))) {
+		return false;
+	}
+	return spot_clear(Vector3(edge.x, 0.0, edge.y), radius) && spot_clear(Vector3(entry.x, 0.0, entry.y), radius) &&
+			spot_clear(Vector3(exit.x, 0.0, exit.y), radius);
+}
+
+/// Unit._tangent.
+Vector2 WalkKernel::tangent(const Vector2 &a, int i, double side, double radius) const {
+	const Vector3 &c = circles[i];
+	Vector2 toward = Vector2(c.x, c.y) - a;
+	double length = std::max(0.001, (double)len(toward));
+	Vector2 axis = toward / length;
+	double sine = std::min(1.0, steer_radius(c, radius) / length);
+	return axis * std::sqrt(std::max(0.0, 1.0 - sine * sine)) + Vector2(-axis.y, axis.x) * (side * sine);
+}
+
+/// Unit._bypass_direction for anything but a Voyager.
+Vector2 WalkKernel::steer(uint64_t unit, const Vector3 &at, const Vector2 &dir, double d, const Vector3 &target,
+		int hit, double radius, double even) {
+	Vector2 a(at.x, at.z);
+	auto known = bypasses.find(unit);
+	bool fresh = known == bypasses.end();
+	Bypass &way = fresh ? bypasses[unit] : known->second;
+	if (fresh || way.radius != radius || target.distance_to(way.goal) > 1.0 || at.distance_to(way.from) > 1.0 ||
+			std::find(way.group.begin(), way.group.end(), hit) == way.group.end()) {
+		structure_group(hit, radius, way.group);
+		way.radius = radius;
+		Vector2 center;
+		for (int i : way.group) {
+			center += Vector2(circles[i].x, circles[i].y);
+		}
+		double side = (center / (real_t)way.group.size() - a).cross(dir);
+		way.side = side < -0.0001 ? -1.0 : 1.0;
+		if (std::abs(side) < 0.0001) {
+			way.side = even;
+		}
+		if (!bypass_clear(way.group, a, dir, way.side, radius) && bypass_clear(way.group, a, dir, -way.side, radius)) {
+			way.side *= -1.0;
+		}
+	}
+	way.goal = target;
+	way.from = at;
+	Vector2 aim = tangent(a, hit, way.side, radius);
+	if (way.group.size() > 1) {
+		for (int i : way.group) {
+			const Vector3 &circle = circles[i];
+			Vector2 rel = Vector2(circle.x, circle.y) - a;
+			if (rel.dot(aim) > 0.0 && std::abs((double)rel.cross(aim)) < steer_radius(circle, radius) - 0.001) {
+				aim = tangent(a, i, way.side, radius);
+			}
+		}
+	} else {
+		int other = structure_ahead(a, aim, std::min(d, 1.0), radius, hit);
+		if (other >= 0) {
+			const Vector3 &c = circles[other];
+			Vector2 v = Vector2(c.x, c.y) - a;
+			aim = tangent(a, other, v.cross(aim) < 0.0 ? -1.0 : 1.0, radius);
+		}
+	}
+	return aim;
+}
+
+/// Unit._walk_step from the point where it knows which spot to walk at.
+/// With `side` 0 it hands back when a structure stands in the way.
+int WalkKernel::move(Node3D *unit, const Vector3 &p_target, double radius, double max_step, double side) {
+	Vector3 target = p_target;
 	Vector3 at = unit->get_global_position();
 	Vector3 to(target.x - at.x, 0.0, target.z - at.z);
 	double d = to.length();
@@ -291,8 +388,16 @@ int WalkKernel::move(Node3D *unit, const Vector3 &target, double radius, double 
 		return STAYED;
 	}
 	Vector3 dir = to / d;
-	if (structure_ahead(Vector2(at.x, at.z), Vector2(dir.x, dir.z), d, radius, -1) >= 0) {
-		return HAND_BACK;
+	int hit = structure_ahead(Vector2(at.x, at.z), Vector2(dir.x, dir.z), d, radius, -1);
+	if (hit >= 0) {
+		if (side == 0.0) {
+			return HAND_BACK;
+		}
+		Vector2 way = steer(unit->get_instance_id(), at, Vector2(dir.x, dir.z), d, target, hit, radius, side);
+		dir = Vector3(way.x, 0.0, way.y);
+		target = at + dir * d;
+	} else if (!bypasses.empty()) {
+		bypasses.erase(unit->get_instance_id());
 	}
 	double step = std::min(d, max_step);
 	Vector3 next = slide(at, at + dir * step, radius);
@@ -306,15 +411,20 @@ int WalkKernel::move(Node3D *unit, const Vector3 &target, double radius, double 
 		}
 	}
 	unit->set_global_position(next);
-	next = unit->get_global_position();
-	double dx = (double)target.x - next.x;
-	double dz = (double)target.z - next.z;
+	face(unit, unit->get_global_position(), target);
+	return DONE;
+}
+
+void WalkKernel::face(Node3D *unit, const Vector3 &at, const Vector3 &p) {
+	double dx = (double)p.x - at.x;
+	double dz = (double)p.z - at.z;
 	if (std::abs(dx) + std::abs(dz) > 0.001) {
 		Vector3 turn = unit->get_rotation();
 		turn.y = std::atan2(dx, dz);
+		// Set even when it is the same: a move leaves the turn to be read back
+		// from the basis, and only this rounds it the way GDScript does.
 		unit->set_rotation(turn);
 	}
-	return DONE;
 }
 
 /// Unit._push_out_of_rocks for anything but a Voyager.
@@ -355,6 +465,7 @@ void WalkKernel::set_crowd(const Array &minions, const PackedFloat64Array &minio
 void WalkKernel::crowd_drop(Node3D *unit) {
 	if (unit) {
 		dropped.push_back(unit->get_instance_id());
+		bypasses.erase(unit->get_instance_id());
 	}
 }
 

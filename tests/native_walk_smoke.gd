@@ -7,7 +7,12 @@ extends Node
 const POINTS := 1500
 ## Shuffled line-ups the fog of war is worked out for, both ways.
 const SCENES := 80
+## Minions on each lane that walk and fight a while, and for how many updates.
+const WAVE := 14
+const MARCH := 420
 var _failures := 0
+## Updates of minions the add-on did whole in the last _march().
+var _whole := 0
 
 
 func _check(ok: bool, what: String) -> void:
@@ -46,6 +51,10 @@ func _compare_map(title: String, size: int, map: String, mode: int) -> void:
 		return
 	_ask_bad_numbers()
 	var fast := _answers()
+	_march(fast)
+	# Where doors stand in the way GDScript leads every unit.
+	if Game.team_doors.is_empty():
+		_check(_whole > WAVE * MARCH * Game.lanes.size() / 2, "%s: the add-on does most minions' steps whole (%d of %d)" % [title, _whole, WAVE * MARCH * Game.lanes.size()])
 	# The same questions with the add-on put away.
 	var wall_kernel = Game.walls.native if Game.walls != null else null
 	var lane_kernels := []
@@ -58,6 +67,8 @@ func _compare_map(title: String, size: int, map: String, mode: int) -> void:
 	Game.invalidate_walk_obstacles()
 	_check(Game.walk_kernel() == null, "%s: GDScript walks when the add-on is away" % title)
 	var slow := _answers()
+	_march(slow)
+	_check(_whole == 0, "%s: and none when it is away" % title)
 	Game._walk_native = kernel
 	if Game.walls != null:
 		Game.walls.native = wall_kernel
@@ -192,6 +203,50 @@ func _ask_bad_numbers() -> void:
 			for lane in Game.lanes:
 				lane.progress(bad)
 				lane.distance_to(bad)
+
+
+## Waves of both teams meet on every lane, on their way round towers and each
+## other. Notes where they stand and what they do.
+func _march(out: Dictionary) -> void:
+	seed(20270101)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20270101
+	var wave := []
+	var world_was := Game.world.get_children()
+	for lane: Lane in Game.lanes:
+		for i in WAVE:
+			var m := Minion.new()
+			m.configure(["melee", "caster", "cannon"][i % 3], lane.team_a if i % 2 == 0 else lane.enemy_of(lane.team_a))
+			m.max_hp = 1.0e6
+			m.hp = m.max_hp
+			m.lane_z = rng.randf_range(-1.2, 1.2)
+			m.set_lane(lane)
+			Game.world.add_child(m)
+			m.set_process(false)
+			var at := lane.team_point(m.team, lane.length() * rng.randf_range(0.02, 0.5))
+			m.global_position = at + Vector3(rng.randf_range(-2.5, 2.5), 0.0, rng.randf_range(-2.5, 2.5))
+			wave.append(m)
+	_whole = 0
+	out["steps"] = []
+	out["turns"] = []
+	out["fights"] = []
+	for i in MARCH:
+		Game.vision.rebuild()
+		Minion._grid_frame = -1
+		for m in wave:
+			if i % 97 == 50 and wave.find(m) % 5 == 0:
+				m.apply_slow(0.4, 0.3)
+			m._process(1.0 / 60.0)
+			_whole += int(m._settled)
+			out["steps"].append(m.global_position)
+			out["turns"].append(m.rotation.y)
+			out["fights"].append([wave.find(m.attack_target), m._windup_left, m._attack_cooldown, m.move_target, m._retarget_time, m._regroup_left])
+	for m in wave:
+		m.attack_target = null
+	for n in Game.world.get_children():
+		if not n in world_was:
+			n.free()
+	Minion.release_world()
 
 
 ## Seeded, so both passes ask the same questions in the same order.
