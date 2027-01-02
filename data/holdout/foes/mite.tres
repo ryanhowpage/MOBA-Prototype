@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "minor_a"
+count = 1
+gold = 0
+xp = 0.0
+display_name = "Scrap Mite"
+max_hp = 260.0
+armor = 0.0
+energy_resist = 0.0
+attack_damage = 16.0
+attack_range = 0.5
+attack_speed = 0.9
+move_speed = 3.9
+radius = 0.45

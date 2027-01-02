@@ -150,7 +150,8 @@ func _process(delta: float) -> void:
 		return
 	# A slow frame doesn't skip the fall.
 	_t += minf(delta, 0.1)
-	if _t >= LENGTH:
+	# Holdout's waves win without a Voyager to show: the ending is the fall.
+	if _t >= (CUT if _line.is_empty() else LENGTH):
 		finish()
 		return
 	_keep_plates_off()

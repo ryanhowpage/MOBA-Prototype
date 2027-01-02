@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "major"
+count = 1
+gold = 0
+xp = 0.0
+display_name = "Hull Crawler"
+max_hp = 26000.0
+armor = 40.0
+energy_resist = 40.0
+attack_damage = 140.0
+attack_range = 1.5
+attack_speed = 0.7
+move_speed = 2.2
+radius = 1.9

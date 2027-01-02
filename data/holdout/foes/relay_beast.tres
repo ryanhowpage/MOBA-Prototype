@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "relay_beast"
+count = 1
+gold = 0
+xp = 0.0
+display_name = "Relay Leviathan"
+max_hp = 40000.0
+armor = 45.0
+energy_resist = 45.0
+attack_damage = 160.0
+attack_range = 4.5
+attack_speed = 0.6
+move_speed = 2.2
+radius = 1.9

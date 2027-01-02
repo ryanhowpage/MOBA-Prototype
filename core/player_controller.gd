@@ -426,6 +426,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			var why: String = Game.team_systems.interact(champ)
 			if hud != null and why != "":
 				hud.notice(why)
+		elif Game.holdout != null:
+			var why: String = Game.holdout.interact(champ)
+			if hud != null and why != "":
+				hud.notice(why)
 		elif champ.has_method("order_interact"):
 			champ.order_interact()  # online: the server answers with a notice
 	elif Keybinds.pressed(event, "relic_active"):

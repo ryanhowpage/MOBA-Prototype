@@ -1,0 +1,89 @@
+class_name HoldoutLeviathan
+extends RelayBeast
+## Holdout's last boss: the Relay Leviathan, walking the road to the Core with
+## the moves it has on Relay Prime (Void Slam, Wing Gust and, at half health,
+## the Abyssal Dive).
+
+## Who its moves look at, in meters.
+const REACH := 13.0
+
+var lane: Lane = null
+var lane_off := 0.0
+var is_boss := true
+var foe := "relay_beast"
+var _retarget := 0.0
+
+
+static func make() -> HoldoutLeviathan:
+	var b := HoldoutLeviathan.new()
+	b.configure_beast(Game.rules)
+	var d: CampData = load("res://data/holdout/foes/relay_beast.tres")
+	b.team = Game.TEAM_RED
+	b.max_hp = d.max_hp
+	b.hp = d.max_hp
+	b.armor = d.armor
+	b.energy_resist = d.energy_resist
+	b.attack_damage = d.attack_damage
+	b.attack_speed = d.attack_speed
+	b.move_speed = d.move_speed
+	b.xp_value = 0
+	b.elite = true
+	return b
+
+
+func _build_visual() -> void:
+	super()
+	var model := Node3D.new()
+	model.scale = Vector3.ONE * radius
+	add_child(model)
+	HoldoutMarch.ring(self, model)
+
+
+## The Voyagers its moves can be aimed at: near it, and not on another turn of
+## the road, where a dive would take it past the towers.
+func _fighters() -> Array:
+	var at := lane.progress(global_position)
+	return Game.voyagers.filter(func(c): return is_instance_valid(c) and c.alive and c.targetable and c.team != team \
+		and Game.flat_dist(c.global_position, global_position) <= REACH and absf(lane.progress(c.global_position) - at) <= REACH * 1.5)
+
+
+func _think(delta: float) -> void:
+	home = global_position
+	# Finishes the move that is winding up, and does nothing else until then.
+	var busy := _move != "" or _slam_windup_left >= 0.0
+	super(delta)
+	if busy:
+		return
+	_retarget -= delta
+	if _retarget <= 0.0:
+		_retarget = HoldoutBeast.RETARGET
+		attack_target = HoldoutMarch.boss_target(self, lane, HoldoutBeast.NOTICE)
+	if attack_target == null:
+		move_target = HoldoutMarch.next_point(self, lane, lane_off)
+	_slam_left -= delta
+	_gust_left -= delta
+	var who = HoldoutMarch.nearest(global_position, _fighters())
+	if who == null:
+		return
+	var d := Game.flat_dist(global_position, who.global_position)
+	if not _dived and hp <= max_hp * rules.beast_dive_at:
+		_start_dive()
+	elif _slam_left <= 0.0 and d <= rules.beast_slam_radius + 2.0:
+		_start_slam(who.global_position)
+	elif _gust_left <= 0.0 and d <= rules.beast_gust_range * 0.75:
+		_start_gust(who.global_position)
+
+
+func coming_move() -> Dictionary:
+	match _move:
+		"gust":
+			return {"name": "Wing Gust", "left": _move_left}
+		"dive_sink":
+			return {"name": "Abyssal Dive", "left": _move_left + rules.beast_dive_windup}
+		"dive":
+			return {"name": "Abyssal Dive", "left": _move_left}
+	return {"name": "Void Slam", "left": _slam_windup_left} if _slam_windup_left >= 0.0 else {}
+
+
+func take_aggro(_u) -> void:
+	pass

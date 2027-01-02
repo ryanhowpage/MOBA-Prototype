@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://data/holdout_map_data.gd" id="1"]
+[ext_resource type="Texture2D" path="res://art/holdout/maps/shell.jpg" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = "shell"
+display_name = "The Shell"
+tagline = "One Long Road"
+about = "Enemies land on the rim and walk one long road, turn after turn, to your Core in the middle. From wave 11 they also land halfway."
+gimmick_name = "Moving Doors"
+gimmick_text = "Four doors in the walls let your team cut across the road. After each boss they move to new places."
+layout_path = "res://data/holdout_shell.json"
+landing_from_wave = PackedInt32Array(1, 11)
+landing_names = PackedStringArray("The Landing", "Halfway")
+picture = ExtResource("2")

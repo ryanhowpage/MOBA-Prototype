@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CampData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/camp_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+model_id = "raider"
+count = 1
+gold = 0
+xp = 0.0
+display_name = "Raider"
+max_hp = 330.0
+armor = 6.0
+energy_resist = 6.0
+attack_damage = 18.0
+attack_range = 0.7
+attack_speed = 0.85
+move_speed = 3.6
+radius = 0.6

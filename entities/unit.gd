@@ -74,6 +74,9 @@ static var pending_hit_ability = null
 var alive := true
 var targetable := true
 var is_champion := false
+## Stands in for an enemy Voyager: what only works on those works on it too
+## (Holdout's Raiders and bosses). See counts_as_voyager().
+var elite := false
 var is_structure := false
 var is_ward := false
 var is_monster := false
@@ -458,7 +461,7 @@ func _process(delta: float) -> void:
 			_collide_with_units(delta)
 			_push_out_of_rocks()
 			if not Game.team_doors.is_empty():
-				TeamDoors.stop(self)
+				_stop_at_doors()
 	# Fog first: a unit the fog hides this frame skips its health bar. The
 	# dedicated server draws neither. Out of view only Voyagers keep theirs current.
 	if Game.presentation and _apply_fog() and (is_champion or not Offstage.away(global_position)):
@@ -620,6 +623,11 @@ func _collide_with_units(_delta: float) -> void:
 	pass
 
 
+## Held at the doors closed to its team (a flier passes over them).
+func _stop_at_doors() -> void:
+	TeamDoors.stop(self)
+
+
 func teleport_to(at: Vector3) -> void:
 	global_position = Game.push_out_of_rocks(at, radius, global_position)
 	teleport_parity = not teleport_parity
@@ -755,6 +763,13 @@ func cancel_attack() -> void:
 	if _windup_left >= 0.0:
 		_windup_left = -1.0
 		_attack_cooldown = 0.0
+
+
+## A Voyager, or an enemy that abilities, items and bots treat like one. For
+## what happens to an enemy; anything that reads a Voyager's own numbers
+## (level, items, kit) asks is_champion.
+func counts_as_voyager() -> bool:
+	return is_champion or elite
 
 
 func is_winding_up() -> bool:

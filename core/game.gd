@@ -50,6 +50,7 @@ var team_count := 2
 var eliminated: Array = []
 const DELTA_RULES_PATH := "res://data/modes/delta.tres"
 const SPIRE_RULES_PATH := "res://data/modes/spire.tres"
+const HOLDOUT_RULES_PATH := "res://data/modes/holdout.tres"
 var _mode_rules: ModeRules = null
 var _mode_rules_key := ""
 
@@ -110,6 +111,10 @@ var picked_team_size := 0
 ## (a MatchSetup.MAP_* id, "" for the size default). See MatchSetup.two_team_map.
 var picked_map := ""
 var picked_match_setup := {}
+## Holdout: the HoldoutMapData id picked on the map screen, and whether it is
+## played on Hard.
+var picked_holdout := "shell"
+var picked_holdout_hard := false
 var jammers: Array = []
 ## The map in play (a MatchSetup.MAP_* id), set when the map is built.
 var map_id := ""
@@ -289,6 +294,9 @@ var pings = null
 ## The Practice Range (core/practice_range.gd) while one runs, else null. Its
 ## meter gets every hit, heal and shield (MatchStats) for the per-ability readout.
 var practice = null
+## The wave director of a Holdout match (core/holdout_director.gd), null in
+## every other mode.
+var holdout = null
 
 
 ## Match pauses disable the world without pausing the SceneTree.
@@ -326,7 +334,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not game_over and not paused and not offline_loading:
 		match_time += delta
-		_tick_passive_gold(delta)
+		# Holdout pays by the wave (HoldoutRules), and nothing in between.
+		if holdout == null:
+			_tick_passive_gold(delta)
 
 
 ## Release scene-owned objects before the next scene starts using the autoload.
@@ -358,6 +368,7 @@ func clear_world_references() -> void:
 	synergies = null
 	pings = null
 	practice = null
+	holdout = null
 
 
 ## Matches that skip Voyager Select use the chosen Voyager's Recommended page.
@@ -993,12 +1004,13 @@ func alive_teams() -> Array:
 func mode_rules() -> ModeRules:
 	# The Practice Range plays on the Spire's deck but keeps the defaults
 	# (no overtime or Beacon there).
-	var key := "delta" if team_count == 3 else ("spire" if map_id == MatchSetup.MAP_SPIRE and practice == null else "default")
+	var key := "holdout" if holdout != null else "delta" if team_count == 3 else ("spire" if map_id == MatchSetup.MAP_SPIRE and practice == null else "default")
 	if _mode_rules == null or _mode_rules_key != key:
 		_mode_rules_key = key
 		match key:
 			"delta": _mode_rules = load(DELTA_RULES_PATH)
 			"spire": _mode_rules = load(SPIRE_RULES_PATH)
+			"holdout": _mode_rules = load(HOLDOUT_RULES_PATH)
 			_: _mode_rules = ModeRules.new()
 	return _mode_rules
 

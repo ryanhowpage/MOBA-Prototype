@@ -168,7 +168,8 @@ func _think(_delta: float) -> void:
 	var best = null
 	var best_score := INF
 	for e in enemies:
-		if e.is_ward or e.is_monster or e is ShelterDome:
+		# Neutral monsters aren't its business; Holdout's enemies are (team red).
+		if e.is_ward or (e.is_monster and e.team == Game.TEAM_NEUTRAL) or e is ShelterDome:
 			continue
 		var score: float = Game.flat_dist(global_position, e.global_position)
 		if e.is_champion:
