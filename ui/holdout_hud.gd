@@ -26,7 +26,8 @@ var _side := PanelContainer.new()
 var _side_rows := {}
 var _break: HoldoutBreak = null
 var _next_read := 0.0
-var _core_share := 1.0
+## Each Core's share of its health at the last look.
+var _core_shares := {}
 var _core_warned := -100.0
 
 
@@ -173,16 +174,20 @@ func _say(l: Label, text: String) -> void:
 func _read() -> void:
 	var d := director
 	var cores := d.cores()
-	var total := 0.0
+	var lost := 0.001
+	var hurt := -1
 	for i in cores.size():
 		var share: float = cores[i].hp / cores[i].max_hp if is_instance_valid(cores[i]) and cores[i].alive else 0.0
 		_core_bars[i].color = DarkRelay.BAD if share < 0.3 else Game.team_color(Game.TEAM_BLUE)
 		_core_bars[i].show_share(share)
-		total += share
-	if total < _core_share - 0.001 and Game.match_time - _core_warned > 8.0:
+		if _core_shares.get(i, 1.0) - share > lost:
+			lost = _core_shares.get(i, 1.0) - share
+			hurt = i
+		_core_shares[i] = share
+	if hurt >= 0 and _core_shares[hurt] > 0.0 and Game.match_time - _core_warned > 8.0:
 		_core_warned = Game.match_time
-		call_out("Your Core Is Under Attack", DarkRelay.BAD)
-	_core_share = total
+		var names := d.trick().core_names()
+		call_out("%s Is Under Attack" % (names[hurt] if hurt < names.size() else "Your Core"), DarkRelay.BAD)
 	var resting := d.phase == "break"
 	_say(_wave_word, "Wave %d" % d.wave if not resting else "Wave %d Cleared" % d.wave if d.wave > 0 else "Get Ready")
 	_say(_right_word, "Next Wave In" if resting else "Enemies Left")
