@@ -27,6 +27,7 @@ const GOLD := Color("F2C14E")
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.86, "hip_w": 0.11, "leg_w": 0.11, "torso_w": 0.34, "torso_h": 0.48, "torso_d": 0.2, "head_r": 0.14, "arm_w": 0.085, "arm_len": 0.54})
@@ -197,3 +198,30 @@ func _death_extra(d: float) -> void:
 	for i in _sails.size():
 		var side := -1.0 if i == 0 else 1.0
 		_sails[i].rotation = Vector3(-0.15 + ease01((d - i * 0.09) / 0.82) * 1.6, 0.1 * side, -0.2 * side * (1.0 - d))
+
+
+## Lean into the wind, throw the sails open and shade her eyes to scout ahead.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var tack := smoothstep(0.09, 0.39, t)
+	var scan := smoothstep(0.22, 0.56, t)
+	var wind := sin(5.0 * t)
+	var step := 0.37 * w
+	leg_l.rotation.z += step
+	leg_r.rotation.z -= step
+	leg_l.rotation.x -= 0.22 * w
+	leg_r.rotation.x += 0.22 * w
+	hips.position.y -= hip_height * (1.0 - cos(step) * cos(0.22 * w))
+	hips.rotation.y -= 0.29 * tack * w
+	torso.rotation.z += (0.21 * tack + 0.02 * wind) * w
+	torso.rotation.x += (0.26 - 0.22 * tack) * w
+	head.rotation.y += (0.57 * scan - 0.13 * smoothstep(0.61, 1.18, t)) * w
+	_arm(arm_l, Vector3(-1.2 - 1.29 * scan, -0.32 * scan, 0.63 - 0.76 * scan), w)
+	_arm(arm_r, Vector3(-0.91 + 0.44 * tack, 0.0, -0.3 - 0.73 * tack), w)
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var fill := smoothstep(0.14, 0.48, t - 0.07 * i)
+		var fan := 1.32 - 0.24 * smoothstep(0.52, 0.78, t) + 0.04 * wind
+		_sails[i].rotation = _sails[i].rotation.lerp(Vector3(-0.22, 0.21 * side, -fan * side), fill * w)
+	_ribbons.rotation.z += (0.74 * scan + 0.09 * wind) * w
+	_seam_mat.emission_energy_multiplier += 2.1 * scan * w
