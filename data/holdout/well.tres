@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="HoldoutMapData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://data/holdout_map_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://art/holdout/maps/well.jpg" id="2"]
+[ext_resource type="Script" path="res://map/holdout/bridge_drop.gd" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -11,5 +12,9 @@ tagline = "Three Bridges"
 about = "Your Core stands in the middle of a round deck above a black hole, and enemies cross three bridges to reach it."
 gimmick_name = "Bridge Drop"
 gimmick_text = "Each bridge has a switch that folds it away for a moment. Everything on it except a boss falls into the black hole."
-layout_path = ""
+trick = ExtResource("3")
+layout_path = "res://data/holdout_well.json"
+landing_from_wave = PackedInt32Array(1, 6, 11)
+landing_names = PackedStringArray("Right Bridge", "Lower Bridge", "Upper Bridge")
+landings_at_once_small = 2
 picture = ExtResource("2")
