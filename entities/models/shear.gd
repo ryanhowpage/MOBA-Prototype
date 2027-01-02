@@ -42,6 +42,7 @@ var _rev_t := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = -1.0
@@ -325,3 +326,24 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Snap the visor shut as the cutter sweeps into a reverse guard.
+	var fan := ease01((t - 0.11) / 0.4)
+	var nod := sin(PI * ease01((t - 0.26) / 0.24))
+	var shut := ease01((t - 0.32) / 0.11)
+	leg_l.rotation.x += 0.33 * w
+	leg_r.rotation.x -= 0.33 * w
+	leg_l.rotation.z += 0.45 * w
+	leg_r.rotation.z -= 0.45 * w
+	hips.position.y -= 0.12 * w
+	_plant_feet()
+	torso.rotation += Vector3(0.17 * nod - 0.09 * fan, -0.16 + 0.52 * fan, 0.14 * fan) * w
+	head.rotation += Vector3(0.31 * nod - 0.06 * fan, -0.43 * fan, 0) * w
+	_mask.rotation.x = lerpf(_mask.rotation.x, -1.02 * (1.0 - shut), w)
+	_arm(arm_r, Vector3(-1.37 - 0.48 * fan, -0.43, -0.24 - 0.43 * fan), w)
+	_arm(arm_l, Vector3(0.56 * fan, 0, 0.76 + 0.07 * sin(5.0 * t)), w)

@@ -35,6 +35,7 @@ var _foil_b: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	kneel_pitch = 0.7  # the robe tears in a deeper slump
@@ -88,6 +89,28 @@ func _build() -> void:
 
 # Online the construct owns the visual lifetime, including early removal.
 var orbit_lock_visual: Construct
+
+
+## Touch the hot gauntlets together, then throw the heat shields wide.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var open := smoothstep(0.2, 0.46, t)
+	var vent := smoothstep(0.27, 0.59, t)
+	var flare := open - smoothstep(0.41, 0.68, t)
+	var breath := 0.04 * sin(5.2 * (t - 0.46))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.22, 0, 0.52), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.26, 0, -0.48), w)
+	hips.position.y -= minf(_sole_low(leg_l), _sole_low(leg_r)) * w
+	torso.rotation += Vector3(0.25 - 0.44 * open + breath, -0.23 * open, 0.0) * w
+	head.rotation += Vector3(0.19 - 0.24 * open, 0.23 * vent, 0.0) * w
+	var spread := -0.48 + 1.75 * open + 0.14 * flare
+	_arm(arm_l, Vector3(-1.41 - 0.93 * open, 0, spread), w)
+	_arm(arm_r, Vector3(-1.41 - 0.93 * open, 0, -spread), w)
+	_halo.rotation.z += (2.2 * vent + 0.28 * flare) * w
+	for i in _plates.size():
+		_plates[i].rotation.z += (i - 1) * 0.77 * vent * w
+		_plates[i].rotation.x += (0.49 * vent + 0.29 * flare) * w
+	_foil_b.rotation.x += 0.55 * (open - vent) * w
 
 
 func _pose(delta: float) -> void:

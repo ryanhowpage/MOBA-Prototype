@@ -19,6 +19,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "topple"
@@ -278,3 +279,25 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+## Jack the two outriggers out in sequence and sweep the pad with the sensor.
+func _entrance_pose(w: float) -> void:
+	var sink := 1.0 - ease01((entrance_t - 0.14) / 0.26)
+	var left := ease01((entrance_t - 0.13) / 0.24)
+	var right := ease01((entrance_t - 0.28) / 0.24)
+	var lock := sin(PI * ease01((entrance_t - 0.42) / 0.22))
+	var scan := ease01((entrance_t - 0.42) / 0.68)
+	_frame.position.y -= (0.09 * sink + 0.035 * lock) * w
+	_frame.rotation.x += (0.24 * sink - 0.06 * right) * w
+	_frame.rotation.z += 0.13 * (left - right) * w
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var extend := left if i == 0 else right
+		_legs[i].position.x = side * (0.28 + 0.15 * w)
+		_arms[i].rotation.y += side * 1.07 * extend * w
+		_arms[i].rotation.x += (-0.75 * extend + 0.18 * lock) * w
+	_slats.position.z += 0.11 * right * w
+	_slats.position.y -= 0.09 * right * w
+	# On Dragon Gate the sensor is a roof ornament with no telescoping stem.
+	_sensor.rotation.y += (0.92 * left - 1.56 * scan) * w

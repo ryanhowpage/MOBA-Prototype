@@ -36,6 +36,7 @@ var _spin := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = -1.0
@@ -275,3 +276,24 @@ func _death_extra(d: float) -> void:
 	var orbit := Transform3D(Basis(Vector3.UP, angle), center)
 	var rest := Transform3D(Basis.from_euler(Vector3(0.10, angle, 0.06)), Vector3(-0.16, 0.16 + 0.09 * land, 0.0))
 	_ring.transform = body.affine_inverse() * (body * orbit).interpolate_with(rest, drop)
+
+
+## Knock the ladles together, then frame the furnace with a broad raised V.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.51 * w
+	leg_r.rotation.z -= 0.51 * w
+	hips.position.y -= 0.068 * w * w
+	var open := ease01((t - 0.26) / 0.32)
+	var heat := sin(4.8 * (t - 0.6))
+	torso.rotation.x += (0.21 - 0.38 * open + 0.03 * heat) * w
+	head.rotation.x += (0.24 - 0.19 * open) * w
+	var arc := -0.58 + 1.59 * open
+	var pitch := -1.36 - 1.22 * open - 0.05 * heat
+	_arm(arm_l, Vector3(pitch, 0, arc), w)
+	_arm(arm_r, Vector3(pitch, 0, -arc), w)
+	_ring.position.y += (0.29 * ease01((t - 0.32) / 0.37) + 0.04 * heat) * w
+	_ring.rotation.z += (0.34 * open + 0.07 * heat) * w
+	_apron.rotation.x -= 0.16 * sin(PI * open) * w

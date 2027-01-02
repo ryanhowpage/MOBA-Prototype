@@ -29,6 +29,7 @@ var _scout: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	death_side = -1.0
@@ -292,3 +293,25 @@ func _death_extra(d: float) -> void:
 		p.position.z = 0.15 + 0.22 * off * (1.0 + float(i % 3) * 0.4)
 	for b in _blades:
 		b.scale = Vector3(1, lerpf(1.0, 0.15, ease01(d / 0.4)), 1)
+
+
+## The scout looks first. Fan the flight feathers and expose both blades.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.52 * w
+	leg_r.rotation.z -= 0.52 * w
+	hips.position.y -= 0.084 * w * w
+	var fan := ease01((t - 0.19) / 0.28)
+	var bank := sin((t - 0.42) * 5.2)
+	torso.rotation += Vector3(0.59 - 0.28 * fan, 0.55 * fan, 0.16) * w
+	head.rotation += Vector3(-0.26, -0.59 * ease01((t - 0.25) / 0.23), -0.12) * w
+	_arm(arm_l, Vector3(-1.17 + 1.55 * fan, 0, -0.23 + 1.35 * fan), w)
+	_arm(arm_r, Vector3(-1.14 + 1.46 * fan, 0, 0.25 - 1.28 * fan), w)
+	_scout.rotation.y -= 0.82 * w
+	_wing_l.rotation.z += (1.04 + 0.12 * bank) * fan * w
+	_wing_r.rotation.z -= (1.24 - 0.12 * bank) * fan * w
+	_tail.rotation.x += 0.48 * ease01((t - 0.33) / 0.31) * w
+	for blade in _blades:
+		blade.scale.y += 0.61 * ease01((t - 0.34) / 0.13) * w

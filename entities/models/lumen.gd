@@ -25,6 +25,7 @@ var _tag: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
@@ -279,3 +280,23 @@ func _death_extra(d: float) -> void:
 	_ring_pivot.position = _drone.basis.inverse() * Vector3(0, -0.02 - (_drone.position.y - 0.075) * settle, 0)
 	_eye.scale.z *= 1.0 - 0.99 * ease01(d / 0.31)
 	_fade_glow(1.0 - ease01(d / 0.34))
+
+
+## Dip under the halo and roll it upright around the eye for a diagnostic scan.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var dip := sin(PI * ease01(t / 0.36))
+	var rise := ease01((t - 0.13) / 0.36)
+	var roll := ease01((t - 0.19) / 0.37)
+	var check := sin(PI * ease01((t - 0.41) / 0.33))
+	_drone.position += Vector3(-0.22 * dip, -0.21 * dip + 0.16 * rise + 0.042 * sin(t * 6.0), 0.0) * w
+	_drone.rotation += Vector3(0.36 * dip, -0.58 * dip + 0.31 * check, 0.59 * dip - 0.24 * rise) * w
+	_ring_pivot.rotation.x += (1.35 * roll + 0.2 * check) * w
+	_ring_pivot.scale *= 1.0 + (0.33 * roll + 0.09 * check) * w
+	_fins[0].rotation.z -= 0.77 * rise * w
+	_fins[1].rotation.z += 0.77 * rise * w
+	_tool_l.rotation.z += 0.71 * roll * w
+	_tool_r.rotation.z -= 0.71 * roll * w
+	_antenna.rotation.z += (0.46 * dip - 0.31 * check) * w
+	for mote in _motes:
+		mote.scale *= 1.0 + (0.46 * rise + 0.14 * check) * w

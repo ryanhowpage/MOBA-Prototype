@@ -88,6 +88,7 @@ var _scrap_r: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	death_side = -1.0
@@ -294,3 +295,21 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+func _entrance_pose(w: float) -> void:
+	# Draw the magnets together, then prise them apart into a high guard.
+	var pull := ease01((entrance_t - 0.17) / 0.37)
+	var recoil := sin(PI * pull)
+	var plant := 0.45 * w
+	leg_l.rotation.z += plant
+	leg_r.rotation.z -= plant
+	hips.position.y -= hip_height * (1.0 - cos(plant))
+	if w > 0.0:
+		_plant_feet()
+	torso.rotation += Vector3(0.26 - 0.37 * pull, 0.34 * pull, -0.12 * pull) * w
+	head.rotation.y -= 0.32 * pull * w
+	_arm(arm_l, Vector3(-1.44 + 1.18 * pull, 0, -0.36 + 0.94 * pull), w)
+	_arm(arm_r, Vector3(-1.46 - 0.76 * pull - 0.18 * recoil, 0, 0.36 - 1.27 * pull), w)
+	if w > 0.0 and _arc.visible:
+		_fit_bolt()

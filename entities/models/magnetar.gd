@@ -28,6 +28,7 @@ var _drift: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.97, "hip_w": 0.12, "leg_w": 0.14, "torso_w": 0.42, "torso_h": 0.52, "torso_d": 0.27, "head_r": 0.0, "arm_w": 0.11, "arm_len": 0.62})
@@ -269,3 +270,26 @@ func _death_extra(d: float) -> void:
 	_drift.position.y = 0.8 - 0.12 * sink
 	_drift.rotation.y = -0.65 * _ring_t - 0.22 * fade
 	_compass.rotation.x = -0.48 * sin(PI * ease01(d / 0.78))
+
+
+## Cross the poles, then pull them apart as the field unfolds around the core.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var split := ease01((t - 0.22) / 0.27)
+	var pulse := sin(PI * ease01((t - 0.33) / 0.34))
+	var drift := sin(5.0 * t) * split
+	leg_l.rotation.z += 0.41 * w
+	leg_r.rotation.z -= 0.32 * w
+	leg_r.rotation.x -= 0.2 * w
+	hips.position.x -= 0.09 * split * w
+	hips.position.y -= 0.042 * w
+	torso.rotation += Vector3(0.19 - 0.31 * split, 0.4 - 0.73 * split, 0.18 * split) * w
+	head.rotation.y += 0.29 * split * w
+	_arm(arm_l, Vector3(-1.08 - 1.31 * split, 0.0, -0.59 + 1.74 * split + 0.05 * drift), w)
+	_arm(arm_r, Vector3(-1.52 + 0.73 * split, 0.0, 0.61 - 1.98 * split), w)
+	for i in _field_tilts.size():
+		var field := _field_tilts[i]
+		field.rotation = field.rotation.lerp(Vector3(1.34, (i - 1) * 0.82, 0.18 * drift), split * w)
+		field.scale *= 1.0 + (0.49 * split + 0.27 * pulse) * w
+	_shards.scale *= 1.0 + 0.37 * pulse * w
+	_core.scale *= 1.0 + 0.32 * pulse * w

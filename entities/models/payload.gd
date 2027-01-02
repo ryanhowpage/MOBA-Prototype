@@ -33,6 +33,7 @@ var _extend := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "side"
 	death_side = 1.0
@@ -121,6 +122,30 @@ func on_revive() -> void:
 	super.on_revive()
 	_paint = 0.0
 	_extend = 0.0
+
+
+## Shoulder the whole two-handed rig aside and listen for the satellite.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var turn := smoothstep(0.12, 0.48, t)
+	var uplink := smoothstep(0.23, 0.58, t)
+	var spring := uplink - smoothstep(0.5, 0.75, t)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.42, 0, 0.22), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.24, 0, -0.41), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.46 * w))
+	# Override the idle mast tap. Follow the same foregrip point as _hold.
+	# Longbow and Orbital Strike have their own hand placements.
+	if skin_id != "payload_longbow" and skin_id != "payload_orbital_strike":
+		var grip := arm_r.transform * hand_r.transform * _rifle.transform * Vector3(0, -0.197, -0.031)
+		var support := Basis(Quaternion(Vector3.DOWN, (grip - arm_l.position).normalized()))
+		arm_l.basis = arm_l.basis.slerp(support, w)
+	torso.rotation += Vector3(0.21 - 0.31 * turn, 0.91 * turn, 0.16 * turn) * w
+	head.rotation += Vector3(-0.52 * uplink, -0.79 * turn, -0.29 * uplink) * w
+	_mast_top.position.y += (0.24 * uplink + 0.04 * spring) * w
+	_mast.rotation.z -= (0.64 * uplink + 0.17 * spring) * w
+	_mast.rotation.x -= 0.29 * turn * w
+	_pennant.rotation.z += (0.51 * spring + 0.08 * sin(t * 7.0)) * w
+	_braid.rotation.z -= 0.53 * (turn - uplink) * w
 
 
 func _pose(delta: float) -> void:

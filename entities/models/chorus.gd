@@ -21,6 +21,7 @@ var _trunk: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
@@ -244,3 +245,22 @@ func _death_extra(d: float) -> void:
 	_flags_l.rotation = Vector3(0.12 * shudder, 0.0, 0.28 * bounce + 0.05 * sag)
 	_flags_r.rotation = Vector3(-0.09 * shudder, 0.0, -0.23 * bounce)
 	_trunk.rotation = Vector3(0.25 * drop - 0.09 * sag + 0.15 * bounce, 0.0, 0.0)
+
+
+## A conductor's downbeat, then three petals answering in sequence.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lift := smoothstep(0.13, 0.5, t)
+	var float_back := smoothstep(0.48, 0.8, t)
+	var pulse := sin((t - 0.54) * TAU * 1.4)
+	_mast.position.y += (-0.16 + 0.22 * lift - 0.065 * float_back + 0.03 * pulse) * w
+	_mast.rotation.z += (0.24 - 0.52 * lift + 0.12 * float_back + 0.035 * pulse) * w
+	_crown.rotation.z += (-0.38 + 0.83 * lift - 0.18 * float_back) * w
+	_crown.rotation.x += (0.36 * lift + 0.06 * pulse) * w
+	for i in _petals.size():
+		var beat := t - 0.065 * i
+		var bloom := smoothstep(0.18, 0.46, beat)
+		var echo := smoothstep(0.46, 0.66, beat)
+		_petals[i].rotation.x = lerpf(_petals[i].rotation.x, -0.15 + 0.71 * bloom - 0.19 * echo + 0.06 * sin(beat * 9.0), w)
+	_flags_l.rotation.z += 0.43 * lift * w
+	_flags_r.rotation.z -= 0.43 * lift * w

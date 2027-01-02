@@ -36,6 +36,7 @@ var _fist: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = 1.0
@@ -291,3 +292,25 @@ func _death_extra(d: float) -> void:
 	_sash.rotation.x -= 0.48 * settle
 	_blade.rotation.x = 0.72 * fall - 0.46 * settle
 	_hold()
+
+
+## Draw the crescent up beside the hood and let the cloak settle behind the knife.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.47 * w
+	leg_r.rotation.z -= 0.47 * w
+	hips.position.y -= 0.078 * w * w
+	var draw := ease01((t - 0.17) / 0.36)
+	var trail := ease01((t - 0.32) / 0.35)
+	var watch := sin(4.7 * (t - 0.57))
+	torso.rotation += Vector3(0.41 - 0.31 * draw, 0.61 * draw, -0.14) * w
+	head.rotation += Vector3(0.26 - 0.22 * trail, -0.74 * trail, 0.11) * w
+	_arm(arm_r, Vector3(-0.36 - 0.75 * draw, -0.87, -0.28 - 0.54 * draw), w)
+	_arm(arm_l, Vector3(0.67, 0.43, 0.68 + 0.21 * draw), w)
+	_blade.rotation.x = lerpf(_blade.rotation.x, 0.78 - 1.01 * draw + 0.04 * watch, w)
+	_hold()
+	_cloak.rotation.x += (0.51 - 0.31 * trail) * w
+	_cloak.rotation.z += (0.49 * trail + 0.09 * watch) * w
+	_charms.rotation.x -= 0.32 * sin(PI * trail) * w

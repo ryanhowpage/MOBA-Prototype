@@ -21,6 +21,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	death_side = -1.0
@@ -222,3 +223,24 @@ func _death_extra(d: float) -> void:
 	_tags.rotation *= 1.0 - drop
 	var coast := ease01(d / 0.78)
 	_drum.rotation.x = lerp_angle(-0.5 * (time - d * DEATH_TIME), 0.0, coast) + 3.0 * TAU * coast
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# Pay out a loop, then catch the weight on the winch brake.
+	var haul := ease01((t - 0.12) / 0.31)
+	var brake := sin(PI * ease01((t - 0.39) / 0.23))
+	var pendulum := sin(12.0 * (t - 0.3)) * (1.0 - ease01((t - 0.38) / 0.83))
+	leg_l.rotation.z += 0.48 * w
+	leg_r.rotation.z -= 0.48 * w
+	hips.position.y -= 0.04 * w
+	torso.rotation += Vector3(0.2 - 0.29 * haul + 0.08 * brake, 0.39 * haul, -0.12 * haul) * w
+	_arm(arm_r, Vector3(-0.67, 0, -0.41 - 1.55 * haul + 0.15 * brake), w)
+	_arm(arm_l, Vector3(-0.91, -0.46, 0.2 - 0.56 * haul), w)
+	var palm := _hand_tf().basis.orthonormalized()
+	var drop := Vector3(-0.16 * pendulum, -0.37 - 0.31 * haul + 0.12 * brake, 0.08)
+	_set_hook(_hook.position.lerp(palm.inverse() * drop, w))
+	_hook.quaternion = _hook.quaternion.slerp(palm.inverse().get_rotation_quaternion(), w)
+	_drum.rotation.x += (3.7 * haul - 0.5 * brake) * w

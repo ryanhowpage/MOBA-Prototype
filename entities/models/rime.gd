@@ -29,6 +29,7 @@ var _tag: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.9, "hip_w": 0.16, "leg_w": 0.19, "torso_w": 0.56, "torso_h": 0.6, "torso_d": 0.36, "head_r": 0.16, "arm_w": 0.15, "arm_len": 0.6})
@@ -247,3 +248,24 @@ func _death_extra(d: float) -> void:
 	_breath_mat.albedo_color.a = 0.4 * (1.0 - ease01(d / 0.3))
 	for b in _breath:
 		b.visible = d < 0.3
+
+
+## Set the pod lid low like a wall and hoist the ice arm over it.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.46 * w
+	leg_r.rotation.z -= 0.46 * w
+	hips.position.y -= 0.048 * w * w
+	var plant := ease01((t - 0.14) / 0.21)
+	var lift := ease01((t - 0.28) / 0.31)
+	var breath := sin(4.3 * t)
+	torso.rotation += Vector3(0.29 - 0.24 * lift, 0.43 * plant, 0.14 * plant) * w
+	head.rotation += Vector3(0.21 - 0.3 * lift, -0.44 * plant, -0.16) * w
+	_arm(arm_r, Vector3(-1.22 + 1.05 * plant, 0.71, -0.45), w)
+	_lid.rotation.x += (0.39 - 0.32 * plant) * w
+	_arm(arm_l, Vector3(-0.49 - 1.68 * lift + 0.04 * breath, 0, 1.12), w)
+	_crystals.rotation.z -= 0.34 * lift * w
+	_tag.rotation.x -= 0.31 * sin(PI * lift) * w
+	_umbilical.rotation.z += 0.19 * breath * w

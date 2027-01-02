@@ -35,6 +35,7 @@ const CHIPS := 9
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.88, "hip_w": 0.12, "leg_w": 0.12, "torso_w": 0.36, "torso_h": 0.5, "torso_d": 0.22, "head_r": 0.155, "arm_w": 0.09, "arm_len": 0.55})
@@ -242,3 +243,29 @@ func _death_extra(d: float) -> void:
 	_tail_l.rotation = Vector3(1.04 * stop, 0, 0.4 * level)
 	_tail_r.rotation = Vector3(0.92 * stop, 0, -0.45 * level)
 	_haul.rotation = Vector3(0.26 * level, 0, -0.79 * stop)
+
+
+## Scoop the moon fragments up into a slanted orbit between outstretched hands.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.31 * w
+	leg_r.rotation.z -= 0.31 * w
+	hips.position.y -= 0.022 * w * w
+	var turn := ease01((t - 0.15) / 0.38)
+	var orbit := ease01((t - 0.24) / 0.39)
+	var ebb := sin(4.1 * (t - 0.64))
+	torso.rotation += Vector3(0.24 - 0.36 * turn, -0.32 * turn, 0.18 * turn) * w
+	head.rotation += Vector3(0.28 - 0.42 * turn, 0.59 * orbit, -0.16) * w
+	# Keep the long moon staff low while the fragments rise past it.
+	if skin_id == "roche_tides_of_time":
+		_arm(arm_l, Vector3(-0.38, 0, 0.55 + 0.12 * turn), w)
+	else:
+		_arm(arm_l, Vector3(-0.65 - 1.55 * turn, 0, -0.19 + 1.17 * turn), w)
+	_arm(arm_r, Vector3(-0.71 + 0.89 * turn, 0, 0.21 - 1.42 * turn), w)
+	_ring.position.y += (0.34 * orbit + 0.06 * ebb) * w
+	var bank := (0.69 + 0.08 * ebb) * orbit * w
+	_ring.basis = Basis(Vector3.BACK, bank) * Basis(Vector3.RIGHT, -0.35 * orbit * w) * _ring.basis
+	_tail_l.rotation.z += 0.48 * orbit * w
+	_tail_r.rotation.z -= 0.27 * turn * w

@@ -25,6 +25,7 @@ var _ring_mat: StandardMaterial3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose at the end of _pose().
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
@@ -337,3 +338,29 @@ func _death_extra(d: float) -> void:
 	_body.rotation *= 1.0 - sag
 	_ore.rotation.z *= 1.0 - sag
 	_fade_glow(1.0 - sag)
+
+
+## Spread the tracks, crank the auger upright and click the empty pincer.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	var crank := ease01((t - 0.14) / 0.39)
+	var snap := ease01((t - 0.42) / 0.1)
+	var rumble := sin(16.0 * t)
+	var spread := 0.62 * w
+	_leg_l.rotation.z += spread
+	_leg_r.rotation.z -= spread
+	var drop := 0.625 * (1.0 - cos(spread)) - 0.23 * sin(spread)
+	_leg_l.position.y -= drop
+	_leg_r.position.y -= drop
+	_body.position.y -= drop + (0.13 - 0.09 * crank) * w
+	_body.rotation += Vector3(0.16 - 0.22 * crank, -0.24 * crank, -0.12 * crank) * w
+	_drill_arm.rotation.x -= (1.13 + 0.024 * rumble) * crank * w
+	_drill_arm.rotation.y -= 0.54 * w
+	# Two full turns, finished before the blend out so the bit never reverses.
+	_drill.rotation.z += TAU * 2.0 * fposmod(ease01((t - 0.2) / 0.48), 1.0) * w
+	_clamp_arm.rotation += Vector3(0.37 * crank, 0.72, -0.34 * snap) * w
+	_jaw_a.rotation.y += (0.59 - 0.69 * snap) * w
+	_jaw_b.rotation.y -= (0.59 - 0.69 * snap) * w
+	_chain.rotation.x += 0.53 * sin(PI * snap) * w

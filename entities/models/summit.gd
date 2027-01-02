@@ -101,6 +101,7 @@ var _sw_drop_age := 9.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = 1.0
@@ -741,3 +742,26 @@ func _death_extra(d: float) -> void:
 		_ground_rope.global_basis = Basis.looking_at(-side * death_side + fwd * 0.4, Vector3.UP)
 		_ground_rope.scale = Vector3(1, 1, maxf(1.4 * r, 0.01))
 	_coil.visible = d < 0.55
+
+
+## Raise the pick as a summit marker and shade the visor to survey the horizon.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var rise := ease01((t - 0.11) / 0.34)
+	var shade := ease01((t - 0.27) / 0.29)
+	var scan := ease01((t - 0.49) / 0.64)
+	var flutter := sin(PI * ease01((t - 0.32) / 0.36))
+	var breath := 0.028 * sin(6.0 * t)
+	leg_l.rotation.x -= 0.38 * w
+	leg_l.rotation.z += 0.23 * w
+	leg_r.rotation.z -= 0.42 * w
+	hips.position.y -= 0.078 * w * w
+	torso.rotation.x += (0.26 - 0.39 * rise + breath) * w
+	torso.rotation.y -= 0.24 * rise * w
+	head.rotation.y += (0.44 - 0.41 * scan) * w
+	head.rotation.x -= 0.12 * rise * w
+	_arm(arm_r, Vector3(-0.91 - 0.98 * rise + 0.48 * sin(PI * w), 0.0, -0.49 - 0.54 * rise), w)
+	_axe.rotation = _axe.rotation.lerp(Vector3(1.87 * rise, 0.0, 0.23 * rise), w)
+	_arm(arm_l, Vector3(-0.42 - 2.09 * shade, -0.18, 0.54 - 0.86 * shade), w)
+	_pennant.rotation.z += (0.58 * flutter - 0.17 * scan) * w
+	_rope_end.rotation.x += 0.45 * sin(PI * shade) * w

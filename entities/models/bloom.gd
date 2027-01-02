@@ -33,6 +33,7 @@ var _can: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	humanoid({"hip": 0.85, "torso_w": 0.44, "torso_h": 0.55, "torso_d": 0.3, "head_r": 0.17, "arm_len": 0.58})
@@ -300,3 +301,28 @@ func _death_extra(d: float) -> void:
 		at = at.lerp(Vector3(cos(angle) * 0.86, 0.06, sin(angle) * 0.86), settle)
 		sp.position = inv * at
 		sp.scale = Vector3.ONE * (1.0 - 0.5 * wilt)
+
+
+## Gather the drifting spores into a small flower above the raised glove.
+func _entrance_pose(w: float) -> void:
+	var bow := 1.0 - ease01((entrance_t - 0.13) / 0.36)
+	var lift := ease01((entrance_t - 0.17) / 0.41)
+	var gather := ease01((entrance_t - 0.21) / 0.43)
+	var sway := sin(entrance_t * 4.5)
+	var step := 0.29 * w
+	leg_l.rotation.z += step
+	leg_r.rotation.z -= step
+	leg_l.rotation.x -= step
+	leg_r.rotation.x += step
+	hips.position.y -= hip_height * (1.0 - cos(step) * cos(step)) - 0.19 * sin(step)
+	hips.position.x -= 0.09 * w
+	torso.rotation += Vector3(0.43 * bow, -0.31 * lift, 0.19 * lift) * w
+	head.rotation += Vector3(0.23 * bow - 0.09 * lift, 0.8 * lift, -0.18 * lift) * w
+	_arm(arm_l, Vector3(-0.73 - 1.17 * lift - 0.06 * sway, 0.87, 0.18), w)
+	_arm(arm_r, Vector3(-0.69 * bow, -0.29, -0.97 * lift), w)
+	var palm := (hips.transform * torso.transform * arm_l.transform * hand_l.transform).origin
+	for i in _spores.size():
+		var a := TAU * i / _spores.size() + entrance_t * 1.8
+		var petal := Vector3(0.16 * cos(a), 0.24 + 0.1 * sin(a) + 0.04 * sway, 0.06 * sin(a))
+		_spores[i].position = _spores[i].position.lerp(palm + petal, gather * w)
+	_can.rotation.z -= 0.27 * sin(PI * lift) * w
