@@ -3,7 +3,9 @@
 `addons/relay_native/` is a Godot add-on (GDExtension) that answers the walking
 questions in C++: pushing units out of rocks and walls, sliding along them,
 finding the way round a wall, following a lane, and keeping minions from
-standing on each other. It also works out the fog of war: which lines of sight
+standing on each other. Most updates of a minion are one call: where it walks,
+whether it may fight its target, the step or the turn, and the crowd
+(`LaneKernel.march` and `fight`). It also works out the fog of war: which lines of sight
 are clear, and which units each team sees. The source is in this folder.
 
 - **Same answers.** It follows the GDScript line by line and gives the same
@@ -13,8 +15,9 @@ are clear, and which units each team sees. The source is in this folder.
   and the GDScript when it doesn't. Start the game with `-- --no-native` to turn
   it off.
 - **Change both.** A change to the walking code in `core/game.gd`,
-  `map/lane_walls.gd`, `map/lane.gd`, `entities/unit.gd` (`_move_toward`) or
-  `entities/minion.gd` (crowding, `_lane_walk_point`), or to the sight code in
+  `map/lane_walls.gd`, `map/lane.gd`, `entities/unit.gd` (`_tick_combat`,
+  `_walk_step`, `_bypass_direction`, `_route_aim`) or `entities/minion.gd`
+  (`_think`, `_may_fight`, crowding, `_lane_walk_point`), or to the sight code in
   `core/vision.gd` and `core/sight_blockers.gd`, needs the same change
   here, then new libraries. The smoke test fails when the two disagree.
 

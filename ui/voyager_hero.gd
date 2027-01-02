@@ -3,11 +3,27 @@ extends TextureRect
 ## The chosen Voyager, large and live, in the middle of Voyager select: the
 ## match model in its idle animation, feet on the backdrop's pad
 ## (ui/voyager_select_stage.gd draws that). A new choice rises into place with a
-## cast flourish.
+## cast flourish, and enter() has it step in and strike a pose as it is locked in.
 ##
 ## It renders into its own SubViewport at the control's real pixel size, only
 ## while on screen. Presentation only: the model lives in its own 3D world and
 ## never touches a match.
+
+## The entrance is over, or was skipped or cut short by another Voyager.
+signal entered
+
+## The entrance, in seconds: it walks in at WALK m/s, slows down over STOP and
+## strikes its pose, which plays out over POSE.
+const WALK_TIME := 0.42
+const STOP := 0.34
+const WALK := 3.9
+const LAND := WALK_TIME + STOP
+const POSE := 1.6
+const PULSE := 0.7
+## How much further off the camera starts.
+const PULL := 0.07
+## Off without a window, so tests go straight on. They may switch it on.
+static var entrances := DisplayServer.get_name() != "headless"
 
 ## The control's shape: width for each px of height.
 const ASPECT := 1400.0 / 1100.0
@@ -20,6 +36,9 @@ const SWAY := 5.0
 const SWAY_TIME := 11.0
 const FLOURISH_EVERY := 7.0
 const ARRIVE := 0.4
+const RIM := 1.9
+## The sound of the ability it poses with, under the pose, next to how loud it is in a match.
+const OWN_SOUND_DB := -12.0
 const RISE := 14.0
 ## Most pixels it renders; a bigger control stretches the picture.
 const MOST_PIXELS := Vector2i(1680, 1320)
@@ -77,6 +96,11 @@ var _skin := ""
 var _time := 0.0
 var _flourish := 0.0
 var _count := 0
+## Seconds into the entrance, or -1.
+var _enter := -1.0
+var _struck := false
+var _pulse := MeshInstance3D.new()
+var _beam: MeshInstance3D
 var _arrive := 1.0
 var _look := ShaderMaterial.new()
 ## Corners of the model's meshes, for framing it.
@@ -121,10 +145,25 @@ func _init() -> void:
 	key.directional_shadow_max_distance = 16.0
 	_light(Vector3(-8, 40, 0), Color(0.6, 0.66, 0.95), 0.4)
 	for yaw in [150.0, -150.0]:
-		_rims.append(_light(Vector3(-18, yaw, 0), Color.WHITE, 1.9))
+		_rims.append(_light(Vector3(-18, yaw, 0), Color.WHITE, RIM))
 	_cam.fov = FOV
 	_viewport.add_child(_cam)
 	_cam.current = true
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.95
+	ring.outer_radius = 1.0
+	ring.rings = 48
+	ring.ring_segments = 4
+	_pulse.mesh = ring
+	_pulse.material_override = DarkRelay.glow_mat(DarkRelay.SIGNAL, 3.0)
+	_pulse.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_pulse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_pulse.position.y = 0.03
+	_beam = VoyagerPedestal.light_column(1.1, 3.4)
+	_beam.position.y = 1.7
+	for n in [_pulse, _beam]:
+		n.hide()
+		_viewport.add_child(n)
 	texture = _viewport.get_texture()
 
 
@@ -141,6 +180,7 @@ func _light(turned: Vector3, color: Color, energy: float) -> DirectionalLight3D:
 func show_voyager(data: ChampionData, skin := "") -> void:
 	if data == _data and skin == _skin and (data == null or _model != null):
 		return
+	end_entrance()
 	var changed := data != _data
 	_data = data
 	_skin = skin
@@ -159,6 +199,9 @@ func show_voyager(data: ChampionData, skin := "") -> void:
 	_viewport.add_child(_model)
 	for rim in _rims:
 		rim.light_color = data.color_tint.lerp(Color.WHITE, 0.25)
+	(_pulse.material_override as StandardMaterial3D).albedo_color = data.color_tint
+	(_pulse.material_override as StandardMaterial3D).emission = data.color_tint
+	(_beam.material_override as ShaderMaterial).set_shader_parameter("tint", data.color_tint)
 	_gather(_model, Transform3D.IDENTITY)
 	_frame()
 	_time = 0.0
@@ -171,6 +214,92 @@ func show_voyager(data: ChampionData, skin := "") -> void:
 	_model.rotation_degrees.y = YAW
 	_model.update_state(0.0, 0.0, 1.0, false, false)
 	_place()
+
+
+## Has the Voyager step in from behind and strike its pose. False if it doesn't:
+## nobody is there, or entrances are off. `entered` follows when it is over.
+func enter() -> bool:
+	if _model == null or not entrances or not Display.effect("select_entrances") or not is_visible_in_tree():
+		return false
+	end_entrance()
+	_enter = 0.0
+	_struck = false
+	_arrive = 1.0
+	_model.rotation_degrees.y = YAW
+	_model.position = _way_in(0.0)
+	_light_up(0.0)
+	_place()
+	Audio.play_ui("world/voyager_entrance")
+	return true
+
+
+func entering() -> bool:
+	return _enter >= 0.0
+
+
+## Ends the entrance at once, with the Voyager on its mark.
+func end_entrance() -> void:
+	if _enter < 0.0:
+		return
+	_enter = -1.0
+	_pulse.hide()
+	_beam.hide()
+	_cam.fov = FOV
+	for rim in _rims:
+		rim.light_energy = RIM
+	if _model != null:
+		_model.position = Vector3.ZERO
+		_model.cast_key = ""
+	_time = 0.0
+	_flourish = FLOURISH_EVERY
+	_place()
+	entered.emit()
+
+
+## Where it stands `t` seconds into the entrance. It walks the way it faces, so
+## its feet stay planted.
+func _way_in(t: float) -> Vector3:
+	var left := maxf(WALK_TIME - t, 0.0) * WALK
+	var slow := clampf((LAND - t) / STOP, 0.0, 1.0)
+	left += WALK * STOP * 0.5 * slow * slow
+	return Basis(Vector3.UP, deg_to_rad(YAW)) * Vector3(0, 0, -left)
+
+
+func _walk_speed(t: float) -> float:
+	return WALK * clampf((LAND - t) / STOP, 0.0, 1.0)
+
+
+func _advance_entrance(delta: float) -> void:
+	_enter += delta
+	_model.position = _way_in(_enter)
+	if not _struck and _enter >= LAND - 0.06:
+		_struck = true
+		_model.on_entrance()
+		var id := _data.resource_path.get_file().get_basename()
+		var slot := String(ChampionModel.ENTRANCE_KEYS.get(id, "R")).to_lower()
+		var own := Audio.skin_sound(_skin, slot, id, -1)
+		Audio.play_ui(own if own != "" else "champions/%s_%s" % [id, slot], OWN_SOUND_DB)
+	_light_up(_enter)
+	if _enter >= LAND + POSE:
+		end_entrance()
+
+
+## The camera, the rim lights, the ring on the floor and the light behind it.
+func _light_up(t: float) -> void:
+	var near := ChampionModel.ease01(t / (LAND + 0.2))
+	_cam.fov = FOV * (1.0 + PULL * (1.0 - near))
+	var hit := t - LAND
+	var flash := 0.0 if hit < 0.0 else exp(-hit * 3.5)
+	for rim in _rims:
+		rim.light_energy = RIM * (1.0 + 1.6 * flash)
+	_pulse.visible = hit >= 0.0 and hit < PULSE
+	if _pulse.visible:
+		var out := 1.0 - pow(1.0 - hit / PULSE, 3.0)
+		_pulse.scale = Vector3(0.5 + 0.85 * out, 1.0, 0.5 + 0.85 * out)
+		(_pulse.material_override as StandardMaterial3D).albedo_color.a = 1.0 - hit / PULSE
+	_beam.visible = hit >= 0.0
+	if _beam.visible:
+		(_beam.material_override as ShaderMaterial).set_shader_parameter("strength", 0.5 * minf(1.0, hit / 0.08) * ChampionModel.ease01((POSE - hit) / 1.2))
 
 
 func voyager() -> ChampionData:
@@ -243,7 +372,12 @@ func _frame() -> void:
 func _place() -> void:
 	var t := 1.0 - pow(1.0 - _arrive, 3.0)
 	position = home + Vector2(0, RISE * (1.0 - t))
-	_look.set_shader_parameter("shown", t if _drawn > 1 and _model != null else 0.0)
+	_look.set_shader_parameter("shown", t * _faded_in() if _drawn > 1 and _model != null else 0.0)
+
+
+## How much of it shows: it fades in as it starts to walk.
+func _faded_in() -> float:
+	return 1.0 if _enter < 0.0 else ChampionModel.ease01(_enter / 0.22)
 
 
 func _process(delta: float) -> void:
@@ -257,6 +391,12 @@ func _process(delta: float) -> void:
 	if _drawn > 1 and _arrive < 1.0:
 		_arrive = minf(1.0, _arrive + minf(delta, 0.05) / ARRIVE)
 	_place()
+	if _enter >= 0.0:
+		# A hitch must not eat the steps.
+		delta = minf(delta, 0.05)
+		_model.update_state(delta, _walk_speed(_enter), 1.0, false, false)
+		_advance_entrance(delta)
+		return
 	_time += delta
 	_model.rotation_degrees.y = YAW + SWAY * sin(_time * TAU / SWAY_TIME)
 	_model.update_state(delta, 0.0, 1.0, false, false)

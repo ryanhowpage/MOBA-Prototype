@@ -40,6 +40,8 @@ var _last_draft_phase := ""
 var _time_left := 0.0
 ## How long the time after the last pick is, for its bar.
 var _final_time := 1.0
+## What _locked_path() was at the last news of the draft, null before the first.
+var _last_lock = null
 ## The newest pick, which spectators see large.
 var _last_pick := ""
 var _seen_picks := {}
@@ -518,6 +520,29 @@ func _on_draft(state: Dictionary) -> void:
 		if mine.get("pick", "") == "" and _by_path.has(wanted) and _gone(wanted) == "":
 			_selected = wanted
 	_refresh()
+	_watch_lock()
+
+
+## Your Voyager makes its entrance once the server has locked it in, and for
+## spectators every Voyager does as it is picked.
+func _watch_lock() -> void:
+	var now := _locked_path()
+	var was = _last_lock
+	_last_lock = now
+	# Not for what was already locked when we came in.
+	if was == null or now == "" or now == was:
+		return
+	var d := _stage.hero.voyager()
+	if d != null and d.resource_path == now:
+		_stage.hero.enter()
+
+
+func _locked_path() -> String:
+	if net.spectating:
+		return _last_pick
+	if net.draft_state.get("spire", false) and net.draft_state.get("confirmed", false):
+		return _spire_panel.choice
+	return str(_my_draft_seat().get("pick", ""))
 
 
 func _open_match() -> void:
@@ -883,6 +908,7 @@ func _refresh() -> void:
 		_reactor_sent_for = ""
 		_last_draft_phase = ""
 		_last_pick = ""
+		_last_lock = null
 		_spells_sent = []
 		_close_reactor()
 	var spire: bool = drafting and bool(st.get("spire", false))
