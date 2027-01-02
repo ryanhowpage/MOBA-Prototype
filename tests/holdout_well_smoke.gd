@@ -143,6 +143,12 @@ func _layout() -> void:
 	for s in _trick.slings:
 		_check(not _trick.over(_trick.bridges[s.bridge], s.to), "no sling throws into a gap")
 	_check(_trick.slings.size() == 6, "six slings")
+	for b in _trick.bridges:
+		for along: float in [_trick._from + 0.5, (_trick._from + _trick._to) * 0.5, _trick._to - 0.5]:
+			for across: float in [-_trick._half + 1.0, 0.0, _trick._half - 1.0]:
+				_check(Game.on_floor(_trick._place(b, along, across)), "bridge %d is part of the deck at %s, %s" % [b.index, along, across])
+	var rails := HoldoutRails.dashes_off_the_deck()
+	_check(rails[0] > 100 and rails[1] == 0, "no dash ends off the deck (%d of %d)" % [rails[1], rails[0]])
 
 
 func _refusals() -> void:
@@ -179,6 +185,7 @@ func _drop() -> void:
 	var kills: int = me.kills
 	var hp: float = me.hp
 	_check(is_equal_approx(_trick.on_bridge(b), 1.0 + 1.0 + 2.0 + 4.0 + 1.5), "bots count what would fall (%s)" % _trick.on_bridge(b))
+	d._keep_on_deck()
 	_check(_trick.pull(b) == "", "pulled")
 	_trick.tick(_trick.warning * 0.5)
 	_check(fall.all(func(u): return u.alive), "nobody falls during the warning")
@@ -209,6 +216,7 @@ func _gap() -> void:
 	_check(_steps_on(_trick.bridges[1], Game.TEAM_RED), "the other bridges are fine")
 	_check(not await _walks_over(b, 2.5), "a Voyager sent over it waits at the edge")
 	var late := _enemy("grunt", b, _trick._from + 3.0)
+	_dir()._keep_on_deck()
 	_trick.tick(0.05)
 	_check(not late.alive, "whoever is put over the gap falls too")
 	_bring_up(b)
@@ -245,6 +253,7 @@ func _slings() -> void:
 		_check(me.knocked, "the sling to bridge %d throws" % s.bridge)
 		for k in 400:
 			await get_tree().process_frame
+			_dir()._keep_on_deck()
 			_trick.tick(0.0)
 			if not me.knocked:
 				break
