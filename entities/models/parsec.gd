@@ -24,6 +24,7 @@ var _flap_r: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	humanoid({"hip": 0.96, "hip_w": 0.14, "leg_w": 0.16, "torso_w": 0.48, "torso_h": 0.56, "torso_d": 0.3, "head_r": 0.15, "arm_w": 0.12})
@@ -82,6 +83,27 @@ func _build() -> void:
 	_strap_r = pivot(Vector3(-0.2, 0.0, 0.06), hips)
 	_flap_l = pivot(Vector3(0.4, 0.06, -0.1), _pack)
 	_flap_r = pivot(Vector3(-0.4, 0.06, -0.1), _pack)
+
+## Brake on the lead boot, cant the shield out and salute over its rim.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var brake := smoothstep(0.1, 0.38, t)
+	var salute := smoothstep(0.23, 0.54, t)
+	var lag := brake - smoothstep(0.31, 0.62, t)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.52, 0, 0.23), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.37, 0, -0.42), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.55 * w))
+	torso.rotation += Vector3(0.34 - 0.36 * brake, -0.42 * brake, -0.09) * w
+	head.rotation += Vector3(-0.22 + 0.25 * salute, 0.4 * brake, 0.08) * w
+	_arm(arm_l, Vector3(-1.37 + 0.44 * brake, 0, -0.22 + 0.92 * brake), w)
+	_arm(arm_r, Vector3(0.24 - 2.43 * salute, 0.06, -0.63 + 0.44 * salute), w)
+	_shield.rotation.z -= (1.31 + 0.24 * brake) * w
+	_shield.position = _shield.position.lerp(_shield.basis * Vector3(0.06, -0.05, 0.08), w)
+	_pack.rotation.x -= (0.26 * lag + 0.08 * brake) * w
+	_flap_l.rotation.x -= 0.49 * salute * w
+	_flap_r.rotation.x -= 0.49 * salute * w
+	_ribbon.rotation.z += (0.68 * lag + 0.1 * sin(6.0 * t)) * w
+
 
 func _pose(_delta: float) -> void:
 	pose_humanoid()
