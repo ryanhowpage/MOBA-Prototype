@@ -31,6 +31,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var frame := mat_hull
@@ -237,3 +238,21 @@ func _leg_reach(leg: Node3D) -> float:
 		var c := Vector3((0.525 if i & 1 else -0.525) * FOOT_LEG_W, -hip_height, (1.25 if i & 2 else -0.55) * FOOT_LEG_W)
 		lowest = minf(lowest, (b * c).y)
 	return -lowest - leg.position.y
+
+
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	# The yard opens for business, one gantry locking before the other.
+	var hoist := ease01((t - 0.13) / 0.24)
+	var extend := ease01((t - 0.26) / 0.27)
+	var lock := sin(PI * ease01((t - 0.46) / 0.18))
+	leg_l.rotation.z += 0.44 * w
+	leg_r.rotation.z -= 0.44 * w
+	hips.position.y -= 0.09 * w
+	_plant_feet()
+	torso.rotation += Vector3(0.22 - 0.29 * hoist + 0.08 * lock, -0.32 * extend, 0.09 * hoist) * w
+	_arm(arm_l, Vector3(-0.38, 0, 0.37 + 1.48 * hoist - 0.13 * lock), w)
+	_arm(arm_r, Vector3(-0.48, 0, -0.24 - 0.72 * extend - 0.09 * lock), w)
+	_hook.rotation.z += (0.47 * sin(12.0 * t) * (1.0 - ease01((t - 0.39) / 0.7)) + 0.05 * sin(5.0 * t)) * w
