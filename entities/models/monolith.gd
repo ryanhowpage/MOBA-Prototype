@@ -20,6 +20,7 @@ var _orbit := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Grav Well, Mass Shell, Gravity Hook and Singularity each have their own
 	# pose in _pose(); the death topples the slab flat.
 	custom_casts = ["Q", "W", "E", "R"]
@@ -65,6 +66,42 @@ func _build() -> void:
 	_gimbal = pivot(Vector3(0, 1.15, 0.2), _slab)
 	_cables = pivot(Vector3(0, 1.0, -0.33), _slab)
 	_vine = pivot(Vector3(-0.47, 1.66, 0.2), _slab)
+
+
+## Set the feet like outriggers and arrest the falling rubble in two columns.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var lock := smoothstep(0.15, 0.45, t)
+	var settle := smoothstep(0.38, 0.63, t)
+	var pulse := lock - settle
+	_slab.position.y += (-0.08 + 0.11 * lock + 0.06 * pulse) * w
+	_slab.rotation += Vector3(0.21 - 0.3 * lock, 0.38 * lock, 0.14 * lock + 0.09 * pulse) * w
+	for i in _legs.size():
+		var side := 2.0 * i - 1.0
+		_legs[i].position.x = side * (0.3 + 0.11 * w)
+		_legs[i].position.z += side * 0.14 * w
+	# City That Walks mounts its chimney on a floor instead of the slab.
+	if _corner.get_parent() == _slab:
+		_corner.position += Vector3(0.31, 0.23, 0.0) * settle * w
+		_corner.rotation.z += 0.49 * settle * w
+	_gimbal.rotation.z += (1.57 * lock + 0.31 * pulse) * w
+	_cables.rotation.x += 0.49 * pulse * w
+	_vine.rotation.z -= 0.31 * pulse * w
+	for i in _debris.size():
+		var rock := _debris[i]
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var rise := smoothstep(0.16 + i * 0.04, 0.47 + i * 0.04, t)
+		var speed := 0.5 if side > 0.0 else -0.4
+		var start := (time - t) * speed + i * 1.6
+		var turn := angle_difference(start, 0.0 if side > 0.0 else PI) - t * speed
+		# Skins may already have moved the orbit center to park a prop.
+		# Bring that offset home as the fragment takes its assigned bearing.
+		rock.position.x *= 1.0 - rise * w
+		rock.position.z *= 1.0 - rise * w
+		rock.rotation.y = lerp_angle(rock.rotation.y, start + t * speed, rise * w)
+		rock.rotation.y += turn * rise * w
+		var level := 0.74 + 0.64 * (i - i % 2) + 0.045 * sin(5.0 * t + i)
+		rock.position.y = lerpf(rock.position.y, lerpf(0.48, level, rise), w)
 
 
 func _pose(_delta: float) -> void:
