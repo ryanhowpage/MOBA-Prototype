@@ -16,5 +16,5 @@ trick = ExtResource("3")
 layout_path = "res://data/holdout_garden.json"
 landing_from_wave = PackedInt32Array(1, 1, 1, 1)
 landing_names = PackedStringArray("Left Core", "Left Core", "Right Core", "Right Core")
-core_hp = 1800.0
+core_hp = 2500.0
 picture = ExtResource("2")
