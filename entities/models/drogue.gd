@@ -35,6 +35,7 @@ var _chaff := 0.0
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "back"
 	var plate := DarkRelay.hull_mat(Color(0.2, 0.21, 0.24))
@@ -297,3 +298,24 @@ func _death_extra(d: float) -> void:
 	_chute_open.position = Vector3(0.24, 0.32 - 0.1 * settle, 0.66 - 0.2 * settle) * spill
 	_chute_open.scale = Vector3(1.3, 0.32 - 0.12 * settle, 1.0 - 0.35 * settle) * maxf(spill, 0.001)
 	_seam_mat.emission_energy_multiplier = 4.0 * (1.0 - ease01(d / 0.6))
+
+
+## Catch the landing low, sweep the piton across the visor and stand guard.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	var rise := ease01((t - 0.13) / 0.44)
+	var check := ease01((t - 0.19) / 0.24)
+	var settle := ease01((t - 0.42) / 0.21)
+	var breath := sin(4.4 * t)
+	var spread := (0.74 - 0.27 * rise) * w
+	leg_l.rotation.z += spread
+	leg_r.rotation.z -= spread
+	hips.position.y -= hip_height * (1.0 - cos(spread)) - 0.063 * sin(spread)
+	torso.rotation += Vector3(0.82 - 0.66 * rise + 0.03 * breath, -0.57 * rise, -0.17) * w
+	head.rotation += Vector3(-0.43 + 0.36 * rise, 0.58 * settle, 0.11) * w
+	_arm(arm_r, Vector3(-0.32 - 2.1 * check + 0.82 * settle, 0, -0.29 + 1.11 * check), w)
+	_arm(arm_l, Vector3(0.84 - 0.56 * rise, 0, 1.3 - 0.84 * settle), w)
+	_tails.rotation.x += 0.53 * sin(PI * settle) * w
+	_sash.rotation.z += (0.39 - 0.22 * settle + 0.09 * breath) * w
