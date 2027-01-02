@@ -35,6 +35,7 @@ var _charm: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "crumple"
 	humanoid({"hip": 0.92, "hip_w": 0.17, "leg_w": 0.19, "torso_w": 0.58, "torso_h": 0.56, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.15, "arm_len": 0.6})
@@ -100,6 +101,26 @@ func _build() -> void:
 	part(sphere(0.05, 8), mat_core, Vector3(0, -0.07, 0.1), Vector3.ZERO, Vector3.ONE, _gauntlet)
 	_tongs = pivot(Vector3(0.17, 0.17, -0.3), hips)
 	_charm = pivot(Vector3(0.09, 0.17, 0.27), hips)
+
+
+## Catch the weight of an imaginary towline and haul it over one shoulder.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var haul := smoothstep(0.14, 0.49, t)
+	var catch := smoothstep(0.33, 0.6, t)
+	var drag := haul - catch
+	var breath := sin(5.0 * (t - 0.6))
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(0.39, 0, 0.3), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(-0.47, 0, -0.19), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.49 * w))
+	torso.rotation += Vector3(0.28 - 0.45 * haul, 0.41 - 0.87 * haul, 0.16 * haul) * w
+	head.rotation += Vector3(-0.19 + 0.33 * catch, 0.38 * catch, -0.13) * w
+	_arm(arm_r, Vector3(-1.06 - 1.36 * haul - 0.16 * drag + 0.035 * breath, 0.0, -0.58), w)
+	_arm(arm_l, Vector3(-1.13 + 1.52 * haul, -0.25, 0.26 + 0.47 * haul), w)
+	_ring.rotation.z += 0.48 * catch * w
+	for i in _chains.size():
+		_chains[i].rotation.z -= (0.78 * drag + 0.12 * breath) * w
+	_charm.rotation.x += 0.48 * drag * w
 
 
 func _pose(_delta: float) -> void:
