@@ -51,6 +51,13 @@ func _run() -> void:
 	_dir().tick(0.0)
 	_check(not Game.on_floor(beyond) and Game.on_floor(Game.player.global_position) and Game.flat_dist(beyond, Game.player.global_position) < 4.0, "whoever is pressed over the rail steps back onto the deck")
 	Game.player.global_position = home
+	var drone := _dir().land("salvage_drone", 0)
+	drone.global_position = beyond
+	_dir().tick(0.0)
+	_check(drone.flies() and drone.global_position == beyond, "a flying enemy may cross the rail")
+	_dir().foes.erase(drone)
+	Game.unregister(drone)
+	drone.queue_free()
 	_reactor()
 	_revive()
 	_ruin()

@@ -275,10 +275,12 @@ func _land(delta: float) -> void:
 
 
 ## A crowd or a shove can press someone through a rail. Whoever stands beyond
-## it, not flying past in a dash or a throw, steps back onto the deck.
+## it, not flying or carried past in a dash or a throw, steps back onto the deck.
 func _keep_on_deck() -> void:
 	for u in Game.units:
 		if not is_instance_valid(u) or not u.alive or u.is_structure or u.knocked or u.get("dashing") == true or u.get("carry") != null:
+			continue
+		if u is HoldoutBeast and u.flies():
 			continue
 		if not Game.on_floor(u.global_position):
 			var back := Game.clamp_to_map(u.global_position)
