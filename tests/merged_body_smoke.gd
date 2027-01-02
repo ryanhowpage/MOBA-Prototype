@@ -59,6 +59,7 @@ func _ready() -> void:
 	_check(bodies > 150 and wrong.is_empty(), "%d bodies join whole, and their colors and glow follow the model (%d don't)" % [bodies, wrong.size()])
 	_check(apart.is_empty(), "every body has surfaces to join (not: %s)" % ", ".join(apart))
 	_shared()
+	_grown()
 	_readers()
 	_menus()
 	print("RESULT: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -160,6 +161,28 @@ func _shared() -> void:
 	one.free()
 	two.free()
 	_check(mesh.get_ref() == null, "the joined mesh goes with the last of them")
+
+
+## A Flagship skin's later bodies are joined on the loading screen, not as it grows.
+func _grown() -> void:
+	SkinKit.clear_match()
+	var late: PackedStringArray = []
+	var grown := 0
+	for skin: String in VoyagerSkins.catalog():
+		var kit := SkinKit.of(skin)
+		if kit == null or kit.forms < 2:
+			continue
+		SkinKit.join_forms(skin)
+		var m := _merged(load("res://data/%s.tres" % kit.voyager()), skin)
+		var known := MergedBody._meshes.size()
+		for form in range(2, kit.forms + 1):
+			m.set_form(form)
+			grown += 1
+			if m.sculpted.merged == null or MergedBody._meshes.size() != known:
+				late.append("%s form %d" % [skin, form])
+		m.free()
+	_check(grown > 10 and late.is_empty(), "%d later bodies are joined before the match (not: %s)" % [grown, ", ".join(late)])
+	SkinKit.clear_match()
 
 
 func _merged(d: ChampionData, skin: String) -> ChampionModel:

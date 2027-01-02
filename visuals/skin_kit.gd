@@ -133,6 +133,26 @@ static func joined(unit) -> void:
 				_bodies.append(load(body))
 
 
+## Joins the later forms of skin `id` while the match loads (MergedBody), so
+## growing in the middle of a fight finds the joined body ready. True when it
+## has some, which takes a few frames' time.
+static func join_forms(id: String) -> bool:
+	var kit := of(id)
+	if kit == null or kit.forms < 2:
+		return false
+	var d: ChampionData = load("res://data/%s.tres" % kit.voyager())
+	var m := ChampionModel.create(d, Color.WHITE, id)
+	if m == null:
+		return false
+	MergedBody.wear(m)
+	for f in range(2, kit.forms + 1):
+		m.set_form(f)
+		if m.sculpted != null and m.sculpted.merged != null:
+			_bodies.append(m.sculpted.body.mesh)
+	m.free()
+	return true
+
+
 ## Gives Voyager `unit` the form for its level. True when that changed it.
 static func grow(unit) -> bool:
 	var m: ChampionModel = unit.model
