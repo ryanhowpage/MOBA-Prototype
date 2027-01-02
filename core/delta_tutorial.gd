@@ -125,6 +125,11 @@ func _start_match() -> void:
 		_begin()
 
 
+## The lesson starts with its own words.
+func _play_intro() -> void:
+	pass
+
+
 func _new_bot(champ, slot: int) -> BotAI:
 	var ai := super._new_bot(champ, slot)
 	ai.process_mode = Node.PROCESS_MODE_DISABLED

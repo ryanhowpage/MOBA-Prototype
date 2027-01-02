@@ -193,6 +193,7 @@ static func _ground(parent: Node3D, layout: MapLayout) -> void:
 	# Far below the deck (map/terrain.gd), so the map floats over the nebula.
 	ground.position.y = Terrain.NEBULA_DEPTH
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ground.add_to_group(MapMood.SKY)
 	parent.add_child(ground)
 
 	# River from the top-left corner to the bottom-right corner.

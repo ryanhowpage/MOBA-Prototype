@@ -329,6 +329,18 @@ func _process(delta: float) -> void:
 	_update_creatures()
 
 
+## MapMood: the dust takes on `color` and drifts up to `rush` times its speed
+## faster, by `amount` (0: the map's own dust).
+func set_mood(amount: float, color: Color, rush: float) -> void:
+	var tint := (_theme.dust as Color).lerp(color, amount)
+	for p in [_dust, _streaks]:
+		if p == null:
+			continue
+		p.speed_scale = 1.0 + rush * amount
+		var m := (p.draw_pass_1 as Mesh).surface_get_material(0) as ShaderMaterial
+		m.set_shader_parameter("tint", tint if p == _dust else Color(tint, 0.3 + 0.2 * amount))
+
+
 # --- Dust ---------------------------------------------------------------------
 
 func _particles(count: int, mesh: Mesh, velocity: Vector3, spread: float) -> GPUParticles3D:

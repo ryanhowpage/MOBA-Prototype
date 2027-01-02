@@ -87,6 +87,7 @@ static func ground(parent: Node3D, points: PackedVector3Array, width: float, hal
 	var clouds := _node(parent, "SpireClouds", sea, _mat(SpireShaders.shader(SpireShaders.CLOUDS),
 		{"deep_col": CLOUD_DEEP, "mid_col": CLOUD_MID, "crest_col": CLOUD_CREST, "bank_map": BANKS}))
 	clouds.position.y = CLOUD_Y
+	clouds.add_to_group(MapMood.SKY)
 	var lane := _node(parent, "SpireLane", lane_mesh(points, width * 0.5 + DRAIN), _mat(SpireShaders.shader(SpireShaders.LANE), {
 		"hull_col": LANE, "seam_col": LANE_SEAM, "frost_col": FROST, "mid_col": DarkRelay.SIGNAL,
 		"trough_col": DECK, "trough_seam": DECK_SEAM,

@@ -211,6 +211,12 @@ func _start_match() -> void:
 	_finish_loading(loading)
 	_started = true
 	add_to_group(AudioSettings.LEAVE_GROUP)
+	_play_intro()
+
+
+## The flight over the map to the player's team (visuals/match_intro.gd).
+func _play_intro() -> void:
+	MatchIntro.begin(_match_hud)
 
 
 ## This scene's loading screen is up and holds the clock.
@@ -417,6 +423,9 @@ func _build_map(size: int, systems := true, map := "") -> void:
 	BaseLife.attach(self, Game.map_id, map_info)
 	BrushSway.attach(self)
 	SnowPrints.attach(self)
+	# Sky and light that grow tense late in a match and when a base is about
+	# to fall. Last: it starts from the light everything above left.
+	MapMood.attach(self, Game.map_id)
 
 
 func _team_size() -> int:
