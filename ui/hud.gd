@@ -1736,6 +1736,8 @@ func _on_slot_dropped(from: int, to: int) -> void:
 
 
 func _on_match_ended(winner_team: int) -> void:
+	if MatchIntro.playing != null:
+		MatchIntro.playing.finish()
 	_shop.hide()
 	_help_box.hide()
 	if champ != null and is_instance_valid(champ) and Game.practice == null and not lesson_match:
