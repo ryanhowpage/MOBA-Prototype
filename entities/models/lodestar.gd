@@ -27,6 +27,7 @@ const STAR_REST := Vector3(0, 0.08, 0)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "kneel"
 	death_side = -1.0
@@ -228,3 +229,23 @@ func _death_extra(d: float) -> void:
 	_tabard_f.rotation = Vector3(-0.13 * kneel + 0.25 * fall, 0, 0)
 	_plumb.rotation = Vector3(-0.44 * fall + 0.18 * landing, 0, 0.22 * fall)
 	_star.rotation.z = _star_at_fall + 0.48 * (2.0 * d - d * d)
+
+
+## Take a bow, then trace true north with one hand as the star finds its heading.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var bow := sin(PI * ease01(t / 0.44))
+	var north := ease01((t - 0.18) / 0.38)
+	var glint := sin(PI * ease01((t - 0.35) / 0.34))
+	leg_l.rotation.z += 0.17 * w
+	leg_l.rotation.x += 0.29 * w
+	leg_r.rotation.z -= 0.35 * w
+	hips.position.y -= 0.024 * w
+	hips.position.x += 0.085 * north * w
+	torso.rotation += Vector3(0.41 * bow - 0.09 * north, 0.34 * north, -0.12 * north) * w
+	head.rotation += Vector3(0.16 * bow - 0.14 * north, -0.39 * north, 0.12 * north) * w
+	_arm(arm_r, Vector3(-1.19 - 1.79 * north, 0.0, 0.58 - 0.97 * north - 0.63 * sin(PI * north)), w)
+	_arm(arm_l, Vector3(0.29 - 0.69 * north, 0.0, 0.32 + 0.76 * north), w)
+	_star.rotation.z += (1.57 * north + 0.12 * glint) * w
+	_star.scale *= 1.0 + (0.19 * north + 0.15 * glint) * w
+	_plumb.rotation.z += (0.32 * bow - 0.17 * glint) * w
