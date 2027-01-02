@@ -20,6 +20,7 @@ var _bell: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	# Each ability has its own pose in _pose() (by cast_key), and the death
 	# its own fall (ChampionModel death styles) with a flourish below.
 	custom_casts = ["Q", "W", "E", "R"]
@@ -79,6 +80,32 @@ func _build() -> void:
 	_key = pivot(Vector3(0, 0.40, -0.17), torso)
 	_hoops = pivot(Vector3(0, 0.02, 0), hips)
 	_bell = pivot(Vector3(0.155, -0.03, 0.135), hips)
+
+
+## Wind the key, then tick the worlds into a staircase above the open palm.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var wind := smoothstep(0.1, 0.34, t)
+	var open := smoothstep(0.25, 0.53, t)
+	var chime := open - smoothstep(0.48, 0.71, t)
+	leg_l.rotation = leg_l.rotation.lerp(Vector3(-0.31, 0, 0.14), w)
+	leg_r.rotation = leg_r.rotation.lerp(Vector3(0.17, 0, -0.29), w)
+	hips.position.y -= hip_height * (1.0 - cos(0.34 * w))
+	torso.rotation += Vector3(0.23 - 0.35 * open, -0.38 * wind + 0.69 * open, -0.11 * open) * w
+	head.rotation += Vector3(-0.21, 0.24, 0.2) * open * w
+	_arm(arm_l, Vector3(-1.24 + 0.89 * open, 0, -0.24 + 1.42 * open), w)
+	_arm(arm_r, Vector3(-0.55 - 0.78 * wind, 0.87 * wind, -0.19), w)
+	_key.rotation.z -= 2.1 * wind * w
+	_gear.rotation.z += (1.57 * open + 0.22 * chime) * w
+	_bell.rotation.x += 0.62 * chime * w
+	for i in _planets.size():
+		var tick := smoothstep(0.15 + i * 0.1, 0.39 + i * 0.1, t)
+		var rate := 1.3 - i * 0.35
+		var start := 2.1 * i + (time - t) * rate
+		var turn := angle_difference(start, 1.19 + i * 0.13) - t * rate
+		_planets[i].rotation.y += turn * tick * w
+		# Pivot the brass arms from their sockets, including the last frame at zero.
+		_planets[i].rotation.x = -(0.09 + 0.15 * i + 0.03 * sin(5.0 * t + i)) * tick * w
 
 
 func _pose(_delta: float) -> void:
