@@ -41,6 +41,7 @@ const AMBER := Color(1.0, 0.76, 0.29)
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "power_down"
 	humanoid({"hip": 0.86, "hip_w": 0.18, "leg_w": 0.2, "torso_w": 0.62, "torso_h": 0.5, "torso_d": 0.38, "head_r": 0.15, "arm_w": 0.15})
@@ -372,3 +373,25 @@ func _flourish() -> float:
 	var cast_w := cast_env() if cast_pulse > 0.0 else 0.0
 	var calm := idle_weight() * (1.0 - windup_blend) * (1.0 - cast_w) * (1.0 - attack_kick)
 	return motion.fidget_env(time) * calm
+
+
+## Brake on the gyro, then spread the solar vanes into a docking gate.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var brake := sin(PI * ease01(t / 0.38))
+	var lock := ease01((t - 0.16) / 0.29)
+	var settle := sin(PI * ease01((t - 0.37) / 0.3))
+	leg_l.rotation.z += (0.48 + 0.09 * brake) * w
+	leg_r.rotation.z -= (0.48 + 0.09 * brake) * w
+	hips.position.y = lerpf(hips.position.y, maxf(_leg_reach(leg_l), _leg_reach(leg_r)), w)
+	torso.rotation += Vector3(0.34 * brake - 0.09 * lock, 0.38 * (1.0 - lock), 0.09 * brake) * w
+	head.rotation.x += (-0.18 * brake + 0.08 * settle) * w
+	_arm(arm_l, Vector3(-1.16 + 0.69 * lock, 0.0, -0.39 + 1.11 * lock), w)
+	_arm(arm_r, Vector3(-1.16 + 0.69 * lock, 0.0, 0.39 - 1.11 * lock), w)
+	_gyro.rotation.x += (0.59 * brake - 0.22 * lock) * w
+	for i in _fins.size():
+		var side := -1.0 if i == 0 else 1.0
+		var open := ease01((t - 0.19 - 0.07 * i) / 0.28)
+		_fins[i].rotation.z = lerpf(_fins[i].rotation.z, side * (0.08 + 1.17 * open + 0.13 * settle), w)
+		_buoys[i].position.y += (0.09 * lock + 0.024 * sin(t * 6.0 + i)) * w
+	_coil.rotation.x -= 0.28 * settle * w
