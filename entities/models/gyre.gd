@@ -32,6 +32,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "spin"
 	humanoid({"hip": 0.88, "hip_w": 0.16, "leg_w": 0.18, "torso_w": 0.54, "torso_h": 0.52, "torso_d": 0.36, "head_r": 0.0, "arm_w": 0.14, "arm_len": 0.58})
@@ -265,3 +266,25 @@ func _death_extra(d: float) -> void:
 		v.scale = Vector3.ONE * maxf(1.0 - ease01(d / 0.35), 0.01)
 	for i in _puffs.size():
 		_puffs[i].scale = Vector3.ONE * (1.0 + 0.5 * ease01((d - 0.05 * i) / 0.5))
+
+
+## Draw the storm in, then open both palms and bank the rings across her waist.
+func _entrance_pose(w: float) -> void:
+	var t := entrance_t
+	var open := ease01((t - 0.14) / 0.34)
+	var swell := sin(PI * ease01((t - 0.27) / 0.39))
+	var bank := ease01((t - 0.21) / 0.37)
+	var gust := 0.045 * sin(t * 6.0)
+	leg_l.rotation.z += 0.28 * w
+	leg_r.rotation.z -= 0.38 * w
+	leg_l.rotation.x -= 0.22 * w
+	hips.position.y -= 0.06 * w * w
+	torso.rotation.x += (0.26 - 0.39 * open + gust) * w
+	torso.rotation.z += (0.13 * bank + gust) * w
+	head.rotation.z -= 0.21 * bank * w
+	_arm(arm_l, Vector3(-1.14 + open, 0.0, -0.25 + 2.19 * open + gust), w)
+	_arm(arm_r, Vector3(-1.14 + open, 0.0, 0.25 - 2.19 * open - gust), w)
+	_rings.rotation.z -= (0.64 * bank + 0.16 * swell + gust) * w
+	_rings.scale *= 1.0 + (0.28 * bank + 0.16 * swell) * w
+	for v in _vortex:
+		v.scale *= 1.0 + (0.52 * open + 0.35 * swell) * w
