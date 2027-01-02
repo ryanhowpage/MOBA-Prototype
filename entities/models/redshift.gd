@@ -29,6 +29,7 @@ var _tags: Node3D
 
 
 func _build() -> void:
+	acts_entrance = true
 	custom_casts = ["Q", "W", "E", "R"]
 	death_style = "forward"
 	var suit := mat_hull
@@ -317,3 +318,30 @@ func _death_extra(d: float) -> void:
 	for i in _ghosts.size():
 		_ghosts[i].position = Vector3(0, 0, -0.3 * (i + 1) * (1.0 - ease01(d)))
 		_ghosts[i].visible = d < 0.8
+
+
+## Brake sideways, throw the scarf into the slipstream and glance back.
+func _entrance_pose(w: float) -> void:
+	if w <= 0.0:
+		return
+	var t := entrance_t
+	leg_l.rotation.z += 0.55 * w
+	leg_r.rotation.z -= 0.55 * w
+	hips.position.y -= 0.113 * w * w
+	var skid := ease01((t - 0.12) / 0.32)
+	var look := ease01((t - 0.32) / 0.27)
+	var wake := sin(5.6 * (t - 0.4))
+	# The Ronin grips a sheathed sword. Turn the hilt and the hand together.
+	if skin_id == "redshift_neon_ronin":
+		hips.rotation.y -= 0.56 * skid * w
+		_arm(arm_l, Vector3(0.38, 0.0, 0.93), w)
+	else:
+		torso.rotation += Vector3(0.66 - 0.32 * skid, -0.82 * skid, -0.29 * skid) * w
+		_arm(arm_l, Vector3(-0.92 - 1.12 * skid, 0.14, -0.36), w)
+		_arm(arm_r, Vector3(0.24 + 0.42 * skid, -0.97, -0.47 - 0.61 * skid), w)
+	head.rotation += Vector3(-0.18, 0.79 * look, 0.14 * look) * w
+	# Keep the silk below the Ronin's broad brim.
+	var stream := -0.24 if skin_id == "redshift_neon_ronin" else 0.66
+	_scarf.rotation.x += (stream + 0.19 * wake) * w
+	_scarf.rotation.y -= (0.63 + 0.31 * wake) * ease01((t - 0.25) / 0.3) * w
+	_tags.rotation.z += 0.46 * sin(PI * look) * w
