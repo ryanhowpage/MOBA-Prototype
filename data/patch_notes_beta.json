@@ -21,6 +21,7 @@
 			"Match End: Matches now end with a short scene. The camera goes to the losing team's core as the base comes down, then to the winning team in front of its own core, with everyone's names. It takes seven seconds and leads into Victory or Defeat. Press Space or Esc, or click Skip, to go straight to the results.",
 			"Graphics: Voyagers flinch when a solid hit lands and stagger when something heavy does. It never interrupts a move or changes control.",
 			"Graphics: Voyagers move with weight: they lean into turns, push off and brake, and aim at their target while their legs keep running.",
+			"Graphics: Capes, coats, scarves, straps, cables and antennas now swing with the body. They trail behind a start, a turn or a dash, swing past when a Voyager stops, and settle. Turn it off with Moving Capes And Cables under Settings > Video > Visual Effects.",
 			"Graphics: Your ultimate hits harder on screen. When it hits an enemy Voyager, the camera kicks lightly along the hit and the bodies hold still for a split second. Turn it off with Screen Impact under Settings > Video > Visual Effects.",
 			"Graphics: Big abilities leave scorch, cracks or frost on the floor. The marks fade over 5 seconds, or 7 after an ultimate.",
 			"Results: After a match a Voyager stands in front of its base while the numbers count up: the MVP after a win, your own after a loss. Your level, mastery and season bars fill beside it. The scoreboard, gold and Top Plays are one click away, and a click skips the counting.",
